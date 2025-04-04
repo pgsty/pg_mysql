@@ -4085,6 +4085,7 @@ SELECT
             when ty.typname='decimal' then 'decimal'
             when ty.typname='numeric' then 'decimal'
             when ty.typname='real' then 'double'
+            when ty.typname='year_' then 'year'
             else ty.typname
         end
         from pg_catalog.pg_type ty
@@ -4129,6 +4130,7 @@ SELECT
             when ty.typname='decimal' then NULL
             when ty.typname='numeric' then NULL
             when ty.typname='real' then NULL
+            when ty.typname='year_' then NULL
             else 'utf8mb4_0900_ai_ci'
         end
         from pg_catalog.pg_type ty
@@ -4158,9 +4160,10 @@ SELECT
             when ty.typname='datetime' then 'datetime(6)'
             when ty.typname='timestamp' then (pg_catalog.concat('timestamp(', att.atttypmod, ')'))
             when ty.typname='bit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-            when ty.typname='varbit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-            when ty.typname='binary' then (pg_catalog.concat('binary(', att.atttypmod, ')'))
-            when ty.typname='varbinary' then (pg_catalog.concat('varbinary(', att.atttypmod, ')'))
+            when ty.typname='varbit' and att.atttypmod != -1 then (pg_catalog.concat('bit(', att.atttypmod, ')')) 
+            when ty.typname='varbit' and att.atttypmod = -1 then 'bit(1)' 
+            when ty.typname='binary' then 'binary'
+            when ty.typname='varbinary' then 'varbinary'
             when ty.typname='tinyblob' then 'tinyblob'
             when ty.typname='blob' then 'blob'
             when ty.typname='mediumblob' then 'mediumblob'
@@ -4170,6 +4173,7 @@ SELECT
             when ty.typname='decimal' then 'decimal'
             when ty.typname='numeric' then 'decimal'
             when ty.typname='real' then 'double'
+            when ty.typname='year_' then 'year'
             else ty.typname
         end
         from pg_catalog.pg_type ty
@@ -4260,9 +4264,10 @@ BEGIN
                     when ty.typname='datetime' then 'datetime(6)'
                     when ty.typname='timestamp' then (pg_catalog.concat('timestamp(', att.atttypmod, ')'))
                     when ty.typname='bit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='varbit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='binary' then (pg_catalog.concat('binary(', att.atttypmod, ')'))
-                    when ty.typname='varbinary' then (pg_catalog.concat('varbinary(', att.atttypmod, ')'))
+                    when ty.typname='varbit' and att.atttypmod != -1 then (pg_catalog.concat('bit(', att.atttypmod, ')')) 
+                    when ty.typname='varbit' and att.atttypmod = -1 then 'bit(1)' 
+                    when ty.typname='binary' then 'binary'
+                    when ty.typname='varbinary' then 'varbinary'
                     when ty.typname='tinyblob' then 'tinyblob'
                     when ty.typname='blob' then 'blob'
                     when ty.typname='mediumblob' then 'mediumblob'
@@ -4272,6 +4277,7 @@ BEGIN
                     when ty.typname='decimal' then 'decimal'
                     when ty.typname='numeric' then 'decimal'
                     when ty.typname='real' then 'double'
+                    when ty.typname='year_' then 'year'
                     else ty.typname
                 end
                 from pg_catalog.pg_type ty
@@ -4368,9 +4374,10 @@ BEGIN
                     when ty.typname='datetime' then 'datetime(6)'
                     when ty.typname='timestamp' then (pg_catalog.concat('timestamp(', att.atttypmod, ')'))
                     when ty.typname='bit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='varbit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='binary' then (pg_catalog.concat('binary(', att.atttypmod, ')'))
-                    when ty.typname='varbinary' then (pg_catalog.concat('varbinary(', att.atttypmod, ')'))
+                    when ty.typname='varbit' and att.atttypmod != -1 then (pg_catalog.concat('bit(', att.atttypmod, ')')) 
+                    when ty.typname='varbit' and att.atttypmod = -1 then 'bit(1)' 
+                    when ty.typname='binary' then 'binary'
+                    when ty.typname='varbinary' then 'varbinary'
                     when ty.typname='blob' then 'blob'
                     when ty.typname='mediumblob' then 'mediumblob'
                     when ty.typname='longblob' then 'longblob'
@@ -4379,6 +4386,7 @@ BEGIN
                     when ty.typname='decimal' then 'decimal'
                     when ty.typname='numeric' then 'decimal'
                     when ty.typname='real' then 'double'
+                    when ty.typname='year_' then 'year'
                     else ty.typname
                 end
                 from pg_catalog.pg_type ty
@@ -4417,6 +4425,7 @@ BEGIN
                     when ty.typname='decimal' then NULL
                     when ty.typname='numeric' then NULL
                     when ty.typname='real' then NULL
+                    when ty.typname='year_' then NULL
                     else 'utf8mb4_0900_ai_ci'
                 end
                 from pg_catalog.pg_type ty
@@ -5131,6 +5140,7 @@ create view mys_informa_schema.routines as
                         when ty.typname='decimal' then 'decimal'
                         when ty.typname='numeric' then 'decimal'
                         when ty.typname='real' then 'double'
+                        when ty.typname='year_' then 'year'
                         else ty.typname
                     end
                     from pg_catalog.pg_type ty
@@ -5183,6 +5193,7 @@ create view mys_informa_schema.routines as
                         when ty.typname='decimal' then 'decimal'
                         when ty.typname='numeric' then 'decimal'
                         when ty.typname='real' then 'double'
+                        when ty.typname='year_' then 'year'
                         else ty.typname
                     end
                     from pg_catalog.pg_type ty
