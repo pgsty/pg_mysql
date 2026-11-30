@@ -10,6 +10,8 @@ import tempfile
 
 import pymysql
 
+from cast_ownership import check_conflicts, check_scope
+
 
 def check(root, bindir):
     data = root / "data"
@@ -76,6 +78,7 @@ def check(root, bindir):
         else:
             raise AssertionError("ordinary role installed pg_mysql")
         assert psql("SELECT count(*) FROM pg_extension WHERE extname='pg_mysql'") == "0"
+        check_conflicts(psql, connect)
         with connect() as mysql, mysql.cursor() as cursor:
             assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == "1.0"
             assert psql("SELECT version FROM pg_get_loaded_modules() WHERE module_name='pg_mysql'") == "1.0"
@@ -115,6 +118,7 @@ def check(root, bindir):
             cursor.execute("ALTER TABLE items MODIFY id INT NOT NULL AUTO_INCREMENT")
             assert psql(guard) == "0"
             print("PASS bidirectional reads and writes, unsigned identity domain guard")
+            check_scope(psql, cursor, bindir, root)
     except Exception:
         if (root / "server.log").is_file():
             print((root / "server.log").read_text()[-4000:])

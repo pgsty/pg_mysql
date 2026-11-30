@@ -47,6 +47,7 @@
 #include "libpq/libpq-be.h"
 #include "mb/pg_wchar.h"
 #include "miscadmin.h"
+#include "parser/parse_coerce.h"
 #include "parser/parser.h"
 #include "parser/scansup.h"
 #include "postmaster/postmaster.h"
@@ -89,6 +90,7 @@ static char *client_plugin = NULL;
 static char *client_auth_resp = NULL;
 static int	client_auth_resp_len = 0;
 static bool handshake_done = false;
+static allow_dialect_cast_hook_type previous_dialect_cast_hook;
 static bool resultset_active = false;
 static uint64 last_rows_sent = 0;
 uint16		mys_warning_count = 0;
@@ -1543,6 +1545,18 @@ clear_pending_err(void)
 	pending_err_sqlstate[0] = '\0';
 }
 
+/* Match MySQL's integer truth tests and boolean-to-integer assignments. */
+static bool
+mys_allow_dialect_cast(Oid source, Oid target, CoercionContext context)
+{
+	if (halo_mysql_parser == MYS_PARSER_MYSQL &&
+		((source == INT4OID && target == BOOLOID) ||
+		 (source == BOOLOID && target == INT4OID && context >= COERCION_ASSIGNMENT)))
+		return true;
+
+	return previous_dialect_cast_hook && previous_dialect_cast_hook(source, target, context);
+}
+
 static void
 mys_send_ready_for_query(CommandDest dest)
 {
@@ -1552,6 +1566,8 @@ mys_send_ready_for_query(CommandDest dest)
 		PG_TRY();
 		{
 			halo_mysql_ensure_extension();
+			previous_dialect_cast_hook = allow_dialect_cast_hook;
+			allow_dialect_cast_hook = mys_allow_dialect_cast;
 			mys_sync_deadlock_timeout();
 			/* GLOBAL defaults (transaction_read_only ...) reach the first statement */
 			StartTransactionCommand();

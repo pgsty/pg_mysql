@@ -663,12 +663,7 @@ BEGIN
         ['pg_catalog.bytea','bytea'], ['mysql.binary_n','binary_n'],
         ['mysql.varbinary_n','varbinary_n']]
     LOOP
-        IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_cast
-                       WHERE castsource = 'pg_catalog.bool'::regtype AND casttarget = c[1]::regtype) THEN
-            EXECUTE format('CREATE CAST (pg_catalog.bool AS %s) WITH FUNCTION mysql.cast_boolean_to_%s(pg_catalog.bool) AS ASSIGNMENT',
-                           c[1], c[2]);
-        ELSE
-            RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bool AS %)', c[1];
-        END IF;
+        EXECUTE format('CREATE CAST (pg_catalog.bool AS %s) WITH FUNCTION mysql.cast_boolean_to_%s(pg_catalog.bool) AS ASSIGNMENT',
+                       c[1], c[2]);
     END LOOP;
 END $bool_casts$;

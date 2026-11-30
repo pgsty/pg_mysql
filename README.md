@@ -72,6 +72,19 @@ every catalog row, OIDs replaced by object identities, and the extension's table
 make sql && PG_CONFIG=<prefix>/bin/pg_config tests/sql_equivalence.py rev:HEAD build/sql/pg_mysql--1.0.sql
 ```
 
+A successful install owns all 88 of its casts. PostgreSQL allows one cast per
+source/target pair in a database. An existing cast required by pg_mysql makes
+installation fail atomically, including on the first MySQL login. For example,
+the pg_comparator extension (`pgcmp`) also defines `bit` to `bytea` and returns
+different bytes for values shorter than a byte. Install these two extensions in
+separate PostgreSQL databases.
+
+The MySQL parser accepts integer conditions and boolean assignments to integer
+columns through the matching Mimus kernel. Native PostgreSQL sessions retain
+their explicit casts in both directions. For a development database created
+with an earlier 1.0 script, verify the two catalog rows before reusing it. A
+fresh database initializes both with cast context `e`.
+
 After 1.0 ships, put incremental updates under `sql/migration/` and install
 each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
 
