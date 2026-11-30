@@ -697,93 +697,6 @@ def test_dead_end_backend_and_abi_symbol(pgbin):
     print('PASS CAC_TOOMANY dead-end MySQL handshake and RegisterProtocolExtensionSized ABI guard', flush=True)
 
 
-def test_extension_upgrade_parity(pg, pgbin):
-    prefix = os.path.abspath(os.path.join(pgbin, '..'))
-    extdir = os.path.join(prefix, 'share', 'postgresql', 'extension')
-    repo = os.environ.get('OPENHALO_SRC', os.path.join(os.path.dirname(__file__), '..', '..', 'openhalo'))
-    parts = [
-        'aux_mysql.sql', 'aux_mysql_additions.sql', 'aux_mysql_binary.sql',
-        'aux_mysql_fix_binary.sql', 'aux_mysql_fix_indexes.sql', 'aux_mysql_fix_compat.sql',
-    ]
-    sql19 = ''.join(
-        subprocess.check_output(['git', '-C', repo, 'show', f'v18.6.1:contrib/aux_mysql/sql/{p}'], text=True)
-        for p in parts
-    ).replace('aux_mysql', 'pg_mysql')
-    sql19_path = os.path.join(extdir, 'pg_mysql--1.9.sql')
-    prev_sql19 = open(sql19_path, 'rb').read() if os.path.exists(sql19_path) else None
-    db_up = 'up19_' + uuid.uuid4().hex[:8]
-    db_fr = 'fr20_' + uuid.uuid4().hex[:8]
-    with open(sql19_path, 'w') as f:
-        f.write(sql19)
-    try:
-        query(pg, f'CREATE DATABASE {db_up}')
-        query(pg, f'CREATE DATABASE {db_fr}')
-        cup = pg_conn(dbname=db_up)
-        cfr = pg_conn(dbname=db_fr)
-        try:
-            query(cup, "CREATE EXTENSION pg_mysql VERSION '1.9'")
-            query(cup, 'CREATE VIEW public.dep_v AS SELECT table_name FROM mys_informa_schema.tables')
-            # Private non-extension table inside mysql schema must NOT receive PUBLIC SELECT on upgrade!
-            query(cup, 'CREATE TABLE mysql.private_tokens(secret text)')
-            query(cup, 'REVOKE ALL ON TABLE mysql.private_tokens FROM PUBLIC')
-            # Temp table shadowing pg_class must NOT break or hijack extension upgrade!
-            query(cup, 'CREATE TEMP TABLE pg_class AS SELECT * FROM pg_catalog.pg_class LIMIT 0')
-            query(cup, "ALTER EXTENSION pg_mysql UPDATE TO '2.0'")
-            has_pub = query(cup, "SELECT has_table_privilege('public', 'mysql.private_tokens', 'SELECT')")[0][0]
-            assert not has_pub, 'upgrade granted PUBLIC SELECT to private non-extension table!'
-            query(cup, 'DROP TABLE mysql.private_tokens')
-            query(cup, 'DROP TABLE pg_temp.pg_class')
-            query(cup, 'DROP VIEW public.dep_v')
-            query(cfr, "CREATE EXTENSION pg_mysql VERSION '2.0'")
-
-            def snap(c):
-                p = query(c, """
-                    SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
-                           p.prokind, p.prolang::regproc::text, p.provolatile, p.proisstrict, p.prosecdef, p.proparallel,
-                           pg_get_function_result(p.oid), trim(p.prosrc), coalesce(p.probin, ''), coalesce(p.proacl::text, '')
-                    FROM pg_depend d
-                    JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'pg_mysql'
-                    JOIN pg_proc p ON p.oid = d.objid AND d.classid = 'pg_proc'::regclass
-                    JOIN pg_namespace n ON n.oid = p.pronamespace
-                    ORDER BY 1
-                """)
-                r = query(c, """
-                    SELECT n.nspname || '.' || c.relname, c.relkind,
-                           CASE WHEN c.relkind = 'v' THEN pg_get_viewdef(c.oid, true) ELSE '' END,
-                           coalesce(c.relacl::text, '')
-                    FROM pg_depend d
-                    JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'pg_mysql'
-                    JOIN pg_class c ON c.oid = d.objid AND d.classid = 'pg_class'::regclass
-                    JOIN pg_namespace n ON n.oid = c.relnamespace
-                    ORDER BY 1
-                """)
-                acl = query(c, """
-                    SELECT p.oid::regprocedure::text, coalesce(p.proacl::text, '')
-                    FROM pg_proc p WHERE proname IN ('pg_read_file', 'pg_read_binary_file') ORDER BY 1
-                """)
-                casts = query(c, """
-                    SELECT castsource, casttarget, castcontext
-                    FROM pg_cast
-                    WHERE (castsource = 23 AND casttarget = 16)
-                       OR (castsource = 16 AND casttarget = 23)
-                    ORDER BY 1, 2
-                """)
-                return p, r, acl, casts
-
-            assert snap(cup) == snap(cfr), 'catalog/ACL mismatch after 1.9 -> 2.0 update!'
-        finally:
-            cup.close(); cfr.close()
-    finally:
-        if prev_sql19 is not None:
-            with open(sql19_path, 'wb') as f:
-                f.write(prev_sql19)
-        elif os.path.exists(sql19_path):
-            os.remove(sql19_path)
-        query(pg, f'DROP DATABASE IF EXISTS {db_up}')
-        query(pg, f'DROP DATABASE IF EXISTS {db_fr}')
-    print('PASS pg_mysql 1.9 -> 2.0 extension upgrade achieves 100% catalog & ACL parity', flush=True)
-
-
 def main():
     pgbin = os.getenv('PGBIN', '/usr/local/pgsql/bin')
     pg = pg_conn()
@@ -802,8 +715,7 @@ def main():
         test_collation_selectivity_and_hash_compat(pg, schema)
         test_set_keyword_variables()
         test_dead_end_backend_and_abi_symbol(pgbin)
-        test_extension_upgrade_parity(pg, pgbin)
-        print('ALL 12 ADVERSARIAL FIX GROUPS PASSED!', flush=True)
+        print('ALL 11 ADVERSARIAL FIX GROUPS PASSED!', flush=True)
     finally:
         try:
             query(pg, f'DROP SCHEMA IF EXISTS {schema} CASCADE')

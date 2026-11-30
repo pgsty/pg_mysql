@@ -43,9 +43,9 @@ mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u postgres -p -e 'SELECT @@version, @
 OpenHalo's software version is **19.0.0**. Native SQL reports it through
 `SHOW openhalo.version`; MySQL reports `OpenHalo 19.0.0 (PostgreSQL 19.0)` through
 `SELECT @@version_comment` and `SHOW VARIABLES LIKE 'version_comment'`.
-These identifiers are read-only. PostgreSQL's kernel version remains `19.0`,
-the extension SQL version remains `2.0`, and the MySQL compatibility version
-is still controlled by `mysql.halo_mysql_version`.
+These identifiers are read-only. PostgreSQL reports kernel version `19.0`,
+pg_mysql reports extension version `1.0`, and `mysql.halo_mysql_version`
+controls the MySQL compatibility version.
 
 ## Parameters
 
@@ -270,8 +270,10 @@ explicit product choice.
   is held and no implicit commit is triggered) to avoid breaking dump scripts and legacy tools.
 - Plain `UPDATE` reports matched-row counts (`CLIENT_FOUND_ROWS` style) rather than changed-row
   counts to avoid the extra full-row comparison overhead on OLTP updates.
-- This extraction supports a fresh `pg_mysql 2.0` installation in a new cluster.
-  See the [migration guide](MIGRATION.md) for the scope and for moving application data.
+- This release supports a fresh `pg_mysql 1.0` installation in a new cluster.
+  To move an OpenHalo application, logically export its schema and data, restore into the new
+  installation, and verify queries over both protocols. Physical upgrades and in-place updates
+  from `aux_mysql` are unsupported.
 - Accepted 1.9 differences: with PAD_CHAR_TO_FULL_LENGTH, some search/string-function inputs
   still lose CHAR padding, although stored bytes are unchanged; binary numeric CAST may reject
   extreme exponents such as `1e1000000`/`1e-1000000` and negative SIGNED overflow; empty-needle
@@ -328,7 +330,7 @@ explicit product choice.
 
 ## openHalo upstream
 
-The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/pg_mysql--2.0.sql`),
+The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/pg_mysql--1.0.sql`),
 and the C helpers in `src/mysm` were originally ported
 from OpenHalo's PostgreSQL 14 sources (the upstream `pg14` branch). The extraction
 preserves the original copyright headers.

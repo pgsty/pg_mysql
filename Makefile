@@ -42,7 +42,7 @@ OBJS = \
 	src/mysm/uuid_short_core.o
 
 EXTENSION = pg_mysql
-DATA = sql/pg_mysql--2.0.sql sql/pg_mysql--1.9--2.0.sql
+DATA = sql/pg_mysql--1.0.sql
 PGFILEDESC = "pg_mysql - MySQL wire protocol and SQL dialect"
 
 # generated grammar / keyword headers live in the build directory

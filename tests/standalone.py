@@ -41,6 +41,7 @@ def check(root, bindir):
         # covers: SPEC-002/AC-2
         subprocess.run([*ctl, "start"], check=True, stdout=subprocess.DEVNULL)
         assert psql("SHOW shared_preload_libraries") == ""
+        assert psql("SELECT default_version FROM pg_available_extensions WHERE name='pg_mysql'") == "1.0"
         assert psql("SELECT count(*) FROM pg_extension WHERE extname='pg_mysql'") == "0"
         psql("CREATE DATABASE manual_install")
         psql(f"CREATE ROLE wire_reader LOGIN PASSWORD '{password}'")
@@ -51,6 +52,7 @@ def check(root, bindir):
 
         # covers: SPEC-002/AC-3
         psql("SET client_min_messages=warning; CREATE EXTENSION pg_mysql", "manual_install")
+        assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'", "manual_install") == "1.0"
         try:
             connect("wire_reader").close()
         except pymysql.MySQLError as error:
@@ -59,8 +61,8 @@ def check(root, bindir):
             raise AssertionError("ordinary role installed pg_mysql")
         assert psql("SELECT count(*) FROM pg_extension WHERE extname='pg_mysql'") == "0"
         with connect() as mysql, mysql.cursor() as cursor:
-            assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == "2.0"
-            assert psql("SELECT version FROM pg_get_loaded_modules() WHERE module_name='pg_mysql'") == "2.0"
+            assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == "1.0"
+            assert psql("SELECT version FROM pg_get_loaded_modules() WHERE module_name='pg_mysql'") == "1.0"
             members = """SELECT pg_describe_object(classid, objid, objsubid)
                          FROM pg_depend WHERE refclassid='pg_extension'::regclass AND deptype='e'
                          AND refobjid=(SELECT oid FROM pg_extension WHERE extname='pg_mysql') ORDER BY 1"""

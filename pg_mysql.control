@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-comment = 'MySQL wire protocol and SQL dialect for PostgreSQL 19 with OpenHalo hooks'
-default_version = '2.0'
+comment = 'MySQL wire protocol and dialect for PostgreSQL 19+'
+default_version = '1.0'
 module_pathname = '$libdir/pg_mysql'
 relocatable = false
 superuser = true

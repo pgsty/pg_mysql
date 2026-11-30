@@ -44,7 +44,7 @@
 #include "adapter/mysql/systemVar.h"
 #include "adapter/mysql/uuidShort.h"
 
-PG_MODULE_MAGIC_EXT(.name = "pg_mysql", .version = "2.0");
+PG_MODULE_MAGIC_EXT(.name = "pg_mysql", .version = "1.0");
 
 bool		halo_mysql_listener_on = true;
 int			halo_mysql_port = 3306;
