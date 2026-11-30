@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """PG19 port regressions on a disposable instance (PG* and MYSQL_* settings).
 
 Checks stored ON CONFLICT DO SELECT locking, native cancellation and TLS,

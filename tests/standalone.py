@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Exercise a fresh PGXS installation using PG_CONFIG and PyMySQL."""
 import os
 from pathlib import Path

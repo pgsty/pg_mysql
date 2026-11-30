@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Deterministic regression & benchmark suite for OpenHalo 19.0.0 Tier-1 optimizations.
 
 Covers:

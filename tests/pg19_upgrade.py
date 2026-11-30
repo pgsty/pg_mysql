@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Rehearse PG18 -> PG19 with matching aux_mysql 2.0 on disposable clusters.
 
 Requires built old/new prefixes and PyMySQL. The work directory must be empty;

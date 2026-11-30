@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Bounded sysbench contention runs with integrity and latency evidence.
 
 Requires sysbench and PyMySQL. Uses MYSQL_HOST/PORT/USER/PASSWORD; creates a

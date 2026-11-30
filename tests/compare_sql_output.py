@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Compare mysql table output and errors independently of client buffering.
 
 Expected files contain both streams from the MariaDB client. Oracle's client

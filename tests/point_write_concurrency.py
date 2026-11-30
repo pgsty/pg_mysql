@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Deterministic unique-key write races; PyMySQL and psycopg2.
 
 Use disposable OpenHalo fixtures with PG*/MYSQL_* connection variables.

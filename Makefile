@@ -1,5 +1,4 @@
-# Portions Copyright (c) 2026, PGSTY PTE. LTD.
-# Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 # Build against the installed PostgreSQL 19 kernel with the MySQL hooks.
 
 MODULE_big = pg_mysql

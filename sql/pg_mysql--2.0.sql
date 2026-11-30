@@ -1,6 +1,5 @@
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 --
 -- pg_mysql 2.0: MySQL compatibility extension for OpenHalo 19.0
 \echo Use "CREATE EXTENSION pg_mysql" to load this file. \quit
@@ -35437,9 +35436,8 @@ language C
 STRICT;
 
 
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 CREATE OR REPLACE FUNCTION mysql.generated_value(anyelement)
 RETURNS anyelement LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1';
 
@@ -35463,9 +35461,8 @@ RETURNS pg_catalog.text
 AS '$libdir/pg_mysql', 'mys_show_create_view'
 LANGUAGE C STABLE STRICT;
 
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 CREATE OR REPLACE FUNCTION mysql.pending_fk_guard()
 RETURNS trigger AS '$libdir/pg_mysql','mys_pending_fk_guard'
 LANGUAGE C;
@@ -35511,9 +35508,8 @@ $$;
 
 GRANT SELECT ON mysql.pending_foreign_keys TO PUBLIC;
 
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 -- Missing-parent/deferred foreign keys can be UNIONed into each public view.
 CREATE OR REPLACE FUNCTION mysql.show_system_variable(pg_catalog.text, pg_catalog.bool)
 RETURNS pg_catalog.text AS '$libdir/pg_mysql', 'mys_show_system_variable'
@@ -35647,9 +35643,8 @@ FROM mysql.pending_foreign_keys f;
 GRANT SELECT ON mys_informa_schema.table_constraints,
     mys_informa_schema.key_column_usage, mys_informa_schema.referential_constraints TO PUBLIC;
 
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 
 -- ==== pg_mysql additions (hand-written, not part of openHalo) ====
 
@@ -35802,9 +35797,8 @@ CREATE FUNCTION mysql.lenient_varchar(text, int4) RETURNS text
 -- to every MySQL user.
 -- ---------------------------------------------------------------------------
 REVOKE ALL ON FUNCTION mysql.getenv(text) FROM PUBLIC;
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 -- ==== MySQL binary strings (src/mys_binary.c) ====
 SET LOCAL search_path = mysql, pg_catalog, public;
 
@@ -36168,9 +36162,8 @@ CREATE FUNCTION mysql.unhex(bytea) RETURNS bytea
     AS '$libdir/pg_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.unhex(int8) RETURNS bytea
     LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.unhex($1::pg_catalog.text)';
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 -- Hand-written 1.8 -> 1.9 fragment. Append after the 1.8 binary objects.
 -- Do not drop the old binary/varbinary domains: existing dependencies survive.
 -- Extension scripts must use PostgreSQL concatenation, not MySQL's || (OR).
@@ -36442,9 +36435,8 @@ CREATE FUNCTION mysql.array_to_string_for_mysql(text[],text) RETURNS text
     AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.array_to_string_for_mysql(varchar[],text) RETURNS text
     AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 -- pg_mysql 1.9 integration fragment. Append after the generated SQL and the
 -- binary type definitions. Compile src/mys_prefix.c and call mys_prefix_init()
 -- from _PG_init. Do not change existing collations in place: old indexes must
@@ -36566,9 +36558,8 @@ BEGIN
         'interval'::regtype, 'oid'::regtype, 'uuid'::regtype, 'bit'::regtype, 'varbit'::regtype]
     LOOP PERFORM mysql.register_prefix_type(t, false); END LOOP;
 END $body$;
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 -- Final 1.9 release corrections, shared by fresh installs and upgrades.
 SET LOCAL search_path = pg_catalog, mysql, public;
 

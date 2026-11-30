@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Deterministic MySQL deadlock detection, queue reordering, and hotspot transfers.
 
 Uses PG*/MYSQL_* fixture variables; MYSQL_ADMIN_USER/PASSWORD default to PGUSER/

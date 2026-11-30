@@ -23,7 +23,7 @@
  * sessions retain PG semantics, including when a cached plan is executed
  * under a different isolation level.
  *
- * Copyright (c) 2026, PGSTY PTE. LTD.
+ * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  *-------------------------------------------------------------------------
  */
 #include "postgres.h"

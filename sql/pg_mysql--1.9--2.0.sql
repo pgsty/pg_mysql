@@ -1,6 +1,5 @@
 /* pg_mysql/sql/pg_mysql--1.9--2.0.sql */
--- Portions Copyright (c) 2026, PGSTY PTE. LTD.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Upgrade pg_mysql 1.9 (OpenHalo 18.6.1) to 2.0 (OpenHalo 19.0.0)
 \echo Use "ALTER EXTENSION pg_mysql UPDATE TO '2.0'" to load this file. \quit
 

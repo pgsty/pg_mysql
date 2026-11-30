@@ -1,6 +1,5 @@
--- Copyright (c) 2026, PGSTY PTE. LTD.
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
--- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 \pset tuples_only on
 create extension postgis;
 create table g (id int, geom geometry(Point, 4326));

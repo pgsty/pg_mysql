@@ -357,5 +357,4 @@ The 2.0 integration suites and isolated-instance requirements are listed in [TES
 PostgreSQL-derived portions carry the PostgreSQL License. [LICENSE](LICENSE) · [COPYRIGHT](COPYRIGHT) · [PostgreSQL notice](COPYRIGHT.postgresql) · [Third-party notices](3party-legal-notices).
 
 - Copyright (c) 2019-2026 Halo Tech Co., Ltd. (`openHalo`)
-- Copyright (c) 2026 PGSTY PTE. LTD.
-- Maintained by [Ruohang Feng](mailto:rh@vonng.com) @ [PGSTY](https://pgsty.com)
+- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.

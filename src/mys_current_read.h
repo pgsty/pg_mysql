@@ -1,4 +1,4 @@
-/* Copyright (c) 2026, PGSTY PTE. LTD. */
+/* Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD. */
 #ifndef MYS_CURRENT_READ_H
 #define MYS_CURRENT_READ_H
 

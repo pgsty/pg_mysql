@@ -3,10 +3,9 @@
  * mys_parsenodes.h
  *	  Definitions for the MySQL-compatible parser (flex and bison phases)
  *
- * Portions Copyright (c) 2026, PGSTY PTE. LTD.
+ * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  * Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
  * Portions Copyright (c) 2021, Jet C.X. ZHANG
- * Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
  *
  * IDENTIFICATION
  *	  pg_mysql/src/parser/mys_parsenodes.h

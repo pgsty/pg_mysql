@@ -1,5 +1,4 @@
-// Copyright (c) 2026, PGSTY PTE. LTD.
-// Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
+// Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 // go-sql-driver/mysql against pg_mysql, default driver settings unless noted.
 //
 //	go run . [auth|stmt|txn|all]

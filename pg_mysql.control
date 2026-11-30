@@ -1,5 +1,4 @@
-# Portions Copyright (c) 2026, PGSTY PTE. LTD.
-# Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 comment = 'MySQL wire protocol and SQL dialect for PostgreSQL 19 with OpenHalo hooks'
 default_version = '2.0'
 module_pathname = '$libdir/pg_mysql'

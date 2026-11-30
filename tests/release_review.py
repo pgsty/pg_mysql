@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026, PGSTY PTE. LTD.
+# Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Release boundaries on a disposable TLS/SCRAM instance (PG* / MYSQL_*).
 
 Tests version identity, authentication cache invalidation, RLS, cancellation,

@@ -3,10 +3,9 @@
  * mys_scanner.h
  *	  API for the MySQL-compatible lexical scanner (mys_scan.l)
  *
- * Portions Copyright (c) 2026, PGSTY PTE. LTD.
+ * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  * Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
  * Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
- * Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
  *
  * IDENTIFICATION
  *	  pg_mysql/src/parser/mys_scanner.h
