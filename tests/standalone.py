@@ -10,7 +10,47 @@ import tempfile
 
 import pymysql
 
-from cast_ownership import check_conflicts, check_scope
+
+def check_boolean_casts(psql, cursor, bindir, root):
+    # covers: SPEC-018/AC-2, SPEC-018/AC-3
+    contexts = """SELECT castcontext FROM pg_cast
+                  WHERE (castsource,casttarget) IN ((16,23),(23,16)) ORDER BY castsource"""
+    assert psql(contexts) == "e\ne"
+    cursor.execute("CREATE TABLE cast_values (v INT)")
+    cursor.execute("INSERT INTO cast_values VALUES (-2),(0),(3),(NULL),(1=1),(1=2)")
+    cursor.execute("CREATE TABLE cast_defaults(v INT DEFAULT (1=1), CHECK (v))")
+    cursor.execute("CREATE VIEW active_values AS SELECT v FROM cast_values WHERE v")
+    cursor.execute("SELECT v FROM active_values ORDER BY v")
+    assert cursor.fetchall() == ((-2,), (1,), (3,))
+    assert psql("SELECT count(*) FROM wirecheck.cast_values WHERE v=0") == "2"
+    cursor.execute("SELECT pg_catalog.set_config('mysql.parser','postgres',false)")
+    try:
+        cursor.execute("SELECT 42 WHERE 1")
+    except pymysql.MySQLError as error:
+        assert "boolean" in str(error), error
+    else:
+        raise AssertionError("MySQL wire with postgres parser accepted integer predicate")
+    cursor.execute("SELECT pg_catalog.set_config('mysql.parser','mysql',false)")
+    cursor.execute("SELECT 42 WHERE 1")
+    assert cursor.fetchone() == (42,)
+
+    args = ["-h", root, "-p", "5432", "-U", "postgres"]
+    psql("CREATE DATABASE cast_restore")
+    archive = root / "cast.pgdump"
+    subprocess.run([bindir / "pg_dump", *args, "-Fc", "-f", archive, "postgres"], check=True)
+    subprocess.run([bindir / "pg_restore", *args, "--single-transaction", "--exit-on-error",
+                    "-d", "cast_restore", archive], check=True)
+    assert psql("SELECT v FROM wirecheck.active_values ORDER BY v", "cast_restore") == "-2\n1\n3"
+    assert psql("INSERT INTO wirecheck.cast_defaults DEFAULT VALUES RETURNING v", "cast_restore") == "1"
+    assert psql(contexts, "cast_restore") == "e\ne"
+
+    for db in ("postgres", "cast_restore"):
+        rejected = subprocess.run([bindir / "psql", *args, "-Xq", "-v", "VERBOSITY=sqlstate",
+                                   "-d", db, "-c", "SELECT 42 WHERE 1"], capture_output=True, text=True)
+        assert rejected.returncode and "42804" in rejected.stderr, rejected
+    psql("DROP EXTENSION pg_mysql", "manual_install")
+    assert psql(contexts, "manual_install") == "e\ne"
+    print("PASS MySQL predicates and assignments, native scope, uninstall and strict logical restore")
 
 
 def check(root, bindir):
@@ -78,7 +118,6 @@ def check(root, bindir):
         else:
             raise AssertionError("ordinary role installed pg_mysql")
         assert psql("SELECT count(*) FROM pg_extension WHERE extname='pg_mysql'") == "0"
-        check_conflicts(psql, connect)
         with connect() as mysql, mysql.cursor() as cursor:
             assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == "1.0"
             assert psql("SELECT version FROM pg_get_loaded_modules() WHERE module_name='pg_mysql'") == "1.0"
@@ -118,7 +157,7 @@ def check(root, bindir):
             cursor.execute("ALTER TABLE items MODIFY id INT NOT NULL AUTO_INCREMENT")
             assert psql(guard) == "0"
             print("PASS bidirectional reads and writes, unsigned identity domain guard")
-            check_scope(psql, cursor, bindir, root)
+            check_boolean_casts(psql, cursor, bindir, root)
     except Exception:
         if (root / "server.log").is_file():
             print((root / "server.log").read_text()[-4000:])

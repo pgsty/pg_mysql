@@ -34,6 +34,8 @@ In the PostgreSQL database selected by `mysql.database`, run
 connection on the MySQL port installs the extension when `mysql.auto_create_extension`
 is enabled. A MySQL database maps to a schema in that PostgreSQL database.
 
+Install pg_mysql and the `pgcmp` extension from pg_comparator in separate PostgreSQL databases because both define the `bit` to `bytea` cast.
+
 The pg_mysql 1.0 installation includes mixed-storage support. In a database with pg_tde, MySQL
 `ENCRYPTION='Y'` selects `tde_heap` and `ENCRYPTION='N'` selects `heap`.
 `CREATE TABLE ... LIKE` and `SHOW CREATE TABLE` preserve the source table's
@@ -71,13 +73,6 @@ every catalog row, OIDs replaced by object identities, and the extension's table
 ```sh
 make sql && PG_CONFIG=<prefix>/bin/pg_config tests/sql_equivalence.py rev:HEAD build/sql/pg_mysql--1.0.sql
 ```
-
-A successful install owns all 88 of its casts. PostgreSQL allows one cast per
-source/target pair in a database. An existing cast required by pg_mysql makes
-installation fail atomically, including on the first MySQL login. For example,
-the pg_comparator extension (`pgcmp`) also defines `bit` to `bytea` and returns
-different bytes for values shorter than a byte. Install these two extensions in
-separate PostgreSQL databases.
 
 The MySQL parser accepts integer conditions and boolean assignments to integer
 columns through the matching Mimus kernel. Native PostgreSQL sessions retain
