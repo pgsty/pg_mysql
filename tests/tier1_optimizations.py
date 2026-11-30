@@ -320,9 +320,8 @@ def wait_blocked(pg, pid, pending, timeout=5.0):
 
 
 def test_1a_1b_version_serialization_and_acl(pg, schema):
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-    assert not os.path.exists(os.path.join(repo_root, 'src', 'include', 'openhalo_version.h'))
-    assert os.path.exists(os.path.join(repo_root, 'contrib', 'aux_mysql', 'src', 'openhalo_version.h'))
+    extension_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    assert os.path.isfile(os.path.join(extension_root, 'src', 'openhalo_version.h'))
 
     assert query(pg, 'SHOW openhalo.version') == [('19.0.0',)]
     my = my_conn(database=schema)
@@ -379,7 +378,7 @@ def test_1a_1b_version_serialization_and_acl(pg, schema):
                 (
                     f'INSERT INTO {schema}.acl_t(id) VALUES (1) '
                     'ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id '
-                    'RETURNING secret AS __aux_mysql_internal_ret',
+                    'RETURNING secret AS __pg_mysql_internal_ret',
                     'postgres',
                 ),
             ):
@@ -523,7 +522,7 @@ def test_1c_log_lock_waits_and_prefix_metapage(pg, schema):
                 with open(os.path.join(ddir, 'postgresql.conf'), 'a', encoding='utf-8') as cf:
                     cf.write(
                         f"\nlisten_addresses = '127.0.0.1'\nport = {c_pg_port}\n"
-                        f"shared_preload_libraries = 'aux_mysql'\nmysql.port = {c_my_port}\n"
+                        f"shared_preload_libraries = 'pg_mysql'\nmysql.port = {c_my_port}\n"
                     )
                 subprocess.run(
                     [os.path.join(pgbin, 'pg_ctl'), '-D', ddir, '-l', os.path.join(tmp_dir, 'pg.log'), 'start'],
@@ -532,7 +531,7 @@ def test_1c_log_lock_waits_and_prefix_metapage(pg, schema):
                 try:
                     cpg = psycopg2.connect(host='127.0.0.1', port=c_pg_port, user='postgres', dbname='postgres')
                     cpg.autocommit = True
-                    query(cpg, 'CREATE EXTENSION aux_mysql')
+                    query(cpg, 'CREATE EXTENSION pg_mysql')
                     query(cpg, 'CREATE EXTENSION pageinspect')
                     query(cpg, 'CREATE UNLOGGED TABLE u_crash(id INT PRIMARY KEY, k INT, s VARCHAR(64))')
                     query(cpg, 'CREATE INDEX u_crash_idx ON u_crash USING mysql_prefix (k, s)')

@@ -53,7 +53,7 @@ extern int	autoCommit;
 
 bool		halo_mysql_statement_rollback = true;
 
-#define MYS_SAVEPOINT_NAME	"__aux_mysql_stmt"
+#define MYS_SAVEPOINT_NAME	"__pg_mysql_stmt"
 
 /* nest level of the hidden savepoint of the running statement, 0 if none */
 static int	stmt_savepoint_level = 0;
@@ -215,12 +215,12 @@ mys_txn_classify(Node *stmt, MysStmtInfo *info)
 				{
 					const char *tag = linitial_node(DefElem, d->args)->defname;
 
-					if (strcmp(tag, "aux_mysql_use_db") == 0)
+					if (strcmp(tag, "pg_mysql_use_db") == 0)
 					{
 						info->txn_kind = MYS_TXN_NEUTRAL;
 						break;
 					}
-					if (strcmp(tag, "aux_mysql_alter_db") == 0)
+					if (strcmp(tag, "pg_mysql_alter_db") == 0)
 					{
 						info->txn_kind = MYS_TXN_IMPLICIT_COMMIT;
 						break;
@@ -688,7 +688,7 @@ mys_txn_recover(void)
  * marker statement that raises the error when it is executed, i.e. under
  * the hidden savepoint (see mys_parse_query and mys_ProcessUtility).
  */
-#define DEFERRED_ERROR_MARKER "aux_mysql_deferred_error"
+#define DEFERRED_ERROR_MARKER "pg_mysql_deferred_error"
 
 static ErrorData *deferred_parse_error = NULL;
 

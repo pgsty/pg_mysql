@@ -1,10 +1,10 @@
 /*-------------------------------------------------------------------------
  *
  * halo_mysql.c
- *	  aux_mysql module entry point: GUCs and protocol registration.
+ *	  pg_mysql module entry point: GUCs and protocol registration.
  *
  * openHalo kept its MySQL settings in the core GUC table (mysql.listener_on,
- * mysql.port, mysql.halo_mysql_version, ...); aux_mysql defines them under
+ * mysql.port, mysql.halo_mysql_version, ...); pg_mysql defines them under
  * the same names.  The "mysql" prefix is not reserved, so other mysql.*
  * lines carried over from an openHalo postgresql.conf stay harmless.
  *
@@ -16,6 +16,10 @@
  *-------------------------------------------------------------------------
  */
 #include "postgres.h"
+
+#ifndef USE_ICU
+#error "pg_mysql requires a PostgreSQL build with ICU support"
+#endif
 
 #include "access/xact.h"
 #include "access/xlog.h"
@@ -41,7 +45,7 @@
 #include "adapter/mysql/systemVar.h"
 #include "adapter/mysql/uuidShort.h"
 
-PG_MODULE_MAGIC_EXT(.name = "aux_mysql", .version = "2.0");
+PG_MODULE_MAGIC_EXT(.name = "pg_mysql", .version = "2.0");
 
 bool		halo_mysql_listener_on = true;
 int			halo_mysql_port = 3306;
@@ -50,6 +54,7 @@ char	   *halo_mysql_listen_addresses = NULL;
 char	   *halo_mysql_database = NULL;
 int			halo_mysql_parser = MYS_PARSER_MYSQL;
 int			halo_mysql_protocol_id = 0;
+bool		halo_mysql_installing_extension = false;
 int			halo_mysql_auth_plugin = MYS_AUTH_CACHING_SHA2;
 int			halo_mysql_deadlock_timeout = 50;
 static bool halo_mysql_auto_create_extension = true;
@@ -112,7 +117,7 @@ halo_mysql_ensure_extension(void)
 {
 	SetCurrentStatementStartTimestamp();
 	StartTransactionCommand();
-	if (OidIsValid(get_extension_oid("aux_mysql", true)))
+	if (OidIsValid(get_extension_oid("pg_mysql", true)))
 	{
 		CommitTransactionCommand();
 		return;
@@ -120,18 +125,18 @@ halo_mysql_ensure_extension(void)
 	if (!halo_mysql_auto_create_extension || IsBinaryUpgrade || RecoveryInProgress())
 		ereport(FATAL,
 				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
-				 errmsg("aux_mysql is not installed in database \"%s\"", halo_mysql_database),
-				 errhint("Install aux_mysql on the primary as a superuser before connecting.")));
+				 errmsg("pg_mysql is not installed in database \"%s\"", halo_mysql_database),
+				 errhint("Install pg_mysql on the primary as a superuser before connecting.")));
 	if (!superuser())
 		ereport(FATAL,
 				(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
-				 errmsg("a superuser must install aux_mysql before the first MySQL connection"),
-				 errhint("Run CREATE EXTENSION aux_mysql in database \"%s\".", halo_mysql_database)));
+				 errmsg("a superuser must install pg_mysql before the first MySQL connection"),
+				 errhint("Run CREATE EXTENSION pg_mysql in database \"%s\".", halo_mysql_database)));
 	halo_mysql_lock_setup();
 	PushActiveSnapshot(GetTransactionSnapshot());
-	if (!OidIsValid(get_extension_oid("aux_mysql", true)))
+	if (!OidIsValid(get_extension_oid("pg_mysql", true)))
 	{
-		const char *sql = "CREATE EXTENSION IF NOT EXISTS aux_mysql";
+		const char *sql = "CREATE EXTENSION IF NOT EXISTS pg_mysql";
 
 		pgstat_report_activity(STATE_RUNNING, sql);
 		debug_query_string = sql;
@@ -139,17 +144,20 @@ halo_mysql_ensure_extension(void)
 		{
 			if (SPI_connect() != SPI_OK_CONNECT)
 				elog(ERROR, "SPI_connect failed");
+			/* The extension script uses native PostgreSQL DDL, as in psql. */
+			halo_mysql_installing_extension = true;
 			if (SPI_execute(sql, false, 0) != SPI_OK_UTILITY)
-				elog(ERROR, "could not create extension aux_mysql");
+				elog(ERROR, "could not create extension pg_mysql");
 			SPI_finish();
 		}
 		PG_FINALLY();
 		{
+			halo_mysql_installing_extension = false;
 			debug_query_string = NULL;
 		}
 		PG_END_TRY();
 		ereport(LOG,
-				(errmsg("aux_mysql: created extension aux_mysql in database \"%s\"",
+				(errmsg("pg_mysql: created extension pg_mysql in database \"%s\"",
 						halo_mysql_database)));
 	}
 	PopActiveSnapshot();
@@ -212,7 +220,7 @@ _PG_init(void)
 	mys_binary_ignore_hook = current_insert_ignore;
 	if (!process_shared_preload_libraries_in_progress)
 		ereport(ERROR,
-				(errmsg("aux_mysql must be loaded via \"shared_preload_libraries\"")));
+				(errmsg("pg_mysql must be loaded via \"shared_preload_libraries\"")));
 
 	DefineCustomStringVariable("openhalo.version",
 							   "OpenHalo software version.",
@@ -336,7 +344,7 @@ _PG_init(void)
 							   NULL, NULL, NULL);
 
 	DefineCustomBoolVariable("mysql.auto_create_extension",
-							 "Install aux_mysql on the first MySQL connection by a superuser.",
+							 "Install pg_mysql on the first MySQL connection by a superuser.",
 							 "Disabled on standbys and during pg_upgrade. PostgreSQL connections "
 							 "never install the extension automatically.",
 							 &halo_mysql_auto_create_extension,

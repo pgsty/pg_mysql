@@ -1,9 +1,15 @@
-# aux_mysql 2.0 / PostgreSQL 19 integration checks
+# pg_mysql 2.0 / PostgreSQL 19 integration checks
 
 Use disposable instances with the matching kernel and extension. Build debug
 (`--enable-debug --enable-cassert`) and release binaries separately; enable
 `--enable-depend`, or clean all objects after changing node/protocol headers.
 Keep build directories, data directories and logs outside this repository.
+After installing the kernel and extension, run the standalone extraction check
+as a non-root user. It needs PyMySQL with RSA support and creates its own cluster.
+
+```sh
+PG_CONFIG=/path/to/install/bin/pg_config python3 tests/standalone.py
+```
 
 `tests/run.sh` recreates its `test` schema. The transaction and AB suites also
 exercise global read-only flags: never point these suites at a shared production
@@ -18,9 +24,10 @@ export PGBIN=/path/to/install/bin
 export PGHOST=127.0.0.1 PGPORT=5792 PGDATABASE=postgres PGUSER=postgres
 export PGPASSWORD='fixture-password'
 export MYSQL_HOST=127.0.0.1 MYSQL_PORT=3792 MYSQL_USER=dbuser_mysql
-export MYSQL_PASSWORD='fixture-password' MYSQL_PWD="$MYSQL_PASSWORD"
-export LOG_DIR=/tmp/aux-mysql-acceptance-debug
-cd contrib/aux_mysql
+export MYSQL_PASSWORD='Mysql.123'
+export MYSQL_PWD="$MYSQL_PASSWORD"
+export LOG_DIR=/tmp/pg-mysql-acceptance-debug
+cd /path/to/pg_mysql
 bash tests/run.sh
 ```
 
@@ -94,8 +101,6 @@ python3 tests/hotspot_deadlocks.py
 python3 tests/adversarial_fixes.py
 python3 tests/tier1_optimizations.py
 python3 tests/adversarial_acceptance.py
-python3 tests/pg19_upgrade.py --old-prefix /path/to/openhalo18-aux2 \
-  --new-prefix /path/to/openhalo19 --work-dir /tmp/openhalo-major-upgrade
 python3 tests/release_roundtrip.py
 ```
 
@@ -107,7 +112,7 @@ PG/MySQL connection settings, psycopg2 and PyMySQL, and a TLS-enabled fixture.
 with `MYSQLDUMP` and `MYSQL_CLIENT`.
 
 `release_review.py` checks the 19.0.0 product identity independently of PG19 and
-aux_mysql 2.0; readonly version variables and SET GLOBAL privilege errors,
+pg_mysql 2.0; readonly version variables and SET GLOBAL privilege errors,
 including their wire SQLSTATEs; RSA/TLS authentication, password rotation,
 NOLOGIN and expiry; RLS on REPLACE/ODKU; cancellation and connection reuse;
 malformed handshakes/commands and oversized preauthentication packets; binary
@@ -189,6 +194,11 @@ differently for permissions and directory operations; unreaped postmaster
 processes interfere with deliberate SIGKILL/restart tests. For an affected leaf
 suite, `make check NO_TEMP_INSTALL=1` reuses the already prepared temporary
 installation; preserve the Makefile's exported test environment when rerunning.
+
+The preserved `tests/pg19_upgrade.py` rehearsal uses two upstream OpenHalo
+installations with the original `aux_mysql` name. The 1.9 catalog comparison
+in `tests/adversarial_fixes.py` reads historical SQL from an OpenHalo checkout
+selected with `OPENHALO_SRC` (default: sibling `openhalo`).
 
 Historical 1.5 → 1.9 extension upgrade suites and PG14 import generators were
 removed by the 2.0 source cleanup; they belong to the PG18 release checkout.

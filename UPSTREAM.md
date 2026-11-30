@@ -1,5 +1,7 @@
 # openHalo 上游同步：2c26131..90fc8d7（36 个提交）
 
+本文保留 OpenHalo 移植期间的记录。下文的分支、标签、路径和 `aux_mysql` 名称均指上游仓库。独立扩展的来源及构建入口见 [README](README.md)。
+
 > 2026-11-07。上游 `HaloTech-Co-Ltd/openHalo` master 自我们 fork 的 `2c26131 first commit` 之后新增 36 个提交（到 `90fc8d7`）。
 > 上游追平后的 PG14 线：本仓库分支 `pg14`（tag `v1.0-pg14`）= 上游 `90fc8d7` + pgsty 的两个提交。
 > aux_mysql 的生成物（语法、aux SQL）从 `pg14` 分支重新生成，C 代码按下表逐项移植（移植时在研究仓库 openhalo-pg18 完成并验证，再并入本树）。

@@ -74,7 +74,7 @@ static HTAB *auth_cache = NULL;
 static LWLock *auth_cache_lock = NULL;
 static MysAuthShmemCtl *auth_ctl = NULL;
 
-#define AUTH_CACHE_TRANCHE "aux_mysql auth cache"
+#define AUTH_CACHE_TRANCHE "pg_mysql auth cache"
 
 /* ----------------------------------------------------------------
  * SHA-256 helpers
@@ -141,14 +141,14 @@ mys_auth_shmem_startup(void)
 		return;
 
 	auth_cache_lock = &(GetNamedLWLockTranche(AUTH_CACHE_TRANCHE))->lock;
-	auth_ctl = (MysAuthShmemCtl *) ShmemInitStruct("aux_mysql auth ctl",
+	auth_ctl = (MysAuthShmemCtl *) ShmemInitStruct("pg_mysql auth ctl",
 												   sizeof(MysAuthShmemCtl),
 												   &found);
 	if (!found)
 		auth_ctl->evict_cursor = 0;
 	info.keysize = NAMEDATALEN;
 	info.entrysize = sizeof(MysAuthCacheEntry);
-	auth_cache = ShmemInitHash("aux_mysql auth cache",
+	auth_cache = ShmemInitHash("pg_mysql auth cache",
 							   halo_mysql_auth_cache_size,
 							   &info,
 							   HASH_ELEM | HASH_STRINGS | HASH_FIXED_SIZE);
@@ -334,7 +334,7 @@ read_key(FILE *fp, const char *path)
 	{
 		FreeFile(fp);
 		ereport(WARNING,
-				(errmsg("aux_mysql: RSA private key file \"%s\" is not a regular file", path)));
+				(errmsg("pg_mysql: RSA private key file \"%s\" is not a regular file", path)));
 		return NULL;
 	}
 #ifndef WIN32
@@ -342,14 +342,14 @@ read_key(FILE *fp, const char *path)
 	{
 		FreeFile(fp);
 		ereport(WARNING,
-				(errmsg("aux_mysql: RSA private key file \"%s\" must be owned by the database user or root", path)));
+				(errmsg("pg_mysql: RSA private key file \"%s\" must be owned by the database user or root", path)));
 		return NULL;
 	}
 	if ((st.st_mode & (S_IRWXG | S_IRWXO)) != 0)
 	{
 		FreeFile(fp);
 		ereport(WARNING,
-				(errmsg("aux_mysql: RSA private key file \"%s\" has group or world access; permissions should be u=rw (0600) or less", path)));
+				(errmsg("pg_mysql: RSA private key file \"%s\" has group or world access; permissions should be u=rw (0600) or less", path)));
 		return NULL;
 	}
 #endif
@@ -358,7 +358,7 @@ read_key(FILE *fp, const char *path)
 	FreeFile(fp);
 	if (key == NULL)
 		ereport(WARNING,
-				(errmsg("aux_mysql: could not load RSA private key \"%s\": %s",
+				(errmsg("pg_mysql: could not load RSA private key \"%s\": %s",
 						path, ssl_errmsg())));
 	return key;
 }
@@ -380,7 +380,7 @@ generate_key(const char *path)
 	{
 		EVP_PKEY_CTX_free(ctx);
 		ereport(WARNING,
-				(errmsg("aux_mysql: could not generate RSA key pair: %s", ssl_errmsg())));
+				(errmsg("pg_mysql: could not generate RSA key pair: %s", ssl_errmsg())));
 		return NULL;
 	}
 	EVP_PKEY_CTX_free(ctx);
@@ -396,7 +396,7 @@ generate_key(const char *path)
 		}
 		ereport(WARNING,
 				(errcode_for_file_access(),
-				 errmsg("aux_mysql: could not create RSA private key file \"%s\": %m", tmppath)));
+				 errmsg("pg_mysql: could not create RSA private key file \"%s\": %m", tmppath)));
 		pfree(tmppath);
 		return key;				/* still usable in memory for this run */
 	}
@@ -406,7 +406,7 @@ generate_key(const char *path)
 		fflush(fp) != 0 || pg_fsync(fileno(fp)) != 0)
 	{
 		ereport(WARNING,
-				(errmsg("aux_mysql: could not write RSA private key file \"%s\": %s",
+				(errmsg("pg_mysql: could not write RSA private key file \"%s\": %s",
 						tmppath, ssl_errmsg())));
 		fclose(fp);
 		(void) unlink(tmppath);
@@ -424,7 +424,7 @@ generate_key(const char *path)
 	{
 		(void) unlink(tmppath);
 		ereport(LOG,
-				(errmsg("aux_mysql: generated RSA key pair \"%s\" for caching_sha2_password", path)));
+				(errmsg("pg_mysql: generated RSA key pair \"%s\" for caching_sha2_password", path)));
 	}
 	else if (errno == EEXIST)
 	{
@@ -440,7 +440,7 @@ generate_key(const char *path)
 		{
 			ereport(WARNING,
 					(errcode_for_file_access(),
-					 errmsg("aux_mysql: could not open RSA private key file \"%s\": %m", path)));
+					 errmsg("pg_mysql: could not open RSA private key file \"%s\": %m", path)));
 			key = NULL;
 		}
 	}
@@ -448,7 +448,7 @@ generate_key(const char *path)
 	{
 		ereport(WARNING,
 				(errcode_for_file_access(),
-				 errmsg("aux_mysql: could not install RSA private key file \"%s\": %m", path)));
+				 errmsg("pg_mysql: could not install RSA private key file \"%s\": %m", path)));
 		(void) unlink(tmppath);
 	}
 
@@ -477,7 +477,7 @@ load_key(void)
 	{
 		ereport(WARNING,
 				(errcode_for_file_access(),
-				 errmsg("aux_mysql: could not open RSA private key \"%s\": %m", path)));
+				 errmsg("pg_mysql: could not open RSA private key \"%s\": %m", path)));
 		return;
 	}
 	if (rsa_key == NULL)
@@ -486,7 +486,7 @@ load_key(void)
 	if (EVP_PKEY_base_id(rsa_key) != EVP_PKEY_RSA)
 	{
 		ereport(WARNING,
-				(errmsg("aux_mysql: \"%s\" is not an RSA key", path)));
+				(errmsg("pg_mysql: \"%s\" is not an RSA key", path)));
 		EVP_PKEY_free(rsa_key);
 		rsa_key = NULL;
 		return;
@@ -499,7 +499,7 @@ load_key(void)
 	{
 		BIO_free(bio);
 		ereport(WARNING,
-				(errmsg("aux_mysql: could not encode RSA public key: %s", ssl_errmsg())));
+				(errmsg("pg_mysql: could not encode RSA public key: %s", ssl_errmsg())));
 		EVP_PKEY_free(rsa_key);
 		rsa_key = NULL;
 		return;

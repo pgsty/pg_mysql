@@ -9,7 +9,7 @@
  * Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
  *
  * IDENTIFICATION
- *	  contrib/aux_mysql/src/parser/mys_parsenodes.h
+ *	  pg_mysql/src/parser/mys_parsenodes.h
  *
  *-------------------------------------------------------------------------
  */
@@ -23,7 +23,7 @@
 /*
  * MySQL-specific raw parse nodes.  PostgreSQL has no extensible raw parse
  * nodes, so these use node tags outside the core range.  They never reach
- * the core analyzer: aux_mysql rewrites them into standard nodes (or
+ * the core analyzer: pg_mysql rewrites them into standard nodes (or
  * executes them directly) before parse analysis.
  */
 #define T_MysNodeBase			((NodeTag) 30000)
@@ -37,7 +37,7 @@
 
 /*
  * MySQL-only variants of core enums, carried inside standard nodes.  They
- * are translated by aux_mysql (mys_rewrite.c / ProcessUtility hook) before
+ * are translated by pg_mysql (mys_rewrite.c / ProcessUtility hook) before
  * the core analyzer or executor could see them.
  */
 #define AT_MysBase				1000

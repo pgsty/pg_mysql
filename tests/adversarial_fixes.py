@@ -212,9 +212,9 @@ def test_spoofed_trigger_name(pg, schema):
                 RETURN NULL;
             END $$
         """)
-        # Deliberately spoof the internal trigger name 'aux_mysql_auto_increment'!
+        # Deliberately spoof the internal trigger name 'pg_mysql_auto_increment'!
         query(pg, f"""
-            CREATE TRIGGER aux_mysql_auto_increment
+            CREATE TRIGGER pg_mysql_auto_increment
             BEFORE UPDATE ON {schema}.trig_spoof
             FOR EACH ROW EXECUTE FUNCTION {schema}.fake_autoinc()
         """)
@@ -654,6 +654,7 @@ def test_dead_end_backend_and_abi_symbol(pgbin):
         )
         with open(os.path.join(tmp, 'postgresql.conf'), 'a') as f:
             f.write(f"\nport = {pgport}\nunix_socket_directories = '{tmp}'\n"
+                    "shared_preload_libraries = 'pg_mysql'\n"
                     f"mysql.port = {myport}\nmax_connections = 2\nsuperuser_reserved_connections = 0\n")
         subprocess.check_call(
             [os.path.join(pgbin, 'pg_ctl'), '-D', tmp, '-l', os.path.join(tmp, 'server.log'), 'start'],
@@ -663,7 +664,7 @@ def test_dead_end_backend_and_abi_symbol(pgbin):
             # Create non-superuser role and fill both connection slots
             adm = psycopg2.connect(host=tmp, port=pgport, user='postgres', dbname='postgres')
             adm.autocommit = True
-            query(adm, 'CREATE EXTENSION IF NOT EXISTS aux_mysql')
+            query(adm, 'CREATE EXTENSION IF NOT EXISTS pg_mysql')
             query(adm, "CREATE ROLE u_cac LOGIN PASSWORD 'Cac.123'")
             adm.close()
 
@@ -699,7 +700,7 @@ def test_dead_end_backend_and_abi_symbol(pgbin):
 def test_extension_upgrade_parity(pg, pgbin):
     prefix = os.path.abspath(os.path.join(pgbin, '..'))
     extdir = os.path.join(prefix, 'share', 'postgresql', 'extension')
-    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+    repo = os.environ.get('OPENHALO_SRC', os.path.join(os.path.dirname(__file__), '..', '..', 'openhalo'))
     parts = [
         'aux_mysql.sql', 'aux_mysql_additions.sql', 'aux_mysql_binary.sql',
         'aux_mysql_fix_binary.sql', 'aux_mysql_fix_indexes.sql', 'aux_mysql_fix_compat.sql',
@@ -707,8 +708,8 @@ def test_extension_upgrade_parity(pg, pgbin):
     sql19 = ''.join(
         subprocess.check_output(['git', '-C', repo, 'show', f'v18.6.1:contrib/aux_mysql/sql/{p}'], text=True)
         for p in parts
-    )
-    sql19_path = os.path.join(extdir, 'aux_mysql--1.9.sql')
+    ).replace('aux_mysql', 'pg_mysql')
+    sql19_path = os.path.join(extdir, 'pg_mysql--1.9.sql')
     prev_sql19 = open(sql19_path, 'rb').read() if os.path.exists(sql19_path) else None
     db_up = 'up19_' + uuid.uuid4().hex[:8]
     db_fr = 'fr20_' + uuid.uuid4().hex[:8]
@@ -720,20 +721,20 @@ def test_extension_upgrade_parity(pg, pgbin):
         cup = pg_conn(dbname=db_up)
         cfr = pg_conn(dbname=db_fr)
         try:
-            query(cup, "CREATE EXTENSION aux_mysql VERSION '1.9'")
+            query(cup, "CREATE EXTENSION pg_mysql VERSION '1.9'")
             query(cup, 'CREATE VIEW public.dep_v AS SELECT table_name FROM mys_informa_schema.tables')
             # Private non-extension table inside mysql schema must NOT receive PUBLIC SELECT on upgrade!
             query(cup, 'CREATE TABLE mysql.private_tokens(secret text)')
             query(cup, 'REVOKE ALL ON TABLE mysql.private_tokens FROM PUBLIC')
             # Temp table shadowing pg_class must NOT break or hijack extension upgrade!
             query(cup, 'CREATE TEMP TABLE pg_class AS SELECT * FROM pg_catalog.pg_class LIMIT 0')
-            query(cup, "ALTER EXTENSION aux_mysql UPDATE TO '2.0'")
+            query(cup, "ALTER EXTENSION pg_mysql UPDATE TO '2.0'")
             has_pub = query(cup, "SELECT has_table_privilege('public', 'mysql.private_tokens', 'SELECT')")[0][0]
             assert not has_pub, 'upgrade granted PUBLIC SELECT to private non-extension table!'
             query(cup, 'DROP TABLE mysql.private_tokens')
             query(cup, 'DROP TABLE pg_temp.pg_class')
             query(cup, 'DROP VIEW public.dep_v')
-            query(cfr, "CREATE EXTENSION aux_mysql VERSION '2.0'")
+            query(cfr, "CREATE EXTENSION pg_mysql VERSION '2.0'")
 
             def snap(c):
                 p = query(c, """
@@ -741,7 +742,7 @@ def test_extension_upgrade_parity(pg, pgbin):
                            p.prokind, p.prolang::regproc::text, p.provolatile, p.proisstrict, p.prosecdef, p.proparallel,
                            pg_get_function_result(p.oid), trim(p.prosrc), coalesce(p.probin, ''), coalesce(p.proacl::text, '')
                     FROM pg_depend d
-                    JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'aux_mysql'
+                    JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'pg_mysql'
                     JOIN pg_proc p ON p.oid = d.objid AND d.classid = 'pg_proc'::regclass
                     JOIN pg_namespace n ON n.oid = p.pronamespace
                     ORDER BY 1
@@ -751,7 +752,7 @@ def test_extension_upgrade_parity(pg, pgbin):
                            CASE WHEN c.relkind = 'v' THEN pg_get_viewdef(c.oid, true) ELSE '' END,
                            coalesce(c.relacl::text, '')
                     FROM pg_depend d
-                    JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'aux_mysql'
+                    JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'pg_mysql'
                     JOIN pg_class c ON c.oid = d.objid AND d.classid = 'pg_class'::regclass
                     JOIN pg_namespace n ON n.oid = c.relnamespace
                     ORDER BY 1
@@ -780,7 +781,7 @@ def test_extension_upgrade_parity(pg, pgbin):
             os.remove(sql19_path)
         query(pg, f'DROP DATABASE IF EXISTS {db_up}')
         query(pg, f'DROP DATABASE IF EXISTS {db_fr}')
-    print('PASS aux_mysql 1.9 -> 2.0 extension upgrade achieves 100% catalog & ACL parity', flush=True)
+    print('PASS pg_mysql 1.9 -> 2.0 extension upgrade achieves 100% catalog & ACL parity', flush=True)
 
 
 def main():

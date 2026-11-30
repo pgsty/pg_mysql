@@ -43,7 +43,7 @@ static const char *const gen_c_implementations[] = {
 	NULL
 };
 
-/* Exact SQL sources shipped by aux_mysql; their resolved bodies are checked
+/* Exact SQL sources shipped by pg_mysql; their resolved bodies are checked
  * recursively as well.  No arbitrary SQL UDF becomes trusted via IMMUTABLE. */
 static const char *const gen_sql_bodies[] = {
 	"SELECT $1", "SELECT $2", "SELECT coalesce($1, $2)",
@@ -246,7 +246,7 @@ gen_policy_function(Oid oid, Node *call, GenPolicy *policy)
 	proc = (Form_pg_proc) GETSTRUCT(tup);
 	src = TextDatumGetCString(SysCacheGetAttrNotNull(PROCOID, tup, Anum_pg_proc_prosrc));
 	extension = proc->pronamespace == get_namespace_oid("mysql", true) &&
-		getExtensionOfObject(ProcedureRelationId, oid) == get_extension_oid("aux_mysql", true);
+		getExtensionOfObject(ProcedureRelationId, oid) == get_extension_oid("pg_mysql", true);
 	legacy = policy->stored && proc->prolang == SQLlanguageId &&
 		strncmp(NameStr(proc->proname), MYS_GENERATOR_PREFIX, strlen(MYS_GENERATOR_PREFIX)) == 0;
 	/* Some immutable PG builtins (for example trunc(numeric)) are SQL
@@ -286,7 +286,7 @@ gen_policy_function(Oid oid, Node *call, GenPolicy *policy)
 	if (extension && proc->prolang == ClanguageId && gen_string_member(src, gen_c_implementations))
 	{
 		datum = SysCacheGetAttr(PROCOID, tup, Anum_pg_proc_probin, &isnull);
-		if (!isnull && strcmp(TextDatumGetCString(datum), "$libdir/aux_mysql") == 0)
+		if (!isnull && strcmp(TextDatumGetCString(datum), "$libdir/pg_mysql") == 0)
 		{
 			ReleaseSysCache(tup);
 			return;
@@ -358,7 +358,7 @@ gen_policy_walk(Node *node, GenPolicy *policy)
 	 * shipped MySQL domains only implement scalar type/range constraints. */
 	if (IsA(node, CoerceToDomain) &&
 		getExtensionOfObject(TypeRelationId, ((CoerceToDomain *) node)->resulttype) !=
-		get_extension_oid("aux_mysql", false))
+		get_extension_oid("pg_mysql", false))
 		gen_policy_error("user-defined domain constraint");
 	if (IsA(node, CoerceViaIO) && gen_temporal(((CoerceViaIO *) node)->resulttype))
 	{

@@ -1,13 +1,8 @@
 # Portions Copyright (c) 2026, PGSTY PTE. LTD.
 # Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
-# contrib/aux_mysql/Makefile
-#
-# aux_mysql: MySQL wire protocol & dialect for PostgreSQL 19 (needs the
-# protocol extension hooks of the OpenHalo 19 kernel).  Built and installed
-# by the top-level "make && make install"; also builds with PGXS against an
-# installed OpenHalo 19 kernel:  make USE_PGXS=1 PG_CONFIG=.../pg_config
+# Build against the installed PostgreSQL 19 kernel with the MySQL hooks.
 
-MODULE_big = aux_mysql
+MODULE_big = pg_mysql
 OBJS = \
 	src/halo_mysql.o \
 	src/mysql_proto.o \
@@ -47,9 +42,9 @@ OBJS = \
 	src/mysm/uuid_short.o \
 	src/mysm/uuid_short_core.o
 
-EXTENSION = aux_mysql
-DATA = sql/aux_mysql--2.0.sql sql/aux_mysql--1.9--2.0.sql
-PGFILEDESC = "aux_mysql - MySQL compatibility (openHalo)"
+EXTENSION = pg_mysql
+DATA = sql/pg_mysql--2.0.sql sql/pg_mysql--1.9--2.0.sql
+PGFILEDESC = "pg_mysql - MySQL wire protocol and SQL dialect"
 
 # generated grammar / keyword headers live in the build directory
 PG_CPPFLAGS = -Isrc/parser -I$(srcdir)/src -I$(srcdir)/src/parser \
@@ -58,16 +53,9 @@ PG_CPPFLAGS = -Isrc/parser -I$(srcdir)/src -I$(srcdir)/src/parser \
 EXTRA_CLEAN = src/parser/mys_gram.c src/parser/mys_gram.h src/parser/mys_gram.output \
 	src/parser/mys_scan.c src/parser/mys_kwlist_d.h
 
-ifdef USE_PGXS
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
-else
-subdir = contrib/aux_mysql
-top_builddir = ../..
-include $(top_builddir)/src/Makefile.global
-include $(top_srcdir)/contrib/contrib-global.mk
-endif
 
 # TLS and RSA key exchange for caching_sha2_password
 SHLIB_LINK += $(filter -lssl -lcrypto, $(LIBS))

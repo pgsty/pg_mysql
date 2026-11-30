@@ -153,7 +153,7 @@ init_hash(void)
 	ctl.keysize = sizeof(uint32);
 	ctl.entrysize = sizeof(MysPrepStmt);
 	ctl.hcxt = TopMemoryContext;
-	stmt_hash = hash_create("aux_mysql prepared statements", 64, &ctl,
+	stmt_hash = hash_create("pg_mysql prepared statements", 64, &ctl,
 							HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
 }
 
@@ -518,7 +518,7 @@ is_decimal_text(const char *s, int len)
 	return i == len;
 }
 
-static pg_noreturn void
+pg_noreturn static void
 malformed(void)
 {
 	ereport(ERROR,
@@ -998,7 +998,7 @@ mys_stmt_prepare(StringInfo pkt)
 
 	/* Allocate everything into cxt BEFORE inserting into stmt_hash so an OOM
 	 * cannot leave a half-initialized hash entry behind. */
-	cxt = AllocSetContextCreate(CurrentMemoryContext, "aux_mysql prepared statement",
+	cxt = AllocSetContextCreate(CurrentMemoryContext, "pg_mysql prepared statement",
 								ALLOCSET_SMALL_SIZES);
 	stmt_query = MemoryContextStrdup(cxt, query);
 	stmt_param_loc = MemoryContextAlloc(cxt, sizeof(int) * Max(nparams, 1));
@@ -2407,7 +2407,7 @@ mys_stmt_send_long_data(StringInfo pkt)
 	PG_TRY();
 	{
 		if (stmt->long_data_cxt == NULL)
-			stmt->long_data_cxt = AllocSetContextCreate(stmt->cxt, "aux_mysql long data",
+			stmt->long_data_cxt = AllocSetContextCreate(stmt->cxt, "pg_mysql long data",
 														ALLOCSET_SMALL_SIZES);
 		MemoryContextSwitchTo(stmt->long_data_cxt);
 		if (stmt->long_data[param] == NULL)
@@ -2447,9 +2447,9 @@ mys_stmt_send_long_data(StringInfo pkt)
  * the packet), so the client gets the statement's own result.
  * ----------------------------------------------------------------
  */
-#define PS_PREPARE_MARKER		"aux_mysql_prepare"
-#define PS_EXECUTE_MARKER		"aux_mysql_execute"
-#define PS_DEALLOCATE_MARKER	"aux_mysql_deallocate"
+#define PS_PREPARE_MARKER		"pg_mysql_prepare"
+#define PS_EXECUTE_MARKER		"pg_mysql_execute"
+#define PS_DEALLOCATE_MARKER	"pg_mysql_deallocate"
 
 typedef struct MysSqlStmt
 {
@@ -2533,12 +2533,12 @@ sql_stmt_store(const char *name, const char *query, int nparams, const int *locs
 		ctl.keysize = NAMEDATALEN;
 		ctl.entrysize = sizeof(MysSqlStmt);
 		ctl.hcxt = TopMemoryContext;
-		sql_stmt_hash = hash_create("aux_mysql SQL prepared statements", 16, &ctl,
+		sql_stmt_hash = hash_create("pg_mysql SQL prepared statements", 16, &ctl,
 									HASH_ELEM | HASH_STRINGS | HASH_CONTEXT);
 	}
 	sql_stmt_key(name, key);
 
-	cxt = AllocSetContextCreate(CurrentMemoryContext, "aux_mysql SQL prepared statement",
+	cxt = AllocSetContextCreate(CurrentMemoryContext, "pg_mysql SQL prepared statement",
 								ALLOCSET_SMALL_SIZES);
 	text = MemoryContextStrdup(cxt, query);
 	loc = MemoryContextAlloc(cxt, sizeof(int) * Max(nparams, 1));

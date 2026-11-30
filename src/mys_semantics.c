@@ -430,7 +430,7 @@ sequence_advance(Oid seqoid, int64 value, bool is_called)
 }
 
 /*
- * mysql.setval(regclass, bigint, boolean) (openHalo aux_mysql 1.5): setval()
+ * mysql.setval(regclass, bigint, boolean) (openHalo pg_mysql 1.5): setval()
  * that only moves the sequence forward, for AUTO_INCREMENT counters.
  * openHalo implemented it in its kernel (mys_setval3_oid); this runs as the
  * calling user, so setval()'s privilege checks apply.
@@ -939,7 +939,7 @@ mys_decimal_column_type(PG_FUNCTION_ARGS)
 /*
  * mysql.index_key_parts(index): its key parts as MySQL shows them, in key
  * order: (seq, column_name, sub_part), sub_part the n of a prefix col(n)
- * aux_mysql indexes as left(col, n) / substr(col, 1, n).  Other expressions,
+ * pg_mysql indexes as left(col, n) / substr(col, 1, n).  Other expressions,
  * which MySQL 5.7 cannot show, are left out.
  */
 PG_FUNCTION_INFO_V1(mys_index_key_parts);
@@ -1033,7 +1033,7 @@ mys_column_extra(PG_FUNCTION_ARGS)
 			{
 				Trigger *trigger = &rel->trigdesc->triggers[i];
 
-				if (strcmp(trigger->tgname, "aux_mysql_on_update") != 0)
+				if (strcmp(trigger->tgname, "pg_mysql_on_update") != 0)
 					continue;
 				for (int k = 0; k < trigger->tgnargs; k++)
 					if (atoi(trigger->tgargs[k]) == attnum)
@@ -1368,7 +1368,7 @@ generated_refs_to_columns(Node *node, void *context)
 /*
  * mysql.column_generation(table, attnum): the expression of a generated
  * column as SHOW CREATE TABLE and information_schema.COLUMNS show it, NULL
- * for another column.  aux_mysql reads it back as the same expression.
+ * for another column.  pg_mysql reads it back as the same expression.
  */
 static Node *
 generated_display_constants(Node *node, void *context)

@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 SECTIONS=${SECTIONS:-"auth stmt txn sem"}
 PGBIN=${PGBIN:-/usr/local/pgsql/bin}
 export MYSQL_PORT=${MYSQL_PORT:-3306}
-LOG_DIR=${LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/aux_mysql-tests.XXXXXX")}
+LOG_DIR=${LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/pg_mysql-tests.XXXXXX")}
 mkdir -p "$LOG_DIR"
 LOG_DIR=$(cd "$LOG_DIR" && pwd)
 DRIVER_DIR=${DRIVER_DIR:-$LOG_DIR/drivers}

@@ -12,7 +12,7 @@
 #
 # The kernel prefix is copied to $ECO_ROOT/<name> (default /root/eco; the
 # original is not touched).  ECO_PRELOAD is preloaded in addition to what an
-# extension needs (OpenHalo 18: ECO_PRELOAD=aux_mysql, its default setup).
+# extension needs (OpenHalo 18: ECO_PRELOAD=pg_mysql, its default setup).
 # Prints one line per extension: PASS, FAIL (first error) or CRASH.
 set -u
 NAME=$1 SRC=$2 PORT=$3
@@ -77,8 +77,8 @@ cron.database_name = 'postgres'
 timescaledb.license = 'timescale'
 timescaledb.telemetry_level = off
 CONF
-  # aux_mysql loaded for the check: no MySQL listener needed
-  case "$ECO_PRELOAD" in *aux_mysql*) echo "mysql.port = 0" >> "$D/postgresql.conf" ;; esac
+  # pg_mysql loaded for the check: no MySQL listener needed
+  case "$ECO_PRELOAD" in *pg_mysql*) echo "mysql.port = 0" >> "$D/postgresql.conf" ;; esac
   su pg -c "$P/bin/pg_ctl -D $D -l $LOG -w start" > /dev/null 2>&1 || { echo "$NAME $ext: START FAILED ($(grep -m1 -E 'FATAL|PANIC' "$LOG"))"; continue; }
   su pg -c "$P/bin/psql -h /tmp -p $PORT -U postgres -X -q -v ON_ERROR_STOP=1 -f $HERE/$ext.sql" > "$OUT" 2>&1
   rc=$?

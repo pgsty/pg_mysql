@@ -1,5 +1,5 @@
 /*
- * MySQL Connector/J against aux_mysql, default driver settings unless noted.
+ * MySQL Connector/J against pg_mysql, default driver settings unless noted.
  *
  *   javac -cp mysql-connector-j.jar DriverTest.java
  *   java -cp mysql-connector-j.jar:. DriverTest [auth|stmt|txn|all]

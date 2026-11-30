@@ -891,7 +891,7 @@ def test_autocommit_default_and_dynamic_expr(schema):
 
 
 def test_generator_acl_and_pending_fk_isolation(pg, schema):
-    """Verify per-owner aux_mysql_gen_<hash> isolation, MODIFY unknown-column 1054,
+    """Verify per-owner pg_mysql_gen_<hash> isolation, MODIFY unknown-column 1054,
     temp-table pending-FK rejection (1215), and pending-FK lock DoS prevention."""
     tag = uuid.uuid4().hex[:8]
     role_a = f'adv_ra_{tag}'
@@ -922,7 +922,7 @@ def test_generator_acl_and_pending_fk_isolation(pg, schema):
             SELECT proname, pg_get_userbyid(proowner)
             FROM pg_proc
             WHERE pronamespace = '{schema}'::regnamespace
-              AND proname LIKE 'aux_mysql_gen_%'
+              AND proname LIKE 'pg_mysql_gen_%'
             ORDER BY proname
             """,
         )
@@ -1572,7 +1572,7 @@ def test_prepared_encoding_and_pg_operators(pg, schema):
 
         stmt = raw.prepare('SELECT LENGTH(?)')
         stream_contexts = """SELECT count(*) FROM pg_catalog.pg_backend_memory_contexts
-                             WHERE name='aux_mysql long data'"""
+                             WHERE name='pg_mysql long data'"""
         raw.send_long_data(stmt['id'], 0, b'partial')
         assert query(c, stream_contexts) == [(1,)]
         raw.reset_stmt(stmt['id'])

@@ -9,7 +9,7 @@
  * Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
  *
  * IDENTIFICATION
- *	  contrib/aux_mysql/src/parser/mys_scanner.h
+ *	  pg_mysql/src/parser/mys_scanner.h
  *
  *-------------------------------------------------------------------------
  */
@@ -22,7 +22,7 @@
 
 extern PGDLLIMPORT const uint16 MysScanKeywordTokens[];
 
-/* Entry points in contrib/aux_mysql/src/parser/mys_scan.l */
+/* Entry points in pg_mysql/src/parser/mys_scan.l */
 extern core_yyscan_t mys_scanner_init(const char *str,
 									  core_yy_extra_type *yyext,
 									  const ScanKeywordList *keywordlist,

@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------
  *
  * mys_parser.h
- *	  MySQL raw parser entry point (aux_mysql).
+ *	  MySQL raw parser entry point (pg_mysql).
  *
  *
  * Copyright (c) 2026, PGSTY PTE. LTD.

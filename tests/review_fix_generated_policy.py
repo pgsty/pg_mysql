@@ -114,7 +114,7 @@ def run(port, pgport, args):
             warn(code)
             assert sql('SELECT count(*),min(g),max(g) FROM const_'+name) == ((7, result, result),)
             ddl = sql('SHOW CREATE TABLE const_'+name)[0][1]
-            assert 'tableoid' not in ddl and 'aux_mysql_gen_' not in ddl and 'generated_value' not in ddl, ddl
+            assert 'tableoid' not in ddl and 'pg_mysql_gen_' not in ddl and 'generated_value' not in ddl, ddl
             sql('CREATE TABLE const_copy_%s LIKE const_%s' % (name, name))
             sql('INSERT IGNORE INTO const_copy_%s(v) VALUES(1)' % name)
             warn(code)
@@ -146,16 +146,16 @@ def run(port, pgport, args):
                            ('now', 'extract(epoch from pg_catalog.now())+v'),
                            ('conn', 'pg_catalog.pg_backend_pid()+v'),
                            ('date', 'extract(day from CURRENT_DATE)+v')):
-            p.execute('CREATE FUNCTION aux_mysql_gen_legacy_%s(v int) RETURNS float8 LANGUAGE sql IMMUTABLE RETURN %s' % (name, body))
-            p.execute('CREATE TABLE legacy_%s(v int,g float8 GENERATED ALWAYS AS(aux_mysql_gen_legacy_%s(v)) STORED)' % (name, name))
+            p.execute('CREATE FUNCTION pg_mysql_gen_legacy_%s(v int) RETURNS float8 LANGUAGE sql IMMUTABLE RETURN %s' % (name, body))
+            p.execute('CREATE TABLE legacy_%s(v int,g float8 GENERATED ALWAYS AS(pg_mysql_gen_legacy_%s(v)) STORED)' % (name, name))
             rejected('CREATE TABLE copy_%s LIKE legacy_%s' % (name, name))
             rejected('ALTER TABLE legacy_%s ADD COLUMN extra int' % name)
             # Removal/replacement is a supported migration repair, not blocked.
             sql('ALTER TABLE legacy_%s MODIFY COLUMN g int AS(v+1) STORED' % name)
             sql('INSERT INTO legacy_%s(v) VALUES(4)' % name)
             assert sql('SELECT g FROM legacy_'+name) == ((5,),)
-        p.execute('CREATE FUNCTION aux_mysql_gen_external(v int) RETURNS int LANGUAGE sql IMMUTABLE BEGIN ATOMIC SELECT external_data.v FROM external_data; END')
-        p.execute('CREATE TABLE legacy_external(v int,g int GENERATED ALWAYS AS(aux_mysql_gen_external(v)) STORED)')
+        p.execute('CREATE FUNCTION pg_mysql_gen_external(v int) RETURNS int LANGUAGE sql IMMUTABLE BEGIN ATOMIC SELECT external_data.v FROM external_data; END')
+        p.execute('CREATE TABLE legacy_external(v int,g int GENERATED ALWAYS AS(pg_mysql_gen_external(v)) STORED)')
         rejected('CREATE TABLE copy_external LIKE legacy_external')
         sql('ALTER TABLE legacy_external DROP COLUMN g')
         # Quoted special temporal input must not disappear into a Const during

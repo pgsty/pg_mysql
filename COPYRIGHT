@@ -1,4 +1,4 @@
-aux_mysql — MySQL Wire Protocol and SQL Compatibility Extension for OpenHalo
+pg_mysql — derived from OpenHalo's aux_mysql wire protocol and SQL extension
 
 Copyright (c) 2026, PGSTY PTE. LTD.
 Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
@@ -13,7 +13,7 @@ Software Foundation, either version 3 of the License, or (at your option)
 any later version.
 
 Portions derived from PostgreSQL are distributed under the PostgreSQL
-License (see ../../COPYRIGHT).
+License (see COPYRIGHT.postgresql).
 
 This program is distributed in the hope that it will be useful, but WITHOUT
 ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or

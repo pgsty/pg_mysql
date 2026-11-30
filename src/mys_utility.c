@@ -4,7 +4,7 @@
  *	  ProcessUtility hook: execute MySQL-only ALTER TABLE subcommands.
  *
  * openHalo implemented these in a forked tablecmds.c (mys_tablecmds.c,
- * ~17k lines).  aux_mysql translates them into ordinary PostgreSQL
+ * ~17k lines).  pg_mysql translates them into ordinary PostgreSQL
  * utility statements at execution time, when the catalog can be consulted
  * (e.g. to find the primary key name for DROP PRIMARY KEY).
  *
@@ -77,7 +77,7 @@
 static ProcessUtility_hook_type prev_ProcessUtility = NULL;
 static ExecutorStart_hook_type prev_ExecutorStart = NULL;
 static planner_hook_type prev_planner = NULL;
-/* utility commands aux_mysql runs itself to implement a MySQL statement */
+/* utility commands pg_mysql runs itself to implement a MySQL statement */
 static int	internal_utility_depth = 0;
 static bool collation_provider_registered = false;
 static bool skip_create_side_stmts = false;
@@ -90,8 +90,8 @@ mys_temp_table_gen(void)
 }
 
 /* row triggers maintained by mysql_table_setup() */
-#define ON_UPDATE_TRIGGER	"aux_mysql_on_update"
-#define AUTOINC_TRIGGER		"aux_mysql_auto_increment"
+#define ON_UPDATE_TRIGGER	"pg_mysql_on_update"
+#define AUTOINC_TRIGGER		"pg_mysql_auto_increment"
 
 /* generated columns during a MySQL ALTER TABLE (mysql_alter_table()) */
 typedef struct GenAlter
@@ -169,19 +169,19 @@ check_collation_label(const ObjectAddress *object, const char *label)
 	{
 		if (label && strcmp(label, MYS_GENERATED_VIRTUAL) != 0)
 			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-							errmsg("invalid aux_mysql column label")));
+							errmsg("invalid pg_mysql column label")));
 		return;
 	}
 	if (object->classId != RelationRelationId || object->objectSubId != 0 ||
 		(get_rel_relkind(object->objectId) != RELKIND_RELATION &&
 		 get_rel_relkind(object->objectId) != RELKIND_PARTITIONED_TABLE))
 		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-						errmsg("aux_mysql collation labels apply only to tables")));
+						errmsg("pg_mysql collation labels apply only to tables")));
 	if (label && strcmp(label, "case_insensitive") != 0 &&
 		strcmp(label, "case_sensitive") != 0 &&
 		strcmp(label, "ignore_accents") != 0 && strcmp(label, "default") != 0)
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-						errmsg("invalid aux_mysql table collation label")));
+						errmsg("invalid pg_mysql table collation label")));
 }
 
 const char *
@@ -191,7 +191,7 @@ mys_table_default_collation(Oid relid)
 	char *label;
 
 	ObjectAddressSet(object, RelationRelationId, relid);
-	label = GetSecurityLabel(&object, "aux_mysql");
+	label = GetSecurityLabel(&object, "pg_mysql");
 	if (label)
 		return label;
 	return halo_mysql_default_collation && halo_mysql_default_collation[0] ?
@@ -205,7 +205,7 @@ mys_generated_virtual(Oid relid, AttrNumber attnum)
 	ObjectAddress object;
 
 	ObjectAddressSubSet(object, RelationRelationId, relid, attnum);
-	return GetSecurityLabel(&object, "aux_mysql") != NULL;
+	return GetSecurityLabel(&object, "pg_mysql") != NULL;
 }
 
 static void
@@ -214,7 +214,7 @@ set_generated_virtual(Oid relid, AttrNumber attnum, bool is_virtual)
 	ObjectAddress object;
 
 	ObjectAddressSubSet(object, RelationRelationId, relid, attnum);
-	SetSecurityLabel(&object, "aux_mysql", is_virtual ? MYS_GENERATED_VIRTUAL : NULL);
+	SetSecurityLabel(&object, "pg_mysql", is_virtual ? MYS_GENERATED_VIRTUAL : NULL);
 }
 
 static void
@@ -477,7 +477,7 @@ modify_column(AlterTableStmt *orig, Oid relid, char *colname, ColumnDef *def,
 				Datum conkey_datum;
 				bool isnull;
 
-				if (strncmp(name, "aux_mysql_domain_", 17) != 0)
+				if (strncmp(name, MYS_DOMAIN_GUARD_PREFIX, sizeof(MYS_DOMAIN_GUARD_PREFIX) - 1) != 0)
 					continue;
 				tuple = SearchSysCache1(CONSTROID,
 						ObjectIdGetDatum(get_relation_constraint_oid(relid, name, false)));
@@ -1188,7 +1188,7 @@ generation_expression(Node *raw, TypeName *type, List *columns, Oid nspid,
 	typenameTypeIdAndMod(NULL, type, &target, &typmod);
 	base = getBaseTypeAndTypmod(target, &typmod);
 	if (target != base &&
-		getExtensionOfObject(TypeRelationId, target) != get_extension_oid("aux_mysql", false))
+		getExtensionOfObject(TypeRelationId, target) != get_extension_oid("pg_mysql", false))
 		gen_policy_error("user-defined domain constraint");
 	/* MySQL stores a predicate as 1/0 in a string column, never true/false
 	 * (mys_assign_bool_as_int); the wrapper keeps SHOW's original text. */
@@ -1343,7 +1343,7 @@ generation_expression(Node *raw, TypeName *type, List *columns, Oid nspid,
 				f->parameters = lappend(f->parameters, p);
 			}
 			/*
-			 * aux_mysql's PL/pgSQL functions resolve their names at run time,
+			 * pg_mysql's PL/pgSQL functions resolve their names at run time,
 			 * through search_path: mysql, as in MySQL sessions, also when a
 			 * PostgreSQL session or pg_restore writes the table.
 			 */
@@ -1972,7 +1972,7 @@ mysql_table_setup(DoStmt *d, PlannedStmt *pstmt, const char *queryString,
 			if (!object_ownercheck(RelationRelationId, relid, GetUserId()))
 				aclcheck_error(ACLCHECK_NOT_OWNER, OBJECT_TABLE, get_rel_name(relid));
 			check_collation_label(&object, strVal(e->arg));
-			SetSecurityLabel(&object, "aux_mysql", strVal(e->arg));
+			SetSecurityLabel(&object, "pg_mysql", strVal(e->arg));
 			CommandCounterIncrement();
 			continue;
 		}
@@ -2121,7 +2121,7 @@ is_use_db_stmt(Node *stmt)
 	DoStmt	   *d = (DoStmt *) stmt;
 
 	return IsA(stmt, DoStmt) && d->args != NIL && IsA(linitial(d->args), DefElem) &&
-		strcmp(linitial_node(DefElem, d->args)->defname, "aux_mysql_use_db") == 0;
+		strcmp(linitial_node(DefElem, d->args)->defname, "pg_mysql_use_db") == 0;
 }
 
 static bool
@@ -2130,7 +2130,7 @@ is_alter_db_stmt(Node *stmt)
 	DoStmt	   *d = (DoStmt *) stmt;
 
 	return IsA(stmt, DoStmt) && d->args != NIL && IsA(linitial(d->args), DefElem) &&
-		strcmp(linitial_node(DefElem, d->args)->defname, "aux_mysql_alter_db") == 0;
+		strcmp(linitial_node(DefElem, d->args)->defname, "pg_mysql_alter_db") == 0;
 }
 
 static bool
@@ -2612,7 +2612,7 @@ check_server_read_only_dml(PlannedStmt *stmt)
 }
 
 /*
- * A table of the application's, not one of aux_mysql's that SHOW and
+ * A table of the application's, not one of pg_mysql's that SHOW and
  * information_schema read: MySQL's equivalents start no InnoDB transaction.
  */
 static bool
@@ -2717,10 +2717,10 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 	/* Do not change bare SECURITY LABEL semantics in ordinary PG sessions. */
 	if (IsA(parsetree, SecLabelStmt) &&
 		((SecLabelStmt *) parsetree)->provider &&
-		strcmp(((SecLabelStmt *) parsetree)->provider, "aux_mysql") == 0 &&
+		strcmp(((SecLabelStmt *) parsetree)->provider, "pg_mysql") == 0 &&
 		!collation_provider_registered)
 	{
-		register_label_provider("aux_mysql", check_collation_label);
+		register_label_provider("pg_mysql", check_collation_label);
 		collation_provider_registered = true;
 	}
 
@@ -2997,7 +2997,7 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 	}
 
 	if (IsA(parsetree, CreateExtensionStmt) &&
-		strcmp(((CreateExtensionStmt *) parsetree)->extname, "aux_mysql") == 0)
+		strcmp(((CreateExtensionStmt *) parsetree)->extname, "pg_mysql") == 0)
 		halo_mysql_lock_setup();
 
 	/* SQL PREPARE / EXECUTE / DEALLOCATE PREPARE (mys_stmt.c) */

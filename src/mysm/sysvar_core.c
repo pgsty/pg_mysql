@@ -51,7 +51,7 @@
 #define SYSTEM_VAR_MAX_NUM				1024
 #define SYSTEM_VAR_RESULT_RULE_NUM		16
 #define SYSTEM_VAR_RESULT_RULE_LEN		64
-#define SYSVAR_LWLOCK_TRANCHE			"aux_mysql_sysvar"
+#define SYSVAR_LWLOCK_TRANCHE			"pg_mysql_sysvar"
 
 uint64		mys_sqlMode = MYS_MODE_ONLY_FULL_GROUP_BY |
 	MYS_MODE_STRICT_TRANS_TABLES |
@@ -1233,7 +1233,7 @@ initBaseSystemVars(void)
 	baseSystemVarsNum = 0;
 
 	scanCxt = AllocSetContextCreate(CurrentMemoryContext,
-									"aux_mysql base_variables scan",
+									"pg_mysql base_variables scan",
 									ALLOCSET_DEFAULT_SIZES);
 	oldCxt = MemoryContextSwitchTo(scanCxt);
 
@@ -1408,7 +1408,7 @@ dynAddSystemVar(const char *varName)
 		return NULL;
 
 	scanCxt = AllocSetContextCreate(CurrentMemoryContext,
-									"aux_mysql dynAddSystemVar scan",
+									"pg_mysql dynAddSystemVar scan",
 									ALLOCSET_DEFAULT_SIZES);
 	oldCxt = MemoryContextSwitchTo(scanCxt);
 

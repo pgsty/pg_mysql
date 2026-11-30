@@ -266,7 +266,7 @@ mys_queue_query(const char *query, const MysTextMap *map, const char *rest)
 	List	   *add;
 
 	if (queue_context == NULL)
-		queue_context = AllocSetContextCreate(TopMemoryContext, "aux_mysql queued queries",
+		queue_context = AllocSetContextCreate(TopMemoryContext, "pg_mysql queued queries",
 											  ALLOCSET_SMALL_SIZES);
 	oldcxt = MemoryContextSwitchTo(queue_context);
 	q = palloc0(sizeof(MysQueuedQuery));
@@ -660,7 +660,7 @@ mys_errno(int sqlerrcode)
 }
 
 /*
- * SQLSTATE of the ERR packet: MySQL's own for the aux_mysql-only codes, 42000
+ * SQLSTATE of the ERR packet: MySQL's own for the pg_mysql-only codes, 42000
  * for a MySQL error number (halo_mysql.h)
  */
 static const char *
@@ -741,13 +741,13 @@ mysql_listen_init(void)
 			success++;
 		else
 			ereport(WARNING,
-					(errmsg("aux_mysql: could not create listen socket for \"%s\"",
+					(errmsg("pg_mysql: could not create listen socket for \"%s\"",
 							host)));
 	}
 
 	if (success > 0)
 		ereport(LOG,
-				(errmsg("aux_mysql: MySQL protocol listening on port %d",
+				(errmsg("pg_mysql: MySQL protocol listening on port %d",
 						halo_mysql_port)));
 	list_free(elemlist);
 	pfree(rawstring);
@@ -1078,7 +1078,7 @@ mys_auth_switch(const char *plugin)
 	client_auth_resp_len = resp.len;
 }
 
-static pg_noreturn void
+pg_noreturn static void
 mys_auth_failed(Port *port, bool with_password, const char *logdetail)
 {
 	mys_clear_auth_resp();
@@ -2331,7 +2331,7 @@ mys_type_info(Oid typid, int32 typmod, uint8 *mtype, uint32 *len,
 	*decimals = 0;
 	*charset = MYS_CHARSET_BINARY;
 
-	/* aux_mysql models tinyint, datetime, ... as domains */
+	/* pg_mysql models tinyint, datetime, ... as domains */
 	typid = getBaseTypeAndTypmod(typid, &typmod);
 	if (mys_binary_base_type(typid) != typid)
 	{
@@ -2517,7 +2517,7 @@ mys_dr_startup(DestReceiver *self, int operation, TupleDesc typeinfo)
 	dr->cols = MemoryContextAllocZero(CurrentMemoryContext,
 									  sizeof(MysColumn) * Max(dr->natts, 1));
 	dr->tmpcontext = AllocSetContextCreate(CurrentMemoryContext,
-										   "aux_mysql row",
+										   "pg_mysql row",
 										   ALLOCSET_DEFAULT_SIZES);
 	initStringInfo(&dr->row);
 
@@ -2906,5 +2906,5 @@ const ProtocolExtensionConfig mysql_protocol_config = {
 bool
 mys_is_mysql_session(void)
 {
-	return MyProtocolExtension == &mysql_protocol_config;
+	return MyProtocolExtension == &mysql_protocol_config && !halo_mysql_installing_extension;
 }

@@ -54,7 +54,7 @@
 
 #include "halo_mysql.h"
 
-/* locktag_field4 of aux_mysql's user-level locks ("MY") */
+/* locktag_field4 of pg_mysql's user-level locks ("MY") */
 #define MYS_USER_LOCK_SPACE		0x4D59
 
 /* MySQL's NAME_CHAR_LEN: the longest lock name, in characters */
@@ -347,7 +347,7 @@ user_lock_entry(const UserLockKey *ukey, uint64 adv_key, bool create)
 		ctl.keysize = sizeof(UserLockKey);
 		ctl.entrysize = sizeof(UserLock);
 		ctl.hcxt = TopMemoryContext;
-		user_locks = hash_create("aux_mysql user locks", 16, &ctl,
+		user_locks = hash_create("pg_mysql user locks", 16, &ctl,
 								 HASH_ELEM | HASH_BLOBS | HASH_CONTEXT);
 	}
 	if (create)

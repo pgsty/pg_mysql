@@ -8,7 +8,7 @@
  */
 /* Test-only bridge: feed the same PRIMARY/UNIQUE Constraint nodes produced
  * by the MySQL rewriter into PostgreSQL's normal utility transformation.
- * This is not built into aux_mysql. */
+ * This is not built into pg_mysql. */
 #include "postgres.h"
 #include "fmgr.h"
 #include "nodes/makefuncs.h"

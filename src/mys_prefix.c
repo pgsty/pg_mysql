@@ -600,7 +600,7 @@ prefix_locale_create(Oid collid, pg_locale_t locale)
 
 /* Only our NEW, explicitly named collation is affected. Do not alter the
  * existing case_insensitive collation: that would invalidate old indexes.
- * aux_mysql is preloaded in every backend; the analyze hook installs these
+ * pg_mysql is preloaded in every backend; the analyze hook installs these
  * methods before constant folding, hashing, comparison, or index building.
  * Locale invalidation is handled by installing again for each statement. */
 #ifndef PG_LOCALE_CREATE_HOOK

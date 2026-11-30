@@ -87,7 +87,7 @@
 /* PG18 exports a makeStringConst() of its own; keep the grammar's copy private */
 #define makeStringConst mys_makeStringConst
 
-/* provided by aux_mysql (mys_compat.c) */
+/* provided by pg_mysql (mys_compat.c) */
 extern bool isSystemVariable(char *varName);
 extern Oid	getCurrentNamespaceOid(void);
 
@@ -15587,7 +15587,7 @@ set_target_list:
 					DoStmt *d = makeNode(DoStmt);
 
 					mys_yyget_extra(yyscanner)->pending_use_db = $2;
-					d->args = list_make1(makeDefElem("aux_mysql_use_db",
+					d->args = list_make1(makeDefElem("pg_mysql_use_db",
 													 (Node *) makeString($2), @2));
 					$$ = (Node *) d;
                 }
@@ -22637,7 +22637,7 @@ makeBitStringConst(char *str, int location)
  * and casts give it both meanings, or with _binary a plain bytea.  The bits
  * are right-aligned in whole bytes, as in MySQL (b'101' = 0x05, 0xabc =
  * 0x0abc).  Without mysql.hexlit (binaries newer than the installed
- * aux_mysql) a literal remains a bit string.
+ * pg_mysql) a literal remains a bit string.
  */
 static Node *
 makeHexLitConst(char *str, bool binary, int location)
@@ -23706,7 +23706,7 @@ makeMysqlAlterDbStmt(char *dbname, List *options, int location)
 	DoStmt	   *d = makeNode(DoStmt);
 	Node	   *arg = dbname ? (Node *) makeString(dbname) : NULL;
 
-	d->args = lcons(makeDefElem("aux_mysql_alter_db", arg, location), options);
+	d->args = lcons(makeDefElem("pg_mysql_alter_db", arg, location), options);
 	return (Node *) d;
 }
 
@@ -23794,7 +23794,7 @@ makeOnClause(Node **expr, JoinExpr *joinExpr)
 }
 
 /*
- * Helpers added for the PostgreSQL 18 port (aux_mysql).
+ * Helpers added for the PostgreSQL 18 port (pg_mysql).
  */
 static ReturningClause *
 makeReturningClauseFromList(List *exprs)

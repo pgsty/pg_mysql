@@ -9,7 +9,7 @@
  * Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
  *
  * IDENTIFICATION
- *	  contrib/aux_mysql/src/parser/mys_kwlist.h
+ *	  pg_mysql/src/parser/mys_kwlist.h
  *
  *-------------------------------------------------------------------------
  */

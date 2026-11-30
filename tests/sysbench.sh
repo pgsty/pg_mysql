@@ -23,7 +23,7 @@ COMMON="--db-driver=mysql --mysql-host=$HOST --mysql-port=$PORT --mysql-user=dbu
 fail=0
 completed=0
 clean=0
-LOG_DIR=${LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/aux_mysql-sysbench.XXXXXX")}
+LOG_DIR=${LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/pg_mysql-sysbench.XXXXXX")}
 mkdir -p "$LOG_DIR"
 sysbench oltp_read_write $COMMON cleanup >/dev/null 2>&1 || true
 sysbench oltp_read_write $COMMON prepare >/dev/null

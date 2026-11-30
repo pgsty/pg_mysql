@@ -120,7 +120,7 @@ try:
     query('SET FOREIGN_KEY_CHECKS=1')
     expected = snapshot()
     env = os.environ.copy()
-    with tempfile.TemporaryDirectory(prefix='aux-mysql-dump-') as folder:
+    with tempfile.TemporaryDirectory(prefix='pg-mysql-dump-') as folder:
         dump = Path(folder) / 'native.dump'
         subprocess.run([str(pgbin / 'pg_dump'), '-Fc', '-n', schema,
                         '-f', str(dump), os.getenv('PGDATABASE', 'postgres')], check=True, env=env)

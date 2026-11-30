@@ -1,10 +1,10 @@
 /*-------------------------------------------------------------------------
  *
  * adapter.h
- *	  aux_mysql replacement for openHalo's core adapter/mysql/adapter.h.
+ *	  pg_mysql replacement for openHalo's core adapter/mysql/adapter.h.
  *
  * openHalo kept these MySQL session globals in its modified backend; in
- * aux_mysql they live in the extension (mys_compat.c).
+ * pg_mysql they live in the extension (mys_compat.c).
  *
  *
  * Copyright (c) 2026, PGSTY PTE. LTD.

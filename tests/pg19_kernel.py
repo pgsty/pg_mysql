@@ -37,7 +37,7 @@ def main():
     mysql = None
     try:
         assert sql(admin, "SHOW server_version_num") == [("190000",)]
-        assert sql(admin, "SELECT extversion FROM pg_extension WHERE extname='aux_mysql'") == [("2.0",)]
+        assert sql(admin, "SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == [("2.0",)]
         sql(admin, f"CREATE SCHEMA {SCHEMA}")
         sql(admin, f"CREATE TABLE {SCHEMA}.native(id int PRIMARY KEY, value text)")
         sql(admin, f"INSERT INTO {SCHEMA}.native VALUES(1,'original')")

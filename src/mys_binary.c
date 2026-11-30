@@ -2,7 +2,7 @@
  *
  * mys_binary.c
  *	  MySQL binary strings that PostgreSQL has no type or function for
- *	  (SQL objects in sql/aux_mysql_binary.sql).
+ *	  (SQL objects in sql/pg_mysql_binary.sql).
  *
  *	- Hexadecimal (X'41', 0x41) and bit-value (b'101', 0b101) literals:
  *	  in MySQL a binary string that is an unsigned 64-bit integer in
@@ -68,7 +68,7 @@ bool (*mys_binary_ignore_hook)(void) = NULL;
 
 /*
  * Does this session's grammar make hexadecimal literals mysql.hexlit?  Only
- * once the extension has the type (aux_mysql 1.8): until ALTER EXTENSION
+ * once the extension has the type (pg_mysql 1.8): until ALTER EXTENSION
  * UPDATE, new binaries keep the old bit-string literals.
  */
 bool		mys_hexlit_available = false;
@@ -364,7 +364,7 @@ out_of_range(void)
 	ereport(ERROR,
 			(errcode(ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE),
 			 errmsg("BIGINT UNSIGNED value is out of range"),
-			 errdetail("aux_mysql computes with signed 64-bit integers (at most 9223372036854775807).")));
+			 errdetail("pg_mysql computes with signed 64-bit integers (at most 9223372036854775807).")));
 }
 
 PG_FUNCTION_INFO_V1(mys_hexlit_numeric);

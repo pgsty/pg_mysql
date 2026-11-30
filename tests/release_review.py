@@ -76,7 +76,7 @@ def main():
         query(client, f"USE {SCHEMA}")
         assert query(admin, "SHOW openhalo.version") == [("19.0.0",)]
         assert query(admin, "SHOW server_version_num") == [("190000",)]
-        assert query(admin, "SELECT extversion FROM pg_extension WHERE extname='aux_mysql'") == [("2.0",)]
+        assert query(admin, "SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == [("2.0",)]
         compatibility = query(admin, "SHOW mysql.halo_mysql_version")[0][0]
         assert client.get_server_info() == compatibility
         assert query(client, "SELECT VERSION(),@@version") == ((compatibility, compatibility),)

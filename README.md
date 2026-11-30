@@ -1,11 +1,44 @@
-# aux_mysql
+# pg_mysql
 
-openHalo's MySQL Supplementary Extension (version 2.0, same name and settings as in openHalo 1.0) on
-PostgreSQL 19. In openHalo 1.0 the MySQL protocol, parser and semantics were compiled into the kernel and
-aux_mysql held the SQL layer; here the extension implements MySQL behavior with the matching
-OpenHalo kernel's protocol, executor, foreign-key and collation hooks. The node and callback
-layouts must match: build the kernel and extension together. Other kernels require adaptation
-and separate validation. Load it through `shared_preload_libraries` (the OpenHalo 19 default).
+`pg_mysql` brings the MySQL wire protocol and SQL dialect to PostgreSQL 19.0
+with the Mimus `002-mysql.patch` kernel hooks. It is a standalone extraction
+of `contrib/aux_mysql` at commit `a7e6d509db7fb3149c92ddc109ef9478fb107447`.
+[OpenHalo v19.0.0 source](https://github.com/pgsty/openhalo/tree/a7e6d509db7fb3149c92ddc109ef9478fb107447/contrib/aux_mysql).
+
+The local tag `upstream/openhalo-19.0.0` identifies the original extension
+tree and its 63 path-specific upstream commits. Use
+`git diff upstream/openhalo-19.0.0` to inspect the standalone changes.
+
+## Build and enable
+
+Apply the kernel patch to PostgreSQL `REL_19_0`, then build and install the
+kernel with ICU. Enable OpenSSL for TLS and RSA password exchange. The extension
+uses GNU make, Bison, Flex and Perl. Build against that installation's headers
+and PGXS so the node layouts and protocol callbacks match.
+
+```sh
+make PG_CONFIG=/opt/mimus/bin/pg_config
+make PG_CONFIG=/opt/mimus/bin/pg_config install
+```
+
+Add `pg_mysql` to `shared_preload_libraries` in `postgresql.conf` and restart.
+For a fresh instance with both protocols on loopback:
+
+```ini
+shared_preload_libraries = 'pg_mysql'
+mysql.listen_addresses = '127.0.0.1'
+mysql.port = 3306
+mysql.database = 'postgres'
+```
+
+In the PostgreSQL database selected by `mysql.database`, run
+`CREATE EXTENSION pg_mysql` as a superuser. Alternatively, the first superuser
+connection on the MySQL port installs the extension when `mysql.auto_create_extension`
+is enabled. A MySQL database maps to a schema in that PostgreSQL database.
+
+```sh
+mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u postgres -p -e 'SELECT @@version, @@version_comment'
+```
 
 OpenHalo's software version is **19.0.0**. Native SQL reports it through
 `SHOW openhalo.version`; MySQL reports `OpenHalo 19.0.0 (PostgreSQL 19.0)` through
@@ -98,7 +131,7 @@ is still controlled by `mysql.halo_mysql_version`.
 - **Dialect**: openHalo's MySQL grammar (backquotes, `LIMIT m,n`, `"strings"`, `UPDATE ... JOIN`, inline
   `KEY`, `COMMENT`, `ALTER TABLE MODIFY/CHANGE/ADD INDEX/DROP PRIMARY KEY`, `ON DUPLICATE KEY UPDATE`,
   `REPLACE`, `INSERT IGNORE`, `CREATE USER ... IDENTIFIED BY`, `SHOW DATABASES/TABLES/COLUMNS/INDEX/CREATE TABLE/
-  CHARACTER SET`, user and system variables, `DO expr, ...`, MySQL functions from aux_mysql; PostgreSQL's
+  CHARACTER SET`, user and system variables, `DO expr, ...`, MySQL functions from pg_mysql; PostgreSQL's
   `DO 'block'` needs its `LANGUAGE` clause, a bare string is a MySQL expression), `ENGINE=` mapped to a table
   access method of that name, `ENCRYPTION='Y'` to `tde_heap` when pg_tde is installed. Executable comments
   `/*! ... */` and `/*!NNNNN ... */` run as SQL when NNNNN is not newer than `mysql.halo_mysql_version`
@@ -118,7 +151,7 @@ is still controlled by `mysql.halo_mysql_version`.
   Literal backslash escapes, `_binary`, hex/bit literals and BLOB parameters preserve binary payloads.
   Native PostgreSQL I/O for these new types uses bytea escaping, so pg_dump can round-trip NUL and
   non-UTF8 binary bytes. Existing columns keep their old types until explicitly migrated.
-- **Hexadecimal and bit-value literals** (`X'41'`, `0x41`, `b'101'`, `0b101`; aux_mysql 1.8, type
+- **Hexadecimal and bit-value literals** (`X'41'`, `0x41`, `b'101'`, `0b101`; type
   `mysql.hexlit`) are binary strings that are numbers in numeric context, as in MySQL: `SELECT 0x41`
   returns `A` (VARBINARY), `0x41 + 0` is 65, `0x10 = 16`, `flags & 0x10`, `CONCAT(X'41', 'b')` is `Ab`,
   `X'41' = 'A'`, `b'101'` is 5 and `0x05`. Arithmetic and bit operations with numbers, BIT columns, strings
@@ -154,7 +187,7 @@ is still controlled by `mysql.halo_mysql_version`.
   `RENAME TABLE`; an index without the suffix (from PostgreSQL, or created before 1.8) is known by its
   name. `CREATE TABLE ... LIKE` keeps the key names.
 - **Generated columns** `col type [GENERATED ALWAYS] AS (expr) [VIRTUAL | STORED]`: computed as in MySQL;
-  VIRTUAL ones are stored too (PostgreSQL's virtual columns can neither be indexed nor use aux_mysql's
+  VIRTUAL ones are stored too (PostgreSQL's virtual columns can neither be indexed nor use pg_mysql's
   functions). Only `DEFAULT` can be written to them (3105 otherwise), also through REPLACE and
   `ON DUPLICATE KEY UPDATE`. A generated column may read the generated columns defined before it, and
   `ALTER TABLE ... MODIFY / CHANGE` recomputes the columns that read a redefined column, also when a
@@ -162,7 +195,7 @@ is still controlled by `mysql.halo_mysql_version`.
   random numbers, current time, user/session variables, external reads and unapproved functions
   are rejected with 3102. Reviewed compatibility implementations (CONCAT, IFNULL, `/`, DIV,
   DATE_FORMAT) remain usable even when PostgreSQL marks them mutable. These use an IMMUTABLE SQL function
-  `aux_mysql_gen_<hash>` in the table's schema, removed by DROP TABLE / ALTER TABLE once unused.
+  `pg_mysql_gen_<hash>` in the table's schema, removed by DROP TABLE / ALTER TABLE once unused.
   New bounded VARCHAR/CHAR and DECIMAL generators apply the writer's current sql_mode and IGNORE
   rules, including constant expressions and prepared executions; non-strict overflow/truncation
   reports a warning. Arbitrary user-defined functions are not admitted by this compatibility path.
@@ -220,7 +253,7 @@ explicit product choice.
   produce `'1'`/`'0'` on MySQL writes; genuine quoted `'true'`/`'false'` defaults and native PG
   character assignments keep their meaning. Numeric/binary assignment casts from PG `boolean`
   apply to every session, so in
-  a database with aux_mysql a native PG session also gets `true::numeric = 1` and
+  a database with pg_mysql a native PG session also gets `true::numeric = 1` and
   `true::bytea = '\x31'`; `true::text` stays `'true'`. Booleans in arithmetic, aggregates
   (AVG/MIN/MAX/STD/BIT_*), numeric functions and mixed-type GREATEST/COALESCE/IF are still
   rejected. DATE/TIME/DATETIME/TIMESTAMP, YEAR and JSON columns reject boolean expressions exactly as
@@ -237,7 +270,7 @@ explicit product choice.
   is held and no implicit commit is triggered) to avoid breaking dump scripts and legacy tools.
 - Plain `UPDATE` reports matched-row counts (`CLIENT_FOUND_ROWS` style) rather than changed-row
   counts to avoid the extra full-row comparison overhead on OLTP updates.
-- OpenHalo 19.0.0 supports a fresh `aux_mysql 2.0` installation in a new cluster.
+- This extraction supports a fresh `pg_mysql 2.0` installation in a new cluster.
   See the [migration guide](MIGRATION.md) for the scope and for moving application data.
 - Accepted 1.9 differences: with PAD_CHAR_TO_FULL_LENGTH, some search/string-function inputs
   still lose CHAR padding, although stored bytes are unchanged; binary numeric CAST may reject
@@ -295,10 +328,10 @@ explicit product choice.
 
 ## openHalo upstream
 
-The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/aux_mysql--2.0.sql`),
+The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/pg_mysql--2.0.sql`),
 and the C helpers in `src/mysm` were originally ported
-from openHalo's PostgreSQL 14 sources (branch `pg14` of this repository) and are now
-maintained directly on the PostgreSQL 19 tree with their original copyright headers preserved.
+from OpenHalo's PostgreSQL 14 sources (the upstream `pg14` branch). The extraction
+preserves the original copyright headers.
 `UPSTREAM.md` records how each upstream commit up to `90fc8d7` was ported.
 
 ## Tests
@@ -307,7 +340,7 @@ maintained directly on the PostgreSQL 19 tree with their original copyright head
 tests/kernel_instance.sh <prefix> <pgdata> <pgport> <mysqlport>   # instance, user dbuser_mysql, schema test
 PGBIN=<prefix>/bin PGPORT=<pgport> MYSQL_PORT=<mysqlport> tests/run.sh
 MYSQL_PORT=<mysqlport> tests/sysbench.sh
-ECO_ROOT=/tmp/eco ECO_PRELOAD=aux_mysql tests/ecosystem/eco_check.sh <name> <prefix> <port>
+ECO_ROOT=/tmp/eco ECO_PRELOAD=pg_mysql tests/ecosystem/eco_check.sh <name> <prefix> <port>
 ```
 
 `run.sh` runs the SQL scripts (`p*_*.sql` against `expected/`), PyMySQL, the raw `COM_STMT_*` protocol test,
@@ -320,7 +353,8 @@ The 2.0 integration suites and isolated-instance requirements are listed in [TES
 
 ## License
 
-`aux_mysql` is derived from `openHalo` and distributed under the **GNU General Public License v3.0 (GPLv3)** (see [`../../LICENSE`](../../LICENSE) and [`COPYRIGHT`](COPYRIGHT)).
+`pg_mysql` carries OpenHalo's GNU General Public License, version 3 or later.
+PostgreSQL-derived portions carry the PostgreSQL License. [LICENSE](LICENSE) · [COPYRIGHT](COPYRIGHT) · [PostgreSQL notice](COPYRIGHT.postgresql) · [Third-party notices](3party-legal-notices).
 
 - Copyright (c) 2019-2026 Halo Tech Co., Ltd. (`openHalo`)
 - Copyright (c) 2026 PGSTY PTE. LTD.

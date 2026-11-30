@@ -9,7 +9,7 @@
  * Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
  *
  * IDENTIFICATION
- *	  contrib/aux_mysql/src/parser/mys_keywords.h
+ *	  pg_mysql/src/parser/mys_keywords.h
  *
  *-------------------------------------------------------------------------
  */

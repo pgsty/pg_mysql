@@ -350,7 +350,7 @@ store_metadata(Oid relid, const char *data)
 		int context;
 		unsigned int suffix = 0;
 
-		do { s->trigname = psprintf("aux_mysql_pending_fk_%u_%u", relid, suffix++); }
+		do { s->trigname = psprintf("pg_mysql_pending_fk_%u_%u", relid, suffix++); }
 		while (OidIsValid(get_trigger_oid(relid, s->trigname, true)));
 		s->relation = makeRangeVar(get_namespace_name(get_rel_namespace(relid)), get_rel_name(relid), -1);
 		s->funcname = list_make2(makeString("mysql"), makeString(FK_GUARD));

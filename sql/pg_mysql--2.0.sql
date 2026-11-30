@@ -2,12 +2,12 @@
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 --
--- aux_mysql 2.0: MySQL compatibility extension for OpenHalo 19.0
-\echo Use "CREATE EXTENSION aux_mysql" to load this file. \quit
+-- pg_mysql 2.0: MySQL compatibility extension for OpenHalo 19.0
+\echo Use "CREATE EXTENSION pg_mysql" to load this file. \quit
 
 CREATE SCHEMA IF NOT EXISTS mysql;
 CREATE FUNCTION mysql.column_extra(oid, integer) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_column_extra' LANGUAGE C STRICT STABLE;
+    AS '$libdir/pg_mysql', 'mys_column_extra' LANGUAGE C STRICT STABLE;
 -- A domain guard keeps the original integer type when identity uses its base.
 CREATE FUNCTION mysql.column_domain(oid, integer) RETURNS oid
     LANGUAGE sql STRICT STABLE SET search_path = pg_catalog AS $$
@@ -16,11 +16,11 @@ CREATE FUNCTION mysql.column_domain(oid, integer) RETURNS oid
       AND d.refclassid = 'pg_type'::regclass
       JOIN pg_type t ON t.oid = d.refobjid AND t.typtype = 'd'
     WHERE c.conrelid = $1 AND c.conkey = ARRAY[$2]::int2[]
-      AND c.contype = 'c' AND c.conname LIKE 'aux_mysql_domain_%'
+      AND c.contype = 'c' AND c.conname LIKE 'pg_mysql_domain_%'
     LIMIT 1 $$;
--- unqualified references inside the aux_mysql objects resolve to mysql first
+-- unqualified references inside the pg_mysql objects resolve to mysql first
 SET LOCAL search_path = mysql, pg_catalog, public;
--- aux_mysql has forward references between SQL functions (as in a pg_dump)
+-- pg_mysql has forward references between SQL functions (as in a pg_dump)
 SET LOCAL check_function_bodies = off;
 
 -- openHalo's analyzer resolved DATE(text) as a cast; stock PG18 has only
@@ -35,7 +35,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'time'::regtype AND casttarget = 'timestamp'::regtype) THEN
         CREATE CAST (time AS timestamp) WITH FUNCTION mysql.time_to_timestamp(time) AS ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (time AS timestamp)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (time AS timestamp)';
     END IF;
 END $cast$;
 
@@ -53,23 +53,23 @@ $$;
 -- with more than 35 integer or 30 fractional digits would not survive a replay
 CREATE OR REPLACE FUNCTION mysql.decimal_column_type(pg_catalog.int4)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mys_decimal_column_type'
+AS '$libdir/pg_mysql', 'mys_decimal_column_type'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 -- the MySQL key parts of an index, in order: a column, or a prefix col(n)
 CREATE OR REPLACE FUNCTION mysql.index_key_parts(pg_catalog.oid, OUT seq pg_catalog.int4,
     OUT column_name pg_catalog.text, OUT sub_part pg_catalog.int4)
 RETURNS SETOF record
-AS '$libdir/aux_mysql', 'mys_index_key_parts'
+AS '$libdir/pg_mysql', 'mys_index_key_parts'
 LANGUAGE C STABLE STRICT;
 -- the MySQL name of an index: PRIMARY, or its name without a "$<hex>" key suffix
 CREATE OR REPLACE FUNCTION mysql.index_key_name(pg_catalog.oid)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mys_sql_index_key_name'
+AS '$libdir/pg_mysql', 'mys_sql_index_key_name'
 LANGUAGE C STABLE STRICT;
 -- the expression of a generated column as MySQL shows it; NULL for another column
 CREATE OR REPLACE FUNCTION mysql.column_generation(pg_catalog.oid, pg_catalog.int4)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mys_column_generation'
+AS '$libdir/pg_mysql', 'mys_column_generation'
 LANGUAGE C STABLE STRICT;
 -- a generated column read by another one: its name and its value, the
 -- expression it is computed by (PostgreSQL computes generated columns from
@@ -153,7 +153,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bool'::regtype AND casttarget = 'int2'::regtype) THEN
         create cast (pg_catalog.bool as int2) with function mysql.cast_boolean_to_tinyint as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bool AS int2)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bool AS int2)';
     END IF;
 END $cast$;
 
@@ -174,13 +174,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bool'::regtype AND casttarget = 'int8'::regtype) THEN
         create cast (pg_catalog.bool as int8) with function mysql.cast_boolean_to_bigint as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bool AS int8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bool AS int8)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.cast_bittext_to_bytea(text)
 RETURNS bytea
-AS '$libdir/aux_mysql', 'cast_bittext_to_bytea'
+AS '$libdir/pg_mysql', 'cast_bittext_to_bytea'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.cast_bit_to_bytea(bit)
@@ -196,7 +196,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bit'::regtype AND casttarget = 'pg_catalog.bytea'::regtype) THEN
         create cast (pg_catalog.bit as pg_catalog.bytea) with function mysql.cast_bit_to_bytea as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bit AS pg_catalog.bytea)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bit AS pg_catalog.bytea)';
     END IF;
 END $cast$;
 
@@ -204,24 +204,24 @@ CREATE OR REPLACE FUNCTION mysql.interval(text, integer)
 RETURNS pg_catalog.interval
 LANGUAGE c
 IMMUTABLE PARALLEL SAFE STRICT
-AS '$libdir/aux_mysql', $function$text_interval$function$;
+AS '$libdir/pg_mysql', $function$text_interval$function$;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'text'::regtype AND casttarget = 'pg_catalog.interval'::regtype) THEN
         CREATE CAST(text as pg_catalog.interval) with function mysql.interval(text, integer) as implicit;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (text AS pg_catalog.interval)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (text AS pg_catalog.interval)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.bit_to_text(pg_catalog.bit)
 RETURNS text
-AS '$libdir/aux_mysql', 'mys_bit_to_text'
+AS '$libdir/pg_mysql', 'mys_bit_to_text'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bit'::regtype AND casttarget = 'text'::regtype) THEN
         create cast (pg_catalog.bit as text) with function mysql.bit_to_text as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bit AS text)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bit AS text)';
     END IF;
 END $cast$;
 
@@ -230,19 +230,19 @@ DROP FUNCTION IF EXISTS mysql.cast_bittext_to_bytea(text);
 DROP FUNCTION IF EXISTS mysql.cast_bit_to_bytea(bit);
 CREATE OR REPLACE FUNCTION mysql.cast_bit_to_bytea(pg_catalog.bit)
 RETURNS bytea
-AS '$libdir/aux_mysql', 'cast_bittext_to_bytea'
+AS '$libdir/pg_mysql', 'cast_bittext_to_bytea'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bit'::regtype AND casttarget = 'bytea'::regtype) THEN
         create cast (pg_catalog.bit as bytea) with function mysql.cast_bit_to_bytea as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bit AS bytea)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bit AS bytea)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_to_bigint_for_mysql(text)
 RETURNS int8
-AS '$libdir/aux_mysql', 'convert_text_to_bigint_for_mysql'
+AS '$libdir/pg_mysql', 'convert_text_to_bigint_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_char_to_tinyint(char)
@@ -269,7 +269,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'char'::regtype AND casttarget = 'int2'::regtype) THEN
         create cast (char as int2) with function mysql.cast_char_to_tinyint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (char AS int2)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (char AS int2)';
     END IF;
 END $cast$;
 
@@ -297,7 +297,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'char'::regtype AND casttarget = 'int4'::regtype) THEN
         create cast (char as int4) with function mysql.cast_char_to_int as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (char AS int4)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (char AS int4)';
     END IF;
 END $cast$;
 
@@ -325,7 +325,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'char'::regtype AND casttarget = 'int8'::regtype) THEN
         create cast (char as int8) with function mysql.cast_char_to_bigint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (char AS int8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (char AS int8)';
     END IF;
 END $cast$;
 
@@ -353,7 +353,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'varchar'::regtype AND casttarget = 'int2'::regtype) THEN
         create cast (varchar as int2) with function mysql.cast_varchar_to_tinyint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (varchar AS int2)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (varchar AS int2)';
     END IF;
 END $cast$;
 
@@ -381,7 +381,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'varchar'::regtype AND casttarget = 'int4'::regtype) THEN
         create cast (varchar as int4) with function mysql.cast_varchar_to_int as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (varchar AS int4)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (varchar AS int4)';
     END IF;
 END $cast$;
 
@@ -409,7 +409,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'varchar'::regtype AND casttarget = 'int8'::regtype) THEN
         create cast (varchar as int8) with function mysql.cast_varchar_to_bigint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (varchar AS int8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (varchar AS int8)';
     END IF;
 END $cast$;
 
@@ -437,7 +437,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'text'::regtype AND casttarget = 'int2'::regtype) THEN
         create cast (text as int2) with function mysql.cast_text_to_tinyint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (text AS int2)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (text AS int2)';
     END IF;
 END $cast$;
 
@@ -465,7 +465,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'text'::regtype AND casttarget = 'int4'::regtype) THEN
         create cast (text as int4) with function mysql.cast_text_to_int as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (text AS int4)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (text AS int4)';
     END IF;
 END $cast$;
 
@@ -493,13 +493,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'text'::regtype AND casttarget = 'int8'::regtype) THEN
         create cast (text as int8) with function mysql.cast_text_to_bigint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (text AS int8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (text AS int8)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_varbit_to_smallint(pg_catalog.varbit)
 RETURNS pg_catalog.int2
-AS '$libdir/aux_mysql', 'convertVarbitToSmallint'
+AS '$libdir/pg_mysql', 'convertVarbitToSmallint'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_varbit_to_smallint(pg_catalog.varbit)
@@ -522,13 +522,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.int2'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.int2) with function mysql.cast_varbit_to_smallint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int2)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int2)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_varbit_to_int(pg_catalog.varbit)
 RETURNS pg_catalog.int4
-AS '$libdir/aux_mysql', 'convertVarbitToInt'
+AS '$libdir/pg_mysql', 'convertVarbitToInt'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_varbit_to_int(pg_catalog.varbit)
@@ -551,13 +551,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.int4'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.int4) with function mysql.cast_varbit_to_int as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int4)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int4)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_varbit_to_bigint(pg_catalog.varbit)
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'convertVarbitToBigint'
+AS '$libdir/pg_mysql', 'convertVarbitToBigint'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_varbit_to_bigint(pg_catalog.varbit)
@@ -580,13 +580,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.int8'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.int8) with function mysql.cast_varbit_to_bigint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int8)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_smallint_to_varbit(pg_catalog.int2)
 RETURNS pg_catalog.varbit
-AS '$libdir/aux_mysql', 'convertSmallintToVarbit'
+AS '$libdir/pg_mysql', 'convertSmallintToVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_smallint_to_varbit(pg_catalog.int2)
@@ -602,13 +602,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.int2'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.int2 as pg_catalog.varbit) with function mysql.cast_smallint_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.int2 AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.int2 AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_int_to_varbit(pg_catalog.int4)
 returns pg_catalog.varbit
-AS '$libdir/aux_mysql', 'convertIntToVarbit'
+AS '$libdir/pg_mysql', 'convertIntToVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_int_to_varbit(pg_catalog.int4)
@@ -624,13 +624,13 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.int4'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.int4 as pg_catalog.varbit) with function mysql.cast_int_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.int4 AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.int4 AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_bigint_to_varbit(pg_catalog.int8)
 RETURNS pg_catalog.varbit
-AS '$libdir/aux_mysql', 'convertBigintToVarbit'
+AS '$libdir/pg_mysql', 'convertBigintToVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 create or replace function mysql.cast_bigint_to_varbit(pg_catalog.int8)
@@ -646,7 +646,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.int8'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.int8 as pg_catalog.varbit) with function mysql.cast_bigint_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.int8 AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.int8 AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
@@ -667,196 +667,196 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bool'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.bool as pg_catalog.varbit) with function mysql.cast_bool_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bool AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bool AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2int8(pg_catalog.bytea)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'mys_bytea2int8'
+as '$libdir/pg_mysql', 'mys_bytea2int8'
 LANGUAGE C STRICT IMMUTABLE;
 -- PG18 has a built-in bytea -> int8 cast
 -- create cast(pg_catalog.bytea as pg_catalog.int8) with function mysql.bytea2int8(pg_catalog.bytea) as assignment;
 
 create or replace function mysql.bytea2int4(pg_catalog.bytea)
 returns pg_catalog.int4
-as '$libdir/aux_mysql', 'mys_bytea2int4'
+as '$libdir/pg_mysql', 'mys_bytea2int4'
 LANGUAGE C STRICT IMMUTABLE;
 -- PG18 has a built-in bytea -> int4 cast
 -- create cast(pg_catalog.bytea as pg_catalog.int4) with function mysql.bytea2int4(pg_catalog.bytea) as assignment;
 
 create or replace function mysql.bytea2int2(pg_catalog.bytea)
 returns pg_catalog.int2
-as '$libdir/aux_mysql', 'mys_bytea2int2'
+as '$libdir/pg_mysql', 'mys_bytea2int2'
 LANGUAGE C STRICT IMMUTABLE;
 -- PG18 has a built-in bytea -> int2 cast
 -- create cast(pg_catalog.bytea as pg_catalog.int2) with function mysql.bytea2int2(pg_catalog.bytea) as assignment;
 
 create or replace function mysql.bytea2numeric(pg_catalog.bytea)
 returns pg_catalog.numeric
-as '$libdir/aux_mysql', 'mys_bytea2numeric'
+as '$libdir/pg_mysql', 'mys_bytea2numeric'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.numeric'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.numeric) with function mysql.bytea2numeric(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.numeric)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.numeric)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2float8(pg_catalog.bytea)
 returns pg_catalog.float8
-as '$libdir/aux_mysql', 'mys_bytea2float8'
+as '$libdir/pg_mysql', 'mys_bytea2float8'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.float8'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.float8) with function mysql.bytea2float8(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.float8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.float8)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2float4(pg_catalog.bytea)
 returns pg_catalog.float4
-as '$libdir/aux_mysql', 'mys_bytea2float4'
+as '$libdir/pg_mysql', 'mys_bytea2float4'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.float4'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.float4) with function mysql.bytea2float4(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.float4)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.float4)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2text(pg_catalog.bytea)
 returns pg_catalog.text
-as '$libdir/aux_mysql', 'mys_bytea2text'
+as '$libdir/pg_mysql', 'mys_bytea2text'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.text'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.text) with function mysql.bytea2text(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.text)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.text)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2varchar(pg_catalog.bytea)
 returns pg_catalog.varchar
-as '$libdir/aux_mysql', 'mys_bytea2varchar'
+as '$libdir/pg_mysql', 'mys_bytea2varchar'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.varchar'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.varchar) with function mysql.bytea2varchar(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.varchar)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.varchar)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2bpchar(pg_catalog.bytea)
 returns pg_catalog.bpchar
-as '$libdir/aux_mysql', 'mys_bytea2bpchar'
+as '$libdir/pg_mysql', 'mys_bytea2bpchar'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.bpchar'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.bpchar) with function mysql.bytea2bpchar(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.bpchar)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.bpchar)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2date(pg_catalog.bytea)
 returns pg_catalog.date
-as '$libdir/aux_mysql', 'mys_bytea2date'
+as '$libdir/pg_mysql', 'mys_bytea2date'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.date'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.date) with function mysql.bytea2date(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.date)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.date)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2time(pg_catalog.bytea)
 returns pg_catalog.time
-as '$libdir/aux_mysql', 'mys_bytea2time'
+as '$libdir/pg_mysql', 'mys_bytea2time'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.time'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.time) with function mysql.bytea2time(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.time)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.time)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2timetz(pg_catalog.bytea)
 returns pg_catalog.timetz
-as '$libdir/aux_mysql', 'mys_bytea2timetz'
+as '$libdir/pg_mysql', 'mys_bytea2timetz'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.timetz'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.timetz) with function mysql.bytea2timetz(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.timetz)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.timetz)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2timestamp(pg_catalog.bytea)
 returns pg_catalog.timestamp
-as '$libdir/aux_mysql', 'mys_bytea2timestamp'
+as '$libdir/pg_mysql', 'mys_bytea2timestamp'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.timestamp'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.timestamp) with function mysql.bytea2timestamp(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.timestamp)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.timestamp)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2timestamptz(pg_catalog.bytea)
 returns pg_catalog.timestamptz
-as '$libdir/aux_mysql', 'mys_bytea2timestamptz'
+as '$libdir/pg_mysql', 'mys_bytea2timestamptz'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.timestamptz'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.timestamptz) with function mysql.bytea2timestamptz(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.timestamptz)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.timestamptz)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2bool(pg_catalog.bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'mys_bytea2bool'
+as '$libdir/pg_mysql', 'mys_bytea2bool'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.bool'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.bool) with function mysql.bytea2bool(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.bool)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.bool)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2bit(pg_catalog.bytea)
 returns pg_catalog.bit
-as '$libdir/aux_mysql', 'mys_bytea2bit'
+as '$libdir/pg_mysql', 'mys_bytea2bit'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.bit'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.bit) with function mysql.bytea2bit(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.bit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.bit)';
     END IF;
 END $cast$;
 
 create or replace function mysql.bytea2varbit(pg_catalog.bytea)
 returns pg_catalog.varbit
-as '$libdir/aux_mysql', 'mys_bytea2varbit'
+as '$libdir/pg_mysql', 'mys_bytea2varbit'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bytea'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast(pg_catalog.bytea as pg_catalog.varbit) with function mysql.bytea2varbit(pg_catalog.bytea) as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bytea AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
@@ -877,7 +877,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'int2'::regtype AND casttarget = 'pg_catalog.bool'::regtype) THEN
         create cast (int2 as pg_catalog.bool) with function mysql.cast_smallint_to_boolean as implicit;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (int2 AS pg_catalog.bool)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (int2 AS pg_catalog.bool)';
     END IF;
 END $cast$;
 
@@ -898,7 +898,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'int8'::regtype AND casttarget = 'pg_catalog.bool'::regtype) THEN
         create cast (int8 as pg_catalog.bool) with function mysql.cast_bigint_to_boolean as implicit;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (int8 AS pg_catalog.bool)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (int8 AS pg_catalog.bool)';
     END IF;
 END $cast$;
 
@@ -919,7 +919,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bit'::regtype AND casttarget = 'pg_catalog.bool'::regtype) THEN
         create cast (pg_catalog.bit as pg_catalog.bool) with function mysql.cast_bit_to_boolean as implicit;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bit AS pg_catalog.bool)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bit AS pg_catalog.bool)';
     END IF;
 END $cast$;
 
@@ -940,14 +940,14 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.bool'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.bool) with function mysql.cast_varbit_to_boolean as implicit;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.bool)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.bool)';
     END IF;
 END $cast$;
 
 DROP FUNCTION IF EXISTS mysql.convert_varbit_to_smallint(pg_catalog.varbit) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_varbit_to_smallint(pg_catalog.varbit)
 RETURNS pg_catalog.int2
-AS '$libdir/aux_mysql', 'convertVarbitToSmallint'
+AS '$libdir/pg_mysql', 'convertVarbitToSmallint'
 LANGUAGE C STRICT IMMUTABLE;
 
 drop function if exists mysql.cast_varbit_to_smallint(pg_catalog.varbit) cascade;
@@ -971,14 +971,14 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.int2'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.int2) with function mysql.cast_varbit_to_smallint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int2)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int2)';
     END IF;
 END $cast$;
 
 DROP FUNCTION IF EXISTS mysql.convert_varbit_to_int(pg_catalog.varbit) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_varbit_to_int(pg_catalog.varbit)
 RETURNS pg_catalog.int4
-AS '$libdir/aux_mysql', 'convertVarbitToInt'
+AS '$libdir/pg_mysql', 'convertVarbitToInt'
 LANGUAGE C STRICT IMMUTABLE;
 
 drop function if exists mysql.cast_varbit_to_int(pg_catalog.varbit) cascade;
@@ -1002,14 +1002,14 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.int4'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.int4) with function mysql.cast_varbit_to_int as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int4)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int4)';
     END IF;
 END $cast$;
 
 DROP FUNCTION IF EXISTS mysql.convert_varbit_to_bigint(pg_catalog.varbit) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_varbit_to_bigint(pg_catalog.varbit)
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'convertVarbitToBigint'
+AS '$libdir/pg_mysql', 'convertVarbitToBigint'
 LANGUAGE C STRICT IMMUTABLE;
 
 DROP function if exists mysql.cast_varbit_to_bigint(pg_catalog.varbit) cascade;
@@ -1033,14 +1033,14 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varbit'::regtype AND casttarget = 'pg_catalog.int8'::regtype) THEN
         create cast (pg_catalog.varbit as pg_catalog.int8) with function mysql.cast_varbit_to_bigint as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varbit AS pg_catalog.int8)';
     END IF;
 END $cast$;
 
 DROP FUNCTION IF EXISTS mysql.convert_smallint_to_varbit(pg_catalog.int2) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_smallint_to_varbit(pg_catalog.int2)
 RETURNS pg_catalog.varbit
-AS '$libdir/aux_mysql', 'convertSmallintToVarbit'
+AS '$libdir/pg_mysql', 'convertSmallintToVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 drop function if exists mysql.cast_smallint_to_varbit(pg_catalog.int2) cascade;
@@ -1057,14 +1057,14 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.int2'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.int2 as pg_catalog.varbit) with function mysql.cast_smallint_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.int2 AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.int2 AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
 DROP FUNCTION IF EXISTS mysql.convert_int_to_varbit(pg_catalog.int4) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_int_to_varbit(pg_catalog.int4)
 returns pg_catalog.varbit
-AS '$libdir/aux_mysql', 'convertIntToVarbit'
+AS '$libdir/pg_mysql', 'convertIntToVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 drop function if exists mysql.cast_int_to_varbit(pg_catalog.int4) cascade;
@@ -1081,14 +1081,14 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.int4'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.int4 as pg_catalog.varbit) with function mysql.cast_int_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.int4 AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.int4 AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
 DROP FUNCTION IF EXISTS mysql.convert_bigint_to_varbit(pg_catalog.int8) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_bigint_to_varbit(pg_catalog.int8)
 RETURNS pg_catalog.varbit
-AS '$libdir/aux_mysql', 'convertBigintToVarbit'
+AS '$libdir/pg_mysql', 'convertBigintToVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 drop function if exists mysql.cast_bigint_to_varbit(pg_catalog.int8) cascade;
@@ -1105,7 +1105,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.int8'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.int8 as pg_catalog.varbit) with function mysql.cast_bigint_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.int8 AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.int8 AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
@@ -1127,7 +1127,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.bool'::regtype AND casttarget = 'pg_catalog.varbit'::regtype) THEN
         create cast (pg_catalog.bool as pg_catalog.varbit) with function mysql.cast_bool_to_varbit as assignment;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bool AS pg_catalog.varbit)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bool AS pg_catalog.varbit)';
     END IF;
 END $cast$;
 
@@ -1145,7 +1145,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.text'::regtype AND casttarget = 'pg_catalog.time'::regtype) THEN
         create cast (pg_catalog.text as pg_catalog.time) with function mysql.cast_text_to_time as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.time)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.time)';
     END IF;
 END $cast$;
 
@@ -1163,7 +1163,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.text'::regtype AND casttarget = 'pg_catalog.date'::regtype) THEN
         create cast (pg_catalog.text as pg_catalog.date) with function mysql.cast_text_to_date as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.date)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.date)';
     END IF;
 END $cast$;
 
@@ -1181,7 +1181,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.text'::regtype AND casttarget = 'pg_catalog.timestamp'::regtype) THEN
         create cast (pg_catalog.text as pg_catalog.timestamp) with function mysql.cast_text_to_timestamp as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.timestamp)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.timestamp)';
     END IF;
 END $cast$;
 
@@ -1199,19 +1199,19 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.text'::regtype AND casttarget = 'pg_catalog.timestamptz'::regtype) THEN
         create cast (pg_catalog.text as pg_catalog.timestamptz) with function mysql.cast_text_to_timestamptz as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.timestamptz)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.timestamptz)';
     END IF;
 END $cast$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_to_float8(pg_catalog.text)
 RETURNS pg_catalog.float8
-AS '$libdir/aux_mysql', 'convertTextToDouble'
+AS '$libdir/pg_mysql', 'convertTextToDouble'
 LANGUAGE C STRICT IMMUTABLE;
 DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.text'::regtype AND casttarget = 'pg_catalog.float8'::regtype) THEN
         create cast (pg_catalog.text as pg_catalog.float8) with function mysql.convert_text_to_float8 as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.float8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.text AS pg_catalog.float8)';
     END IF;
 END $cast$;
 
@@ -1228,7 +1228,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.varchar'::regtype AND casttarget = 'pg_catalog.float8'::regtype) THEN
         create cast (pg_catalog.varchar as pg_catalog.float8) with function mysql.convert_varchar_to_float8 as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.varchar AS pg_catalog.float8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.varchar AS pg_catalog.float8)';
     END IF;
 END $cast$;
 
@@ -1245,7 +1245,7 @@ DO $cast$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_cast WHERE castsource = 'pg_catalog.char'::regtype AND casttarget = 'pg_catalog.float8'::regtype) THEN
         create cast (pg_catalog.char as pg_catalog.float8) with function mysql.convert_char_to_float8 as ASSIGNMENT;
     ELSE
-        RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.char AS pg_catalog.float8)';
+        RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.char AS pg_catalog.float8)';
     END IF;
 END $cast$;
 
@@ -1586,7 +1586,7 @@ CREATE OPERATOR mysql.<=> (
 
 CREATE OR REPLACE FUNCTION mysql.bpcharlike(character, text)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'bpcharlike'
+AS '$libdir/pg_mysql', 'bpcharlike'
 LANGUAGE C STRICT IMMUTABLE;
 CREATE OPERATOR mysql.~~ (
     FUNCTION = mysql.bpcharlike,
@@ -1596,7 +1596,7 @@ CREATE OPERATOR mysql.~~ (
 
 CREATE OR REPLACE FUNCTION mysql.bpcharnlike(character, text)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'bpcharnlike'
+AS '$libdir/pg_mysql', 'bpcharnlike'
 LANGUAGE C STRICT IMMUTABLE;
 CREATE OPERATOR mysql.!~~ (
     FUNCTION = mysql.bpcharnlike,
@@ -1858,12 +1858,12 @@ CREATE OPERATOR mysql.<> (
 
 CREATE OR REPLACE FUNCTION mysql.convert_digit_text_to_text_for_mysql(text)
 RETURNS text
-AS '$libdir/aux_mysql', 'convert_digit_text_to_text_for_mysql'
+AS '$libdir/pg_mysql', 'convert_digit_text_to_text_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_to_digit_text_for_mysql(text)
 RETURNS text
-AS '$libdir/aux_mysql', 'convert_text_to_digit_text_for_mysql'
+AS '$libdir/pg_mysql', 'convert_text_to_digit_text_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.smallintbgtext(mysql.smallint, text)
@@ -2565,12 +2565,12 @@ CREATE OPERATOR mysql.<= (
 
 CREATE OR REPLACE FUNCTION mysql.convert_digit_text_to_text_for_mysql(text)
 RETURNS text
-AS '$libdir/aux_mysql', 'convert_digit_text_to_text_for_mysql'
+AS '$libdir/pg_mysql', 'convert_digit_text_to_text_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_to_digit_text_for_mysql(text)
 RETURNS text
-AS '$libdir/aux_mysql', 'convert_text_to_digit_text_for_mysql'
+AS '$libdir/pg_mysql', 'convert_text_to_digit_text_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.smallintbgtext(mysql.smallint, text)
@@ -3390,7 +3390,7 @@ CREATE OPERATOR mysql.= (
 
 CREATE OR REPLACE FUNCTION mysql.textne(text, text)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'textne_mys'
+AS '$libdir/pg_mysql', 'textne_mys'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.numericnetext(numeric, text)
@@ -3773,7 +3773,7 @@ CREATE OPERATOR mysql.!= (
 
 CREATE OR REPLACE FUNCTION mysql.char_eq_char_for_date_format(character, character)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'char_eq_char_for_date_format'
+AS '$libdir/pg_mysql', 'char_eq_char_for_date_format'
 LANGUAGE C STRICT IMMUTABLE;
 CREATE OPERATOR mysql.=# (
     FUNCTION = mysql.char_eq_char_for_date_format,
@@ -4090,7 +4090,7 @@ CREATE OPERATOR mysql.>= (
 -- 为了date_format自定义函数中，比较时一定会区分大小写
 CREATE OR REPLACE FUNCTION mysql.char_eq_char_for_date_format(character, character)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'char_eq_char_for_date_format'
+AS '$libdir/pg_mysql', 'char_eq_char_for_date_format'
 LANGUAGE C STRICT IMMUTABLE;
 DROP OPERATOR IF EXISTS mysql.=#(character, character);
 CREATE OPERATOR mysql.=# (
@@ -4974,7 +4974,7 @@ CREATE OPERATOR mysql.% (
 
 CREATE OR REPLACE FUNCTION mysql.convert_time_text_to_numeric_for_mysql(text)
 RETURNS float8
-AS '$libdir/aux_mysql', 'convert_time_text_to_numeric_for_mysql'
+AS '$libdir/pg_mysql', 'convert_time_text_to_numeric_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.time_add_bigint(time, bigint)
@@ -6255,7 +6255,7 @@ CREATE OPERATOR mysql.<= (
 
 create or replace function mysql.byteaCondAndBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaCondAndByteaCImp'
+as '$libdir/pg_mysql', 'byteaCondAndByteaCImp'
 language c immutable;
 drop operator if exists mysql.&&(bytea, bytea);
 create operator mysql.&& (
@@ -6266,7 +6266,7 @@ create operator mysql.&& (
 
 create or replace function mysql.byteaCondOrBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaCondOrByteaCImp'
+as '$libdir/pg_mysql', 'byteaCondOrByteaCImp'
 language c immutable;
 drop operator if exists mysql.||(bytea, bytea);
 create operator mysql.|| (
@@ -6277,7 +6277,7 @@ create operator mysql.|| (
 
 create or replace function mysql.byteaGtBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaGtByteaCImp'
+as '$libdir/pg_mysql', 'byteaGtByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.>(bytea, bytea);
 create operator mysql.> (
@@ -6288,7 +6288,7 @@ create operator mysql.> (
 
 create or replace function mysql.byteaGeBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaGeByteaCImp'
+as '$libdir/pg_mysql', 'byteaGeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.>=(bytea, bytea);
 create operator mysql.>= (
@@ -6299,7 +6299,7 @@ create operator mysql.>= (
 
 create or replace function mysql.byteaLtBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaLtByteaCImp'
+as '$libdir/pg_mysql', 'byteaLtByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.<(bytea, bytea);
 create operator mysql.< (
@@ -6310,7 +6310,7 @@ create operator mysql.< (
 
 create or replace function mysql.byteaLeBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaLeByteaCImp'
+as '$libdir/pg_mysql', 'byteaLeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.<=(bytea, bytea);
 create operator mysql.<= (
@@ -6321,7 +6321,7 @@ create operator mysql.<= (
 
 create or replace function mysql.byteaRegexpBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaRegexpByteaCImp'
+as '$libdir/pg_mysql', 'byteaRegexpByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.~*(bytea, bytea);
 create operator mysql.~* (
@@ -6332,7 +6332,7 @@ create operator mysql.~* (
 
 create or replace function mysql.byteaNregexpBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaNregexpByteaCImp'
+as '$libdir/pg_mysql', 'byteaNregexpByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.!~*(bytea, bytea);
 create operator mysql.!~* (
@@ -6343,7 +6343,7 @@ create operator mysql.!~* (
 
 create or replace function mysql.byteaRegexpbinBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaRegexpbinByteaCImp'
+as '$libdir/pg_mysql', 'byteaRegexpbinByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.~(bytea, bytea);
 create operator mysql.~ (
@@ -6354,7 +6354,7 @@ create operator mysql.~ (
 
 create or replace function mysql.byteaNregexpbinBytea(bytea, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaNregexpbinByteaCImp'
+as '$libdir/pg_mysql', 'byteaNregexpbinByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.!~(bytea, bytea);
 create operator mysql.!~ (
@@ -6365,7 +6365,7 @@ create operator mysql.!~ (
 
 create or replace function mysql.byteaPlBytea(bytea, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'byteaPlByteaCImp'
+as '$libdir/pg_mysql', 'byteaPlByteaCImp'
 language c immutable strict;
 DROP OPERATOR IF EXISTS mysql.+(bytea, bytea);
 create operator mysql.+ (
@@ -6376,7 +6376,7 @@ create operator mysql.+ (
 
 create or replace function mysql.byteaMiBytea(bytea, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'byteaMiByteaCImp'
+as '$libdir/pg_mysql', 'byteaMiByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.-(bytea, bytea);
 create operator mysql.- (
@@ -6387,7 +6387,7 @@ create operator mysql.- (
 
 create or replace function mysql.byteaMulBytea(bytea, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'byteaMulByteaCImp'
+as '$libdir/pg_mysql', 'byteaMulByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.*(bytea, bytea);
 create operator mysql.* (
@@ -6398,7 +6398,7 @@ create operator mysql.* (
 
 create or replace function mysql.byteaDivBytea(bytea, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'byteaDivByteaCImp'
+as '$libdir/pg_mysql', 'byteaDivByteaCImp'
 language c immutable strict;
 drop operator if exists mysql./(bytea, bytea);
 create operator mysql./ (
@@ -6409,7 +6409,7 @@ create operator mysql./ (
 
 create or replace function mysql.byteaModBytea(bytea, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'byteaModByteaCImp'
+as '$libdir/pg_mysql', 'byteaModByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.%(bytea, bytea);
 create operator mysql.% (
@@ -6420,7 +6420,7 @@ create operator mysql.% (
 
 create or replace function mysql.byteaAndBytea(bytea, bytea)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'byteaAndByteaCImp'
+as '$libdir/pg_mysql', 'byteaAndByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.&(bytea, bytea);
 create operator mysql.& (
@@ -6431,7 +6431,7 @@ create operator mysql.& (
 
 create or replace function mysql.byteaOrBytea(bytea, bytea)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'byteaOrByteaCImp'
+as '$libdir/pg_mysql', 'byteaOrByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.|(bytea, bytea);
 create operator mysql.| (
@@ -6442,7 +6442,7 @@ create operator mysql.| (
 
 create or replace function mysql.anycompatibleEqBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleEqByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleEqByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.=(pg_catalog.anycompatible, bytea);
 create operator mysql.= (
@@ -6453,7 +6453,7 @@ create operator mysql.= (
 
 create or replace function mysql.byteaEqAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaEqAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaEqAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.=(bytea, pg_catalog.anycompatible);
 create operator mysql.= (
@@ -6464,7 +6464,7 @@ create operator mysql.= (
 
 create or replace function mysql.anycompatibleNeBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleNeByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleNeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.!=(pg_catalog.anycompatible, bytea);
 create operator mysql.!= (
@@ -6481,7 +6481,7 @@ create operator mysql.<> (
 
 create or replace function mysql.byteaNeAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaNeAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaNeAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.!=(bytea, pg_catalog.anycompatible);
 create operator mysql.!= (
@@ -6498,7 +6498,7 @@ create operator mysql.<> (
 
 create or replace function mysql.anycompatibleGtBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleGtByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleGtByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.>(pg_catalog.anycompatible, bytea);
 create operator mysql.> (
@@ -6509,7 +6509,7 @@ create operator mysql.> (
 
 create or replace function mysql.byteaGtAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaGtAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaGtAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.>(bytea, pg_catalog.anycompatible);
 create operator mysql.> (
@@ -6520,7 +6520,7 @@ create operator mysql.> (
 
 create or replace function mysql.anycompatibleGeBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleGeByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleGeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.>=(pg_catalog.anycompatible, bytea);
 create operator mysql.>= (
@@ -6531,7 +6531,7 @@ create operator mysql.>= (
 
 create or replace function mysql.byteaGeAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaGeAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaGeAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.>=(bytea, pg_catalog.anycompatible);
 create operator mysql.>= (
@@ -6542,7 +6542,7 @@ create operator mysql.>= (
 
 create or replace function mysql.anycompatibleLtBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleLtByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleLtByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.<(pg_catalog.anycompatible, bytea);
 create operator mysql.< (
@@ -6553,7 +6553,7 @@ create operator mysql.< (
 
 create or replace function mysql.byteaLtAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaLtAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaLtAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.<(bytea, pg_catalog.anycompatible);
 create operator mysql.< (
@@ -6564,7 +6564,7 @@ create operator mysql.< (
 
 create or replace function mysql.anycompatibleLeBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleLeByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleLeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.<=(pg_catalog.anycompatible, bytea);
 create operator mysql.<= (
@@ -6575,7 +6575,7 @@ create operator mysql.<= (
 
 create or replace function mysql.byteaLeAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaLeAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaLeAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.<=(bytea, pg_catalog.anycompatible);
 create operator mysql.<= (
@@ -6586,7 +6586,7 @@ create operator mysql.<= (
 
 create or replace function mysql.anycompatibleCondAndBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleCondAndByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleCondAndByteaCImp'
 language c immutable;
 drop operator if exists mysql.&&(pg_catalog.anycompatible, bytea);
 create operator mysql.&& (
@@ -6597,7 +6597,7 @@ create operator mysql.&& (
 
 create or replace function mysql.byteaCondAndAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaCondAndAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaCondAndAnycompatibleCImp'
 language c immutable;
 drop operator if exists mysql.&&(bytea, pg_catalog.anycompatible);
 create operator mysql.&& (
@@ -6608,7 +6608,7 @@ create operator mysql.&& (
 
 create or replace function mysql.anycompatibleCondOrBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleCondOrByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleCondOrByteaCImp'
 language c immutable;
 drop operator if exists mysql.||(pg_catalog.anycompatible, bytea);
 create operator mysql.|| (
@@ -6619,7 +6619,7 @@ create operator mysql.|| (
 
 create or replace function mysql.byteaCondOrAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaCondOrAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaCondOrAnycompatibleCImp'
 language c immutable;
 drop operator if exists mysql.||(bytea, pg_catalog.anycompatible);
 create operator mysql.|| (
@@ -6630,7 +6630,7 @@ create operator mysql.|| (
 
 create or replace function mysql.anycompatibleLikeBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleLikeByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleLikeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.~~(pg_catalog.anycompatible, bytea);
 create operator mysql.~~ (
@@ -6641,7 +6641,7 @@ create operator mysql.~~ (
 
 create or replace function mysql.byteaLikeAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaLikeAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaLikeAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.~~(bytea, pg_catalog.anycompatible);
 create operator mysql.~~ (
@@ -6652,7 +6652,7 @@ create operator mysql.~~ (
 
 create or replace function mysql.anycompatibleNlikeBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleNlikeByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleNlikeByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.!~~(pg_catalog.anycompatible, bytea);
 create operator mysql.!~~ (
@@ -6663,7 +6663,7 @@ create operator mysql.!~~ (
 
 create or replace function mysql.byteaNlikeAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaNlikeAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaNlikeAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.!~~(bytea, pg_catalog.anycompatible);
 create operator mysql.!~~ (
@@ -6674,7 +6674,7 @@ create operator mysql.!~~ (
 
 create or replace function mysql.anycompatibleRegexpBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleRegexpByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleRegexpByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.~*(pg_catalog.anycompatible, bytea);
 create operator mysql.~* (
@@ -6685,7 +6685,7 @@ create operator mysql.~* (
 
 create or replace function mysql.byteaRegexpAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaRegexpAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaRegexpAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.~*(bytea, pg_catalog.anycompatible);
 create operator mysql.~* (
@@ -6696,7 +6696,7 @@ create operator mysql.~* (
 
 create or replace function mysql.anycompatibleNregexpBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleNregexpByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleNregexpByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.!~*(pg_catalog.anycompatible, bytea);
 create operator mysql.!~* (
@@ -6707,7 +6707,7 @@ create operator mysql.!~* (
 
 create or replace function mysql.byteaNregexpAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaNregexpAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaNregexpAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.!~*(bytea, pg_catalog.anycompatible);
 create operator mysql.!~* (
@@ -6718,7 +6718,7 @@ create operator mysql.!~* (
 
 create or replace function mysql.anycompatibleRegexpbinBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleRegexpbinByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleRegexpbinByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.~(pg_catalog.anycompatible, bytea);
 create operator mysql.~ (
@@ -6729,7 +6729,7 @@ create operator mysql.~ (
 
 create or replace function mysql.byteaRegexpbinAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaRegexpbinAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaRegexpbinAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.~(bytea, pg_catalog.anycompatible);
 create operator mysql.~ (
@@ -6740,7 +6740,7 @@ create operator mysql.~ (
 
 create or replace function mysql.anycompatibleNregexpbinBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'anycompatibleNregexpbinByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleNregexpbinByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.!~(pg_catalog.anycompatible, bytea);
 create operator mysql.!~ (
@@ -6751,7 +6751,7 @@ create operator mysql.!~ (
 
 create or replace function mysql.byteaNregexpbinAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'byteaNregexpbinAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaNregexpbinAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.!~(bytea, pg_catalog.anycompatible);
 create operator mysql.!~ (
@@ -6762,7 +6762,7 @@ create operator mysql.!~ (
 
 create or replace function mysql.anycompatiblePlBytea(pg_catalog.anycompatible, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'anycompatiblePlByteaCImp'
+as '$libdir/pg_mysql', 'anycompatiblePlByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.+(pg_catalog.anycompatible, bytea);
 create operator mysql.+ (
@@ -6773,7 +6773,7 @@ create operator mysql.+ (
 
 create or replace function mysql.byteaPlAnycompatible(bytea, pg_catalog.anycompatible)
 returns numeric
-as '$libdir/aux_mysql', 'byteaPlAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaPlAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.+(bytea, pg_catalog.anycompatible);
 create operator mysql.+ (
@@ -6784,7 +6784,7 @@ create operator mysql.+ (
 
 create or replace function mysql.anycompatibleMiBytea(pg_catalog.anycompatible, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'anycompatibleMiByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleMiByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.-(pg_catalog.anycompatible, bytea);
 create operator mysql.- (
@@ -6795,7 +6795,7 @@ create operator mysql.- (
 
 create or replace function mysql.byteaMiAnycompatible(bytea, pg_catalog.anycompatible)
 returns numeric
-as '$libdir/aux_mysql', 'byteaMiAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaMiAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.-(bytea, pg_catalog.anycompatible);
 create operator mysql.- (
@@ -6806,7 +6806,7 @@ create operator mysql.- (
 
 create or replace function mysql.anycompatibleMulBytea(pg_catalog.anycompatible, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'anycompatibleMulByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleMulByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.*(pg_catalog.anycompatible, bytea);
 create operator mysql.* (
@@ -6817,7 +6817,7 @@ create operator mysql.* (
 
 create or replace function mysql.byteaMulAnycompatible(bytea, pg_catalog.anycompatible)
 returns numeric
-as '$libdir/aux_mysql', 'byteaMulAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaMulAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.*(bytea, pg_catalog.anycompatible);
 create operator mysql.* (
@@ -6828,7 +6828,7 @@ create operator mysql.* (
 
 create or replace function mysql.anycompatibleDivBytea(pg_catalog.anycompatible, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'anycompatibleDivByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleDivByteaCImp'
 language c immutable strict;
 drop operator if exists mysql./(pg_catalog.anycompatible, bytea);
 create operator mysql./ (
@@ -6839,7 +6839,7 @@ create operator mysql./ (
 
 create or replace function mysql.byteaDivAnycompatible(bytea, pg_catalog.anycompatible)
 returns numeric
-as '$libdir/aux_mysql', 'byteaDivAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaDivAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql./(bytea, pg_catalog.anycompatible);
 create operator mysql./ (
@@ -6850,7 +6850,7 @@ create operator mysql./ (
 
 create or replace function mysql.anycompatibleModBytea(pg_catalog.anycompatible, bytea)
 returns numeric
-as '$libdir/aux_mysql', 'anycompatibleModByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleModByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.%(pg_catalog.anycompatible, bytea);
 create operator mysql.% (
@@ -6861,7 +6861,7 @@ create operator mysql.% (
 
 create or replace function mysql.byteaModAnycompatible(bytea, pg_catalog.anycompatible)
 returns numeric
-as '$libdir/aux_mysql', 'byteaModAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaModAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.%(bytea, pg_catalog.anycompatible);
 create operator mysql.% (
@@ -6872,7 +6872,7 @@ create operator mysql.% (
 
 create or replace function mysql.anycompatibleAndBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'anycompatibleAndByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleAndByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.&(pg_catalog.anycompatible, bytea);
 create operator mysql.& (
@@ -6883,7 +6883,7 @@ create operator mysql.& (
 
 create or replace function mysql.byteaAndAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'byteaAndAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaAndAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.&(bytea, pg_catalog.anycompatible);
 create operator mysql.& (
@@ -6894,7 +6894,7 @@ create operator mysql.& (
 
 create or replace function mysql.anycompatibleOrBytea(pg_catalog.anycompatible, bytea)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'anycompatibleOrByteaCImp'
+as '$libdir/pg_mysql', 'anycompatibleOrByteaCImp'
 language c immutable strict;
 drop operator if exists mysql.|(pg_catalog.anycompatible, bytea);
 create operator mysql.| (
@@ -6905,7 +6905,7 @@ create operator mysql.| (
 
 create or replace function mysql.byteaOrAnycompatible(bytea, pg_catalog.anycompatible)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'byteaOrAnycompatibleCImp'
+as '$libdir/pg_mysql', 'byteaOrAnycompatibleCImp'
 language c immutable strict;
 drop operator if exists mysql.|(bytea, pg_catalog.anycompatible);
 create operator mysql.| (
@@ -9535,7 +9535,7 @@ CREATE OPERATOR mysql.- (
 
 create or replace function mysql.boolCondAndbool(pg_catalog.bool, pg_catalog.bool)
 returns pg_catalog.bool
-as '$libdir/aux_mysql', 'boolCondAndboolCImp'
+as '$libdir/pg_mysql', 'boolCondAndboolCImp'
 language c immutable;
 create operator mysql.&& (
     function = mysql.boolCondAndbool,
@@ -10095,7 +10095,7 @@ CREATE OPERATOR mysql.&& (
 DROP FUNCTION IF EXISTS mysql.bool_or_bool(pg_catalog.bool, pg_catalog.bool) cascade;
 CREATE OR REPLACE FUNCTION mysql.bool_or_bool(pg_catalog.bool, pg_catalog.bool)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'boolOrBool'
+AS '$libdir/pg_mysql', 'boolOrBool'
 LANGUAGE C IMMUTABLE;
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.bool_or_bool,
@@ -10930,7 +10930,7 @@ CREATE OPERATOR mysql.!= (
 
 CREATE OR REPLACE FUNCTION mysql.part_list_columns(VARIADIC pg_catalog.any)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'partListColumns'
+AS '$libdir/pg_mysql', 'partListColumns'
 IMMUTABLE LANGUAGE C;
 
 CREATE OR REPLACE FUNCTION mysql.year(date)
@@ -11560,7 +11560,7 @@ CREATE OPERATOR mysql.&(
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_gt_text(pg_catalog.timestamp, pg_catalog.text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'mys_timestampGtText'
+AS '$libdir/pg_mysql', 'mys_timestampGtText'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11573,7 +11573,7 @@ CREATE OPERATOR mysql.> (
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_ge_text(pg_catalog.timestamp, pg_catalog.text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'mys_timestampGeText'
+AS '$libdir/pg_mysql', 'mys_timestampGeText'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11586,7 +11586,7 @@ CREATE OPERATOR mysql.>= (
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_lt_text(pg_catalog.timestamp, pg_catalog.text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'mys_timestampLtText'
+AS '$libdir/pg_mysql', 'mys_timestampLtText'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11599,7 +11599,7 @@ CREATE OPERATOR mysql.< (
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_le_text(pg_catalog.timestamp, pg_catalog.text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'mys_timestampLeText'
+AS '$libdir/pg_mysql', 'mys_timestampLeText'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11612,7 +11612,7 @@ CREATE OPERATOR mysql.<= (
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_eq_text(pg_catalog.timestamp, pg_catalog.text)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'mys_timestampEqText'
+AS '$libdir/pg_mysql', 'mys_timestampEqText'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11625,7 +11625,7 @@ CREATE OPERATOR mysql.= (
 
 CREATE OR REPLACE FUNCTION mysql.text_pl_interval(text, pg_catalog.interval)
 RETURNS timestamp without time zone
-AS '$libdir/aux_mysql', 'mys_textPlInterval'
+AS '$libdir/pg_mysql', 'mys_textPlInterval'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11638,7 +11638,7 @@ CREATE OPERATOR mysql.+(
 
 CREATE OR REPLACE FUNCTION mysql.interval_pl_text(pg_catalog.interval, text)
 RETURNS timestamp without time zone
-AS '$libdir/aux_mysql', 'mys_intervalPlText'
+AS '$libdir/pg_mysql', 'mys_intervalPlText'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11651,7 +11651,7 @@ CREATE OPERATOR mysql.+(
 
 CREATE OR REPLACE FUNCTION mysql.text_mi_interval(text, pg_catalog.interval)
 RETURNS timestamp without time zone
-AS '$libdir/aux_mysql', 'mys_textMiInterval'
+AS '$libdir/pg_mysql', 'mys_textMiInterval'
 LANGUAGE C
 STRICT
 IMMUTABLE;
@@ -11741,17 +11741,17 @@ CREATE OPERATOR mysql.!~~ (
 
 CREATE OR REPLACE FUNCTION mysql.convert_time_to_float8(time)
 RETURNS float8
-AS '$libdir/aux_mysql', 'convertTimeToDouble'
+AS '$libdir/pg_mysql', 'convertTimeToDouble'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_date_to_float8(date)
 RETURNS float8
-AS '$libdir/aux_mysql', 'convertDateToDouble'
+AS '$libdir/pg_mysql', 'convertDateToDouble'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_timestamp_to_float8(timestamp)
 RETURNS float8
-AS '$libdir/aux_mysql', 'convertTimestampToDouble'
+AS '$libdir/pg_mysql', 'convertTimestampToDouble'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.isnull(mysql.smallint)
@@ -15519,12 +15519,12 @@ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION mysql.ceil_for_mysql(text)
 RETURNS bigint
-AS '$libdir/aux_mysql', 'ceil_for_mysql'
+AS '$libdir/pg_mysql', 'ceil_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.floor_for_mysql(text)
 RETURNS bigint
-AS '$libdir/aux_mysql', 'floor_for_mysql'
+AS '$libdir/pg_mysql', 'floor_for_mysql'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.ceil(text)
@@ -15839,7 +15839,7 @@ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.timestampdiff(unit text, ts1 timestamp, ts2 timestamp)
 RETURNS bigint
-AS '$libdir/aux_mysql', 'timestampdiff'
+AS '$libdir/pg_mysql', 'timestampdiff'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -17577,7 +17577,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.substring(text, int)
 RETURNS text
-AS '$libdir/aux_mysql', 'text_substr_no_len'
+AS '$libdir/pg_mysql', 'text_substr_no_len'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -17655,7 +17655,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.substring(text, int, int)
 RETURNS text
-AS '$libdir/aux_mysql', 'text_substr'
+AS '$libdir/pg_mysql', 'text_substr'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -17733,7 +17733,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.text_locate2(text, text)
 RETURNS integer
-AS '$libdir/aux_mysql', 'text_locate2'
+AS '$libdir/pg_mysql', 'text_locate2'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -17841,7 +17841,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.text_locate3(text, text, bigint)
 RETURNS integer
-AS '$libdir/aux_mysql', 'text_locate3'
+AS '$libdir/pg_mysql', 'text_locate3'
 LANGUAGE C
 IMMUTABLE
 PARALLEL SAFE;
@@ -17948,7 +17948,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.left(text, int)
 RETURNS text
-AS '$libdir/aux_mysql', 'text_left'
+AS '$libdir/pg_mysql', 'text_left'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -18026,7 +18026,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.right(text, integer)
 RETURNS text
-AS '$libdir/aux_mysql', 'text_right'
+AS '$libdir/pg_mysql', 'text_right'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -18114,7 +18114,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.concat(VARIADIC pg_catalog.any)
 RETURNS text
-AS '$libdir/aux_mysql', 'text_concat'
+AS '$libdir/pg_mysql', 'text_concat'
 LANGUAGE C
 STABLE
 PARALLEL SAFE;
@@ -18683,17 +18683,17 @@ STRICT LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION mysql.is_valid_binary(text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'isValidBinary'
+AS '$libdir/pg_mysql', 'isValidBinary'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_varbit_to_bigint(text)
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'convertTextVarbitToBigint'
+AS '$libdir/pg_mysql', 'convertTextVarbitToBigint'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.is_valid_hex(text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'isValidHex'
+AS '$libdir/pg_mysql', 'isValidHex'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.is_numeric(pg_catalog.text)
@@ -18708,12 +18708,12 @@ LANGUAGE plpgsql STRICT VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_to_int8(text)
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'convertTextToInt8'
+AS '$libdir/pg_mysql', 'convertTextToInt8'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.convert_text_hex_to_text_varbit(text)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'convertTextHexToTextVarbit'
+AS '$libdir/pg_mysql', 'convertTextHexToTextVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.conv(pg_catalog.text, pg_catalog.int4, pg_catalog.int4)
@@ -18789,12 +18789,12 @@ STRICT LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION mysql.texteq(text, text)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'texteq_mys'
+AS '$libdir/pg_mysql', 'texteq_mys'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.text_instr(text, text)
 RETURNS integer
-AS '$libdir/aux_mysql', 'text_instr'
+AS '$libdir/pg_mysql', 'text_instr'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -18902,7 +18902,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.check_set(text, text)
 returns pg_catalog.bool
-AS '$libdir/aux_mysql', 'check_set'
+AS '$libdir/pg_mysql', 'check_set'
 LANGUAGE C
 STRICT
 IMMUTABLE
@@ -19518,13 +19518,13 @@ create or replace function mysql."extract"(text, timestamp)
 returns numeric
 language c
 IMMUTABLE PARALLEL SAFE STRICT
-AS '$libdir/aux_mysql', $function$mys_extract_timestamp$function$;
+AS '$libdir/pg_mysql', $function$mys_extract_timestamp$function$;
 
 create or replace function mysql."extract"(text, time)
 returns numeric
 language c
 IMMUTABLE PARALLEL SAFE STRICT
-AS '$libdir/aux_mysql', $function$mys_extract_time$function$;
+AS '$libdir/pg_mysql', $function$mys_extract_time$function$;
 
 -- 处理字符串格式的datetime (字符串中为一连串数字，且不包含微妙)
 CREATE OR REPLACE FUNCTION mysql._process_for_string_number_datetime(text)
@@ -20520,7 +20520,7 @@ CREATE OR REPLACE FUNCTION mysql.timediff(text, text)
 RETURNS text
 LANGUAGE c
 IMMUTABLE STRICT PARALLEL SAFE
-AS '$libdir/aux_mysql', $function$mys_timediff_text$function$;
+AS '$libdir/pg_mysql', $function$mys_timediff_text$function$;
 
 CREATE OR REPLACE FUNCTION mysql.timediff(time, time)
 RETURNS text
@@ -20530,13 +20530,13 @@ $$ IMMUTABLE STRICT PARALLEL SAFE LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.timediff(timestamp, timestamp)
 RETURNS text
-AS '$libdir/aux_mysql', 'mys_timediff_timestamp'
+AS '$libdir/pg_mysql', 'mys_timediff_timestamp'
 IMMUTABLE STRICT PARALLEL SAFE LANGUAGE C;
 
 drop function if exists mysql.addtime(timestamp, pg_catalog.interval);
 CREATE OR REPLACE FUNCTION mysql.addtime(timestamp, text)
 RETURNS timestamp
-AS '$libdir/aux_mysql', 'mys_addtime_timestamp_text'
+AS '$libdir/pg_mysql', 'mys_addtime_timestamp_text'
 IMMUTABLE STRICT LANGUAGE C;
 
 drop function if exists mysql.addtime(time, pg_catalog.interval);
@@ -20558,7 +20558,7 @@ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.addtime(timestamp, time)
 RETURNS timestamp
-AS '$libdir/aux_mysql', 'mys_addtime_timestamp_time'
+AS '$libdir/pg_mysql', 'mys_addtime_timestamp_time'
 IMMUTABLE STRICT LANGUAGE C;
 
 CREATE OR REPLACE FUNCTION mysql.addtime(time, time)
@@ -20576,7 +20576,7 @@ CREATE OR REPLACE FUNCTION mysql.addtime(text, text)
 RETURNS text
 LANGUAGE c
 IMMUTABLE STRICT
-AS '$libdir/aux_mysql', $function$addtime$function$;
+AS '$libdir/pg_mysql', $function$addtime$function$;
 
 CREATE OR REPLACE FUNCTION mysql.convert_to_time_format(text)
 RETURNS pg_catalog.interval
@@ -20653,7 +20653,7 @@ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION mysql.subtime(timestamp, text)
 RETURNS timestamp
-AS '$libdir/aux_mysql', 'mys_subtime_timestamp_text'
+AS '$libdir/pg_mysql', 'mys_subtime_timestamp_text'
 IMMUTABLE STRICT LANGUAGE C;
 
 CREATE OR REPLACE FUNCTION mysql.subtime(time, text)
@@ -20676,7 +20676,7 @@ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.subtime(timestamp, time)
 RETURNS timestamp
-AS '$libdir/aux_mysql', 'mys_subtime_timestamp_time'
+AS '$libdir/pg_mysql', 'mys_subtime_timestamp_time'
 IMMUTABLE STRICT LANGUAGE C;
 
 CREATE OR REPLACE FUNCTION mysql.subtime(time, time)
@@ -20694,7 +20694,7 @@ CREATE OR REPLACE FUNCTION mysql.subtime(text, text)
 RETURNS text
 LANGUAGE c
 IMMUTABLE STRICT
-AS '$libdir/aux_mysql', $function$subtime$function$;
+AS '$libdir/pg_mysql', $function$subtime$function$;
 
 CREATE OR REPLACE FUNCTION mysql.last_day(date)
 RETURNS date
@@ -20820,27 +20820,27 @@ IMMUTABLE STRICT LANGUAGE SQL;
 -- MySQL user-level locks (mys_lock.c)
 CREATE OR REPLACE FUNCTION mysql.get_lock(pg_catalog."any", pg_catalog."any")
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mys_get_lock'
+AS '$libdir/pg_mysql', 'mys_get_lock'
 LANGUAGE C VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.release_lock(pg_catalog."any")
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mys_release_lock'
+AS '$libdir/pg_mysql', 'mys_release_lock'
 LANGUAGE C VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.is_free_lock(pg_catalog."any")
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mys_is_free_lock'
+AS '$libdir/pg_mysql', 'mys_is_free_lock'
 LANGUAGE C VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.is_used_lock(pg_catalog."any")
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mys_is_used_lock'
+AS '$libdir/pg_mysql', 'mys_is_used_lock'
 LANGUAGE C VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.release_all_locks()
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mys_release_all_locks'
+AS '$libdir/pg_mysql', 'mys_release_all_locks'
 LANGUAGE C VOLATILE;
 
 create function mysql.JSON_UNQUOTE(json)
@@ -20878,17 +20878,17 @@ language sql;
 
 create or replace function mysql.database()
 returns pg_catalog.text
-as '$libdir/aux_mysql', 'mys_database'
+as '$libdir/pg_mysql', 'mys_database'
 language c stable;
 
 create or replace function mysql.schema()
 returns pg_catalog.text
-as '$libdir/aux_mysql', 'mys_database'
+as '$libdir/pg_mysql', 'mys_database'
 language c stable;
 
 CREATE OR REPLACE FUNCTION mysql.version()
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mysVersion'
+AS '$libdir/pg_mysql', 'mysVersion'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.unix_timestamp()
@@ -20898,7 +20898,7 @@ $$ VOLATILE LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.concat_ws(text, VARIADIC pg_catalog.any)
 RETURNS text
-AS '$libdir/aux_mysql', 'text_concat_ws'
+AS '$libdir/pg_mysql', 'text_concat_ws'
 LANGUAGE C
 STABLE
 PARALLEL SAFE;
@@ -20906,43 +20906,43 @@ PARALLEL SAFE;
 create or replace function mysql.set_user_var(variable_name varchar(64),
                                               variable_value pg_catalog.anycompatible)
 returns void
-as '$libdir/aux_mysql', 'mysSetUserVar'
+as '$libdir/pg_mysql', 'mysSetUserVar'
 LANGUAGE C VOLATILE;
 
 create or replace function mysql.set_user_var_in_expr(variable_name varchar(64),
                                                       variable_value pg_catalog.anycompatible)
 returns pg_catalog.bytea
-as '$libdir/aux_mysql', 'mysSetUserVarInExpr'
+as '$libdir/pg_mysql', 'mysSetUserVarInExpr'
 LANGUAGE C VOLATILE;
 
 create or replace function mysql.get_user_var(variable_name varchar(64))
 returns pg_catalog.bytea
-as '$libdir/aux_mysql', 'mysGetUserVarValue'
+as '$libdir/pg_mysql', 'mysGetUserVarValue'
 LANGUAGE C STRICT VOLATILE;
 
 create or replace function mysql.clear_user_variables()
 returns void
-as '$libdir/aux_mysql', 'mysClearUserVariables'
+as '$libdir/pg_mysql', 'mysClearUserVariables'
 LANGUAGE C STRICT VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.row_count()
 RETURNS int8
-AS '$libdir/aux_mysql', 'rowCount'
+AS '$libdir/pg_mysql', 'rowCount'
 LANGUAGE C STRICT VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.found_rows()
 RETURNS int8
-AS '$libdir/aux_mysql', 'mysFoundRows'
+AS '$libdir/pg_mysql', 'mysFoundRows'
 LANGUAGE C STRICT VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.last_insert_id()
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mysLastInsertId'
+AS '$libdir/pg_mysql', 'mysLastInsertId'
 LANGUAGE C STRICT VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.substring_index(pg_catalog.text, pg_catalog.text, pg_catalog.int4)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'substringIndex'
+AS '$libdir/pg_mysql', 'substringIndex'
 LANGUAGE C STRICT IMMUTABLE;
 
 CREATE OR REPLACE FUNCTION mysql.bit_count(pg_catalog.text)
@@ -24543,19 +24543,19 @@ STRICT LANGUAGE plpgsql;
 DROP FUNCTION IF EXISTS mysql.is_valid_binary(text) cascade;
 CREATE OR REPLACE FUNCTION mysql.is_valid_binary(text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'isValidBinary'
+AS '$libdir/pg_mysql', 'isValidBinary'
 LANGUAGE C STRICT IMMUTABLE;
 
 DROP FUNCTION IF EXISTS mysql.convert_text_varbit_to_bigint(text) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_text_varbit_to_bigint(text)
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'convertTextVarbitToBigint'
+AS '$libdir/pg_mysql', 'convertTextVarbitToBigint'
 LANGUAGE C STRICT IMMUTABLE; 
 
 DROP FUNCTION IF EXISTS mysql.is_valid_hex(text) cascade;
 CREATE OR REPLACE FUNCTION mysql.is_valid_hex(text)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'isValidHex'
+AS '$libdir/pg_mysql', 'isValidHex'
 LANGUAGE C STRICT IMMUTABLE;
 
 DROP FUNCTION IF EXISTS mysql.is_numeric(pg_catalog.text) cascade;
@@ -24572,13 +24572,13 @@ LANGUAGE plpgsql STRICT VOLATILE;
 DROP FUNCTION IF EXISTS mysql.convert_text_to_int8(text) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_text_to_int8(text)
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'convertTextToInt8'
+AS '$libdir/pg_mysql', 'convertTextToInt8'
 LANGUAGE C STRICT IMMUTABLE;
 
 DROP FUNCTION IF EXISTS mysql.convert_text_hex_to_text_varbit(text) cascade;
 CREATE OR REPLACE FUNCTION mysql.convert_text_hex_to_text_varbit(text)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'convertTextHexToTextVarbit'
+AS '$libdir/pg_mysql', 'convertTextHexToTextVarbit'
 LANGUAGE C STRICT IMMUTABLE;
 
 DROP FUNCTION IF EXISTS mysql.conv(pg_catalog.text, pg_catalog.int4, pg_catalog.int4) cascade;
@@ -28369,7 +28369,7 @@ STABLE LANGUAGE plpgsql;
 DROP FUNCTION IF EXISTS mysql.last_insert_id() cascade;
 CREATE OR REPLACE FUNCTION mysql.last_insert_id()
 RETURNS pg_catalog.int8
-AS '$libdir/aux_mysql', 'mysLastInsertId'
+AS '$libdir/pg_mysql', 'mysLastInsertId'
 LANGUAGE C STRICT VOLATILE;
 
 DROP FUNCTION IF EXISTS mysql.amend_def_val_for_internal(pg_catalog.text) cascade;
@@ -28561,7 +28561,7 @@ $function$;
 
 CREATE OR REPLACE FUNCTION mysql.uuid_short()
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'uuidShort'
+AS '$libdir/pg_mysql', 'uuidShort'
 LANGUAGE C VOLATILE;
 
 CREATE OR REPLACE FUNCTION mysql.isnull(pg_catalog.int2)
@@ -29531,7 +29531,7 @@ language 'plpgsql';
 
 CREATE OR REPLACE FUNCTION mysql.elt(VARIADIC pg_catalog.any)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'elt'
+AS '$libdir/pg_mysql', 'elt'
 IMMUTABLE LANGUAGE C;
 
 CREATE OR REPLACE FUNCTION mysql.space(pg_catalog.int4)
@@ -29803,7 +29803,7 @@ $function$;
 
 CREATE OR REPLACE FUNCTION mysql.text_avg_accum(internal, pg_catalog.text)
 RETURNS internal
-AS '$libdir/aux_mysql', 'textAvgAccum'
+AS '$libdir/pg_mysql', 'textAvgAccum'
 LANGUAGE C;
 
 create or replace aggregate mysql.avg(pg_catalog.text) (
@@ -33433,7 +33433,7 @@ from mys_informa_schema.base_variables;
 DROP FUNCTION IF EXISTS mysql.set_system_variable(pg_catalog.text, pg_catalog.text, pg_catalog.bool) cascade;
 CREATE OR REPLACE FUNCTION mysql.set_system_variable(pg_catalog.text, pg_catalog.text, pg_catalog.bool)
 RETURNS pg_catalog.bool
-AS '$libdir/aux_mysql', 'setSystemVariable'
+AS '$libdir/pg_mysql', 'setSystemVariable'
 LANGUAGE C VOLATILE;
 
 DROP FUNCTION IF EXISTS mysql.set_system_session_variable(pg_catalog.text, pg_catalog.anycompatible) cascade;
@@ -33487,7 +33487,7 @@ VOLATILE LANGUAGE 'plpgsql';
 DROP FUNCTION IF EXISTS mysql.get_system_variable(pg_catalog.text, pg_catalog.bool) cascade;
 CREATE OR REPLACE FUNCTION mysql.get_system_variable(pg_catalog.text, pg_catalog.bool)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'getSystemVariable'
+AS '$libdir/pg_mysql', 'getSystemVariable'
 LANGUAGE C STRICT STABLE;
 
 DROP FUNCTION IF EXISTS mysql.get_system_session_variable(pg_catalog.text) cascade;
@@ -33802,13 +33802,13 @@ WHERE pc.prokind = 'p' and substring(pc.proname from 1 for 21) != 'func_reset_se
 DROP FUNCTION IF EXISTS mysql.current_user() cascade;
 CREATE OR REPLACE FUNCTION mysql.current_user()
 RETURNS text
-AS '$libdir/aux_mysql', 'getCurrentUser'
+AS '$libdir/pg_mysql', 'getCurrentUser'
 LANGUAGE C STRICT STABLE PARALLEL RESTRICTED;
 
 DROP FUNCTION IF EXISTS mysql.session_user() cascade;
 CREATE OR REPLACE FUNCTION mysql.session_user()
 RETURNS text
-AS '$libdir/aux_mysql', 'getSessionUser'
+AS '$libdir/pg_mysql', 'getSessionUser'
 LANGUAGE C STRICT STABLE PARALLEL RESTRICTED;
 
 CREATE OR REPLACE FUNCTION mysql.get_column_key(pg_catalog.Oid, pg_catalog.text)
@@ -34795,7 +34795,7 @@ BEGIN
     FOR records IN
         select cons.conname, (select pg_get_constraintdef(cons.oid)) as consrc
         from pg_constraint cons
-        where (cons.contype = 'c') and (cons.conrelid = tabOid) and cons.conname not like 'aux_mysql_domain_%'
+        where (cons.contype = 'c') and (cons.conrelid = tabOid) and cons.conname not like 'pg_mysql_domain_%'
     LOOP
         ret := pg_catalog.concat(ret, E',\n  ');
         ret := pg_catalog.concat(ret, 'CONSTRAINT ');
@@ -34812,7 +34812,7 @@ BEGIN
     end if;
 
     ret := pg_catalog.concat(ret, ' COLLATE=', coalesce((select case label when 'case_insensitive' then 'utf8mb4_general_ci' when 'case_sensitive' then 'utf8mb4_bin' else label end from pg_catalog.pg_seclabel
-        where classoid = 'pg_class'::regclass and objoid = tabOid and objsubid = 0 and provider = 'aux_mysql'), 'utf8mb4_general_ci'));
+        where classoid = 'pg_class'::regclass and objoid = tabOid and objsubid = 0 and provider = 'pg_mysql'), 'utf8mb4_general_ci'));
     select coalesce(ds.description, '')
       into tableComment
       from pg_catalog.pg_description ds
@@ -35407,7 +35407,7 @@ language sql;
 -- issue10
 CREATE OR REPLACE FUNCTION mysql.getenv(text)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'getENV'
+AS '$libdir/pg_mysql', 'getENV'
 LANGUAGE C;
 
 DELETE FROM mys_informa_schema.base_variables WHERE variable_name = 'datadir';
@@ -35432,7 +35432,7 @@ LANGUAGE plpgsql;
 
 create or replace function mysql.setval(regclass, bigint, boolean)
 returns pg_catalog.int8
-as '$libdir/aux_mysql', 'mysSetval3Oid'
+as '$libdir/pg_mysql', 'mysSetval3Oid'
 language C
 STRICT;
 
@@ -35445,29 +35445,29 @@ RETURNS anyelement LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1';
 
 CREATE OR REPLACE FUNCTION mysql.generated_varchar(pg_catalog.text, pg_catalog.int4, pg_catalog.bool)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mys_generated_varchar'
+AS '$libdir/pg_mysql', 'mys_generated_varchar'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 CREATE OR REPLACE FUNCTION mysql.generated_numeric(pg_catalog.numeric, pg_catalog.int4)
 RETURNS pg_catalog.numeric
-AS '$libdir/aux_mysql', 'mys_generated_numeric'
+AS '$libdir/pg_mysql', 'mys_generated_numeric'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 CREATE OR REPLACE FUNCTION mysql.column_default(pg_catalog.oid, pg_catalog.int4)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mys_column_default'
+AS '$libdir/pg_mysql', 'mys_column_default'
 LANGUAGE C STABLE STRICT;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_view_impl(pg_catalog.text, pg_catalog.text)
 RETURNS pg_catalog.text
-AS '$libdir/aux_mysql', 'mys_show_create_view'
+AS '$libdir/pg_mysql', 'mys_show_create_view'
 LANGUAGE C STABLE STRICT;
 
 -- Copyright (c) 2026, PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 CREATE OR REPLACE FUNCTION mysql.pending_fk_guard()
-RETURNS trigger AS '$libdir/aux_mysql','mys_pending_fk_guard'
+RETURNS trigger AS '$libdir/pg_mysql','mys_pending_fk_guard'
 LANGUAGE C;
 
 -- The guard's argument belongs to the child table and is dumped POST_DATA.
@@ -35516,7 +35516,7 @@ GRANT SELECT ON mysql.pending_foreign_keys TO PUBLIC;
 -- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 -- Missing-parent/deferred foreign keys can be UNIONed into each public view.
 CREATE OR REPLACE FUNCTION mysql.show_system_variable(pg_catalog.text, pg_catalog.bool)
-RETURNS pg_catalog.text AS '$libdir/aux_mysql', 'mys_show_system_variable'
+RETURNS pg_catalog.text AS '$libdir/pg_mysql', 'mys_show_system_variable'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 -- The historical names are kept because the raw grammar references them.
@@ -35651,11 +35651,11 @@ GRANT SELECT ON mys_informa_schema.table_constraints,
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
 
--- ==== aux_mysql additions (hand-written, not part of openHalo) ====
+-- ==== pg_mysql additions (hand-written, not part of openHalo) ====
 
 CREATE FUNCTION mysql.show_diagnostics(boolean)
     RETURNS TABLE ("Level" text, "Code" integer, "Message" text)
-    AS '$libdir/aux_mysql', 'mys_show_diagnostics'
+    AS '$libdir/pg_mysql', 'mys_show_diagnostics'
     LANGUAGE C STRICT VOLATILE;
 
 -- openHalo answered @@version in its protocol adapter from the
@@ -35673,7 +35673,7 @@ CREATE OR REPLACE FUNCTION mysql.connection_id() RETURNS bigint
 -- with FLUSH PRIVILEGES; entries also expire by themselves whenever the
 -- role's password verifier changes.
 CREATE FUNCTION mysql.flush_auth_cache() RETURNS bigint
-    AS '$libdir/aux_mysql', 'mys_flush_auth_cache'
+    AS '$libdir/pg_mysql', 'mys_flush_auth_cache'
     LANGUAGE C VOLATILE STRICT;
 REVOKE ALL ON FUNCTION mysql.flush_auth_cache() FROM PUBLIC;
 
@@ -35689,15 +35689,15 @@ REVOKE ALL ON FUNCTION mysql.flush_auth_cache() FROM PUBLIC;
 -- pg_catalog has, since an exact match is looked up first.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION mysql.mys_div_int8(int8, int8) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_div_int8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_div_int8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.mys_div_numeric(numeric, numeric) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_div_numeric' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_div_numeric' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.mys_div_float8(float8, float8) RETURNS float8
-    AS '$libdir/aux_mysql', 'mys_div_float8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_div_float8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.mys_mod_int8(int8, int8) RETURNS int8
-    AS '$libdir/aux_mysql', 'mys_mod_int8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_mod_int8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.mys_mod_numeric(numeric, numeric) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_mod_numeric' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_mod_numeric' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 DO $do$
 DECLARE
@@ -35729,14 +35729,14 @@ CREATE OPERATOR mysql.% (FUNCTION = mysql.mys_mod_numeric, LEFTARG = numeric, RI
 CREATE FUNCTION mysql.mod(numeric, numeric) RETURNS numeric
     LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.mys_mod_numeric($1, $2)';
 
--- (aux_mysql already has MOD() for integers returning NULL for 0)
+-- (pg_mysql already has MOD() for integers returning NULL for 0)
 
 -- DIV: integer part of the DECIMAL quotient, NULL for 0
 CREATE FUNCTION mysql.int_div(numeric, numeric) RETURNS int8
     LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED
     AS 'SELECT trunc(mysql.mys_div_numeric($1, $2))::int8';
 
--- aux_mysql's string "/" returned bigint ('5'/'2' = 2); MySQL converts
+-- pg_mysql's string "/" returned bigint ('5'/'2' = 2); MySQL converts
 -- strings to DOUBLE ('5'/'2' = 2.5)
 DO $do$
 DECLARE
@@ -35776,10 +35776,10 @@ CREATE COLLATION mysql.case_sensitive FROM "C";
 -- ---------------------------------------------------------------------------
 -- ON UPDATE CURRENT_TIMESTAMP; arguments: attribute numbers of the columns
 CREATE FUNCTION mysql.on_update_current_timestamp() RETURNS trigger
-    AS '$libdir/aux_mysql', 'mys_on_update_trigger' LANGUAGE C;
+    AS '$libdir/pg_mysql', 'mys_on_update_trigger' LANGUAGE C;
 -- AUTO_INCREMENT: explicit values beyond the counter move it forward
 CREATE FUNCTION mysql.auto_increment_advance() RETURNS trigger
-    AS '$libdir/aux_mysql', 'mys_autoinc_trigger' LANGUAGE C;
+    AS '$libdir/pg_mysql', 'mys_autoinc_trigger' LANGUAGE C;
 
 -- ---------------------------------------------------------------------------
 -- Non-strict sql_mode (no STRICT_TRANS_TABLES / STRICT_ALL_TABLES): literal
@@ -35788,16 +35788,16 @@ CREATE FUNCTION mysql.auto_increment_advance() RETURNS trigger
 -- -> 'too').  mys_rewrite.c inserts these calls.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION mysql.lenient_int(text, int8, int8) RETURNS int8
-    AS '$libdir/aux_mysql', 'mys_lenient_int' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_lenient_int' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.lenient_numeric(text, int4) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_lenient_numeric' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_lenient_numeric' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.lenient_float8(text) RETURNS float8
-    AS '$libdir/aux_mysql', 'mys_lenient_float8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_lenient_float8' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.lenient_varchar(text, int4) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_lenient_varchar' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_lenient_varchar' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 -- ---------------------------------------------------------------------------
--- mysql.getenv() (aux_mysql 1.4, openHalo issue 10) is only needed while the
+-- mysql.getenv() (pg_mysql 1.4, openHalo issue 10) is only needed while the
 -- extension script fills @@datadir; it would expose the server's environment
 -- to every MySQL user.
 -- ---------------------------------------------------------------------------
@@ -35818,14 +35818,14 @@ SET LOCAL search_path = mysql, pg_catalog, public;
 --    bytea, BLOB / BINARY columns;
 --  - with a number (or a string or BLOB, read as a number as MySQL does),
 --    arithmetic and bit operations use the integer and yield BIGINT ("/":
---    DECIMAL; with a DECIMAL / DOUBLE operand that type).  aux_mysql has no
+--    DECIMAL; with a DECIMAL / DOUBLE operand that type).  pg_mysql has no
 --    unsigned 64-bit integer: a result beyond 2^63 - 1 is an error;
 --  - comparisons with numbers (and BIT columns) compare the integer, with
 --    strings, BLOBs and other literals the bytes;
 --  - assignment casts store the integer into numeric columns, the bytes into
 --    string columns (if they are valid text) and the low bits into BIT(n).
 -- Each operator has an exact signature: otherwise the implicit cast to bytea
--- would select aux_mysql's BLOB operators, which read bytes as digits.
+-- would select pg_mysql's BLOB operators, which read bytes as digits.
 -- ---------------------------------------------------------------------------
 CREATE TYPE mysql.hexlit;
 CREATE FUNCTION mysql.hexlit_in(cstring) RETURNS mysql.hexlit
@@ -35844,9 +35844,9 @@ COMMENT ON TYPE mysql.hexlit IS 'MySQL hexadecimal / bit-value literal: a binary
 
 -- the integer (more than 8 significant bytes: 2^64 - 1, as in MySQL)
 CREATE FUNCTION mysql.hexlit_numeric(mysql.hexlit) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_hexlit_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hexlit_int8(mysql.hexlit) RETURNS int8
-    AS '$libdir/aux_mysql', 'mys_hexlit_int8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_int8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hexlit_int4(mysql.hexlit) RETURNS int4
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hexlit_int8($1)::pg_catalog.int4';
 CREATE FUNCTION mysql.hexlit_int2(mysql.hexlit) RETURNS int2
@@ -35856,22 +35856,22 @@ CREATE FUNCTION mysql.hexlit_float8(mysql.hexlit) RETURNS float8
 CREATE FUNCTION mysql.hexlit_float4(mysql.hexlit) RETURNS float4
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hexlit_numeric($1)::pg_catalog.float4';
 CREATE FUNCTION mysql.hexlit_bool(mysql.hexlit) RETURNS bool
-    AS '$libdir/aux_mysql', 'mys_hexlit_bool' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_bool' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 -- the bytes as text: an error (1366) unless valid in the database encoding
 CREATE FUNCTION mysql.hexlit_text(mysql.hexlit) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hexlit_varchar(mysql.hexlit) RETURNS varchar
-    AS '$libdir/aux_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hexlit_bpchar(mysql.hexlit) RETURNS bpchar
-    AS '$libdir/aux_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 -- BIT(n): the low n bits; more significant bits are an error (1406)
 CREATE FUNCTION mysql.hexlit_varbit(mysql.hexlit, int4, bool) RETURNS varbit
-    AS '$libdir/aux_mysql', 'mys_hexlit_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hexlit_bit(mysql.hexlit, int4, bool) RETURNS bit
-    AS '$libdir/aux_mysql', 'mys_hexlit_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 -- the unsigned value of a BIT column
 CREATE FUNCTION mysql.varbit_numeric(varbit) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_varbit_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_varbit_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
 CREATE CAST (mysql.hexlit AS bytea) WITHOUT FUNCTION AS IMPLICIT;
 CREATE CAST (mysql.hexlit AS int8) WITH FUNCTION mysql.hexlit_int8(mysql.hexlit) AS ASSIGNMENT;
@@ -35889,9 +35889,9 @@ CREATE CAST (mysql.hexlit AS bit) WITH FUNCTION mysql.hexlit_bit(mysql.hexlit, i
 
 -- bit operations on unsigned 64-bit integers, as MySQL's & | ^ << >> ~
 CREATE FUNCTION mysql.mys_uint64_bitop(numeric, numeric, "char") RETURNS int8
-    AS '$libdir/aux_mysql', 'mys_uint64_bitop' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_uint64_bitop' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.mys_uint64_bitnot(numeric) RETURNS numeric
-    AS '$libdir/aux_mysql', 'mys_uint64_bitnot' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_uint64_bitnot' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
 -- Literal against literal, BLOB, string: the bytes.  Literal against literal
 -- uses bytea's functions and makes the btree and hash operator classes below
@@ -36134,7 +36134,7 @@ CREATE FUNCTION mysql.lower(mysql.hexlit) RETURNS bytea
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT $1::pg_catalog.bytea';
 CREATE FUNCTION mysql.upper(mysql.hexlit) RETURNS bytea
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT $1::pg_catalog.bytea';
--- IFNULL() of BLOBs, binary strings and literals (aux_mysql has it for other types)
+-- IFNULL() of BLOBs, binary strings and literals (pg_mysql has it for other types)
 CREATE FUNCTION mysql.ifnull(bytea, bytea) RETURNS bytea
     LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT coalesce($1, $2)';
 
@@ -36145,27 +36145,27 @@ CREATE FUNCTION mysql.ifnull(bytea, bytea) RETURNS bytea
 -- bytes, NULL with warning 1411 for a character that is not a digit.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION mysql.hex(text) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hex(bytea) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hex(int8) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hex_int8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hex_int8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hex(int4) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hex($1::pg_catalog.int8)';
 CREATE FUNCTION mysql.hex(int2) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hex($1::pg_catalog.int8)';
 CREATE FUNCTION mysql.hex(numeric) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hex_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hex_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hex(float8) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hex_float8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hex_float8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hex(varbit) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_hex_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hex_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.hex(bool) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT CASE WHEN $1 THEN '1' ELSE '0' END $$;
 CREATE FUNCTION mysql.unhex(text) RETURNS bytea
-    AS '$libdir/aux_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.unhex(bytea) RETURNS bytea
-    AS '$libdir/aux_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.unhex(int8) RETURNS bytea
     LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.unhex($1::pg_catalog.text)';
 -- Copyright (c) 2026, PGSTY PTE. LTD.
@@ -36182,17 +36182,17 @@ BEGIN
     FOREACH t IN ARRAY ARRAY['binary_n', 'varbinary_n'] LOOP
         EXECUTE format('CREATE TYPE mysql.%I', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(cstring, oid, int4) RETURNS mysql.%2$I
-            AS '$libdir/aux_mysql', 'mys_binary_in' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$, t || '_in', t);
+            AS '$libdir/pg_mysql', 'mys_binary_in' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$, t || '_in', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(mysql.%2$I) RETURNS cstring
             AS 'byteaout' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_out', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(internal, oid, int4) RETURNS mysql.%2$I
-            AS '$libdir/aux_mysql', 'mys_binary_recv' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$, t || '_recv', t);
+            AS '$libdir/pg_mysql', 'mys_binary_recv' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$, t || '_recv', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(mysql.%2$I) RETURNS bytea
             AS 'byteasend' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_send', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%I(cstring[]) RETURNS int4
-            AS '$libdir/aux_mysql', 'mys_binary_typmodin' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_typmodin');
+            AS '$libdir/pg_mysql', 'mys_binary_typmodin' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_typmodin');
         EXECUTE format($f$CREATE FUNCTION mysql.%I(int4) RETURNS cstring
-            AS '$libdir/aux_mysql', 'mys_binary_typmodout' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_typmodout');
+            AS '$libdir/pg_mysql', 'mys_binary_typmodout' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_typmodout');
         EXECUTE format('CREATE TYPE mysql.%1$I (INPUT=mysql.%2$I, OUTPUT=mysql.%3$I,
             RECEIVE=mysql.%4$I, SEND=mysql.%5$I, TYPMOD_IN=mysql.%6$I, TYPMOD_OUT=mysql.%7$I,
             LIKE=pg_catalog.bytea, CATEGORY=''U'')', t,t||'_in',t||'_out',t||'_recv',t||'_send',t||'_typmodin',t||'_typmodout');
@@ -36208,7 +36208,7 @@ BEGIN
         FOREACH src IN ARRAY ARRAY['bytea', 'text', 'varchar', 'bpchar', 'mysql.hexlit',
                                    'mysql.binary_n', 'mysql.varbinary_n'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%1$I(%2$s, int4, bool) RETURNS mysql.%3$I
-                AS '$libdir/aux_mysql', %4$L LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,
+                AS '$libdir/pg_mysql', %4$L LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,
                 t, src, t, cfun);
             EXECUTE format('CREATE CAST (%1$s AS mysql.%2$I) WITH FUNCTION mysql.%2$I(%1$s, int4, bool) AS ASSIGNMENT', src, t);
         END LOOP;
@@ -36216,7 +36216,7 @@ BEGIN
         -- escape syntax. Keep these out of implicit operator resolution.
         FOREACH dst IN ARRAY ARRAY['text','varchar','bpchar'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%1$I(mysql.%2$I) RETURNS %3$s
-                AS '$libdir/aux_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,
+                AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,
                 t||'_'||dst,t,dst);
             EXECUTE format('CREATE CAST (mysql.%1$I AS %2$s) WITH FUNCTION mysql.%3$I(mysql.%1$I) AS ASSIGNMENT',
                 t,dst,t||'_'||dst);
@@ -36227,22 +36227,22 @@ END $casts$;
 -- Only the MySQL CAST/CONVERT grammar calls these overloads. In particular,
 -- the native PG bytea -> int8 cast must keep its binary-integer semantics.
 CREATE FUNCTION mysql.cast_numeric_source(anyelement,int4) RETURNS anyelement
-    AS '$libdir/aux_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_numeric_source(text,int4) RETURNS text
-    AS '$libdir/aux_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_numeric_source(mysql.hexlit,int4) RETURNS mysql.hexlit
-    AS '$libdir/aux_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 DO $numeric_sources$
 DECLARE t text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.binary_n','mysql.varbinary_n'] LOOP
         EXECUTE format($f$CREATE FUNCTION mysql.cast_numeric_source(%s,int4) RETURNS numeric
-            AS '$libdir/aux_mysql','mys_cast_binary_number' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,t);
+            AS '$libdir/pg_mysql','mys_cast_binary_number' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,t);
     END LOOP;
 END $numeric_sources$;
 
 CREATE FUNCTION mysql.hexlit_cmp_support(internal) RETURNS internal
-    AS '$libdir/aux_mysql', 'mys_hexlit_cmp_support' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_hexlit_cmp_support' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 DO $support$
 DECLARE t text; op text;
 BEGIN
@@ -36257,14 +36257,14 @@ END $support$;
 -- Type resolution takes place at every concat_one/concat_pair node. Binary
 -- dominates character. No bytea -> text cast.
 CREATE FUNCTION mysql.concat_one("any") RETURNS text
-    AS '$libdir/aux_mysql', 'mys_concat_one' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_concat_one' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 DO $concat$
 DECLARE t text; u text; rt text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['text','bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         rt := CASE WHEN t='text' THEN 'text' ELSE 'bytea' END;
         EXECUTE format($f$CREATE FUNCTION mysql.concat_one(%s) RETURNS %s
-            AS '$libdir/aux_mysql', 'mys_concat_one' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t,rt);
+            AS '$libdir/pg_mysql', 'mys_concat_one' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t,rt);
     END LOOP;
     FOREACH t IN ARRAY ARRAY['text','bytea'] LOOP
         FOREACH u IN ARRAY ARRAY['text','bytea'] LOOP
@@ -36282,24 +36282,24 @@ BEGIN
         rt := 'bytea';
         FOREACH fn IN ARRAY ARRAY['left','right'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%I(%s,int4) RETURNS %s
-                AS '$libdir/aux_mysql', %L LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,
+                AS '$libdir/pg_mysql', %L LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,
                 fn,t,rt,'mys_binary_'||fn);
         END LOOP;
         FOREACH fn IN ARRAY ARRAY['substr','substring'] LOOP
             EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s,int4,int4) RETURNS %s
-                AS '$libdir/aux_mysql', 'mys_string_substr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
+                AS '$libdir/pg_mysql', 'mys_string_substr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
             EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s,int4) RETURNS %s
-                AS '$libdir/aux_mysql', 'mys_string_substr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
+                AS '$libdir/pg_mysql', 'mys_string_substr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
         END LOOP;
         EXECUTE format($f$CREATE FUNCTION mysql.ascii(%s) RETURNS int4
-            AS '$libdir/aux_mysql', 'mys_binary_ascii' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
+            AS '$libdir/pg_mysql', 'mys_binary_ascii' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
         FOREACH fn IN ARRAY ARRAY['length','octet_length','char_length','character_length'] LOOP
                 EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s) RETURNS int4
                     AS 'byteaoctetlen' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t);
         END LOOP;
         IF t <> 'bytea' THEN
             EXECUTE format($f$CREATE FUNCTION mysql.hex(%s) RETURNS text
-                AS '$libdir/aux_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
+                AS '$libdir/pg_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
         END IF;
     END LOOP;
 END $functions$;
@@ -36344,32 +36344,32 @@ BEGIN
 END $binary_cross_cmp$;
 
 CREATE FUNCTION mysql.raw_bytes("any") RETURNS bytea
-    AS '$libdir/aux_mysql', 'mys_raw_bytes' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_raw_bytes' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.binary_truth("any") RETURNS bool
-    AS '$libdir/aux_mysql', 'mys_binary_truth' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_binary_truth' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 DO $more$
 DECLARE t text; fn text; rt text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         rt := 'bytea';
             EXECUTE format($f$CREATE FUNCTION mysql.replace(%s,"any","any") RETURNS bytea
-                AS '$libdir/aux_mysql', 'mys_string_replace' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
+                AS '$libdir/pg_mysql', 'mys_string_replace' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
         FOREACH fn IN ARRAY ARRAY['btrim','ltrim','rtrim'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%I(%s) RETURNS %s
-                AS '$libdir/aux_mysql', 'mys_string_trim' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
+                AS '$libdir/pg_mysql', 'mys_string_trim' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
                 EXECUTE format($f$CREATE FUNCTION mysql.%I(%s,"any") RETURNS %s
-                    AS '$libdir/aux_mysql', 'mys_string_trim' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
+                    AS '$libdir/pg_mysql', 'mys_string_trim' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
         END LOOP;
         FOREACH fn IN ARRAY ARRAY['lower','upper','lcase','ucase'] LOOP
                 EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s) RETURNS bytea
-                    AS '$libdir/aux_mysql', 'mys_raw_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t);
+                    AS '$libdir/pg_mysql', 'mys_raw_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t);
         END LOOP;
     END LOOP;
 END $more$;
 
 -- MySQL REPLACE is case-sensitive even under a case-insensitive collation.
 CREATE FUNCTION mysql.replace(text,text,text) RETURNS text
-    AS '$libdir/aux_mysql', 'mys_string_replace' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_string_replace' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
 DO $binary_hash$
 DECLARE t text;
@@ -36393,11 +36393,11 @@ BEGIN
         FOREACH b IN ARRAY ARRAY['text','bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
             IF a='text' AND b='text' THEN CONTINUE; END IF;
             EXECUTE format($f$CREATE FUNCTION mysql.locate(%s,%s) RETURNS int4
-                AS '$libdir/aux_mysql','mys_string_locate' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,a,b);
+                AS '$libdir/pg_mysql','mys_string_locate' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,a,b);
             EXECUTE format($f$CREATE FUNCTION mysql.locate(%s,%s,int4) RETURNS int4
-                AS '$libdir/aux_mysql','mys_string_locate' LANGUAGE C IMMUTABLE PARALLEL SAFE$f$,a,b);
+                AS '$libdir/pg_mysql','mys_string_locate' LANGUAGE C IMMUTABLE PARALLEL SAFE$f$,a,b);
             EXECUTE format($f$CREATE FUNCTION mysql.instr(%s,%s) RETURNS int4
-                AS '$libdir/aux_mysql','mys_string_instr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,a,b);
+                AS '$libdir/pg_mysql','mys_string_instr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,a,b);
         END LOOP;
     END LOOP;
 END $string_search$;
@@ -36407,17 +36407,17 @@ END $string_search$;
 -- and ELT. The NULL first argument fixes the result OID before its parent
 -- expression is analyzed; bytea data never masquerades as native PG text.
 CREATE FUNCTION mysql.string_result(anyelement, "any") RETURNS anyelement
-    AS '$libdir/aux_mysql', 'mys_string_result' LANGUAGE C STABLE PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_string_result' LANGUAGE C STABLE PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.concat_ws_bytes(VARIADIC "any") RETURNS bytea
-    AS '$libdir/aux_mysql', 'mys_concat_ws_bytes' LANGUAGE C STABLE PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_concat_ws_bytes' LANGUAGE C STABLE PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.elt_index("any") RETURNS int4
-    AS '$libdir/aux_mysql', 'mys_elt_index' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql', 'mys_elt_index' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 -- Used only by the MySQL grammar; native PostgreSQL CAST is unchanged.
 CREATE FUNCTION mysql.cast_char("any",int4) RETURNS text
-    AS '$libdir/aux_mysql','mys_cast_char' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_cast_char' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.convert_using("any",text) RETURNS text
-    AS '$libdir/aux_mysql','mys_convert_using' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_convert_using' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 -- GROUP_CONCAT arrays preserve their element payload and binary result type.
 -- Include the old bytea domains: upgraded application columns keep those OIDs.
@@ -36427,51 +36427,51 @@ BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.blob','mysql.binary','mysql.varbinary',
                              'mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         EXECUTE format($f$CREATE FUNCTION mysql.array_to_string_for_mysql(%s[],text) RETURNS bytea
-            AS '$libdir/aux_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,t);
+            AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,t);
     END LOOP;
 END $group_concat$;
 
 -- CHAR arguments observe the writer/session PAD_CHAR_TO_FULL_LENGTH setting.
 CREATE FUNCTION mysql.hex(bpchar) RETURNS text
-    AS '$libdir/aux_mysql','mys_hex_bytes' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_hex_bytes' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.array_to_string_for_mysql(bpchar[],text) RETURNS text
-    AS '$libdir/aux_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.concat_one(bpchar) RETURNS text
-    AS '$libdir/aux_mysql','mys_concat_one' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_concat_one' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.array_to_string_for_mysql(text[],text) RETURNS text
-    AS '$libdir/aux_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 CREATE FUNCTION mysql.array_to_string_for_mysql(varchar[],text) RETURNS text
-    AS '$libdir/aux_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 -- Copyright (c) 2026, PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
--- aux_mysql 1.9 integration fragment. Append after the generated SQL and the
+-- pg_mysql 1.9 integration fragment. Append after the generated SQL and the
 -- binary type definitions. Compile src/mys_prefix.c and call mys_prefix_init()
 -- from _PG_init. Do not change existing collations in place: old indexes must
 -- continue using their original comparison rules until explicitly migrated.
 CREATE COLLATION mysql.utf8mb4_general_ci
     (provider = icu, locale = 'und-u-ks-level1', deterministic = false);
 COMMENT ON COLLATION mysql.utf8mb4_general_ci IS
-    'MySQL 5.7 simple general_ci weights and PAD SPACE; aux_mysql comparison methods';
+    'MySQL 5.7 simple general_ci weights and PAD SPACE; pg_mysql comparison methods';
 CREATE COLLATION mysql.utf8mb4_bin
     (provider = icu, locale = 'und', deterministic = false);
 COMMENT ON COLLATION mysql.utf8mb4_bin IS
-    'MySQL UTF-8 codepoint order and PAD SPACE; aux_mysql comparison methods';
+    'MySQL UTF-8 codepoint order and PAD SPACE; pg_mysql comparison methods';
 
 CREATE FUNCTION mysql.prefix_handler(internal) RETURNS index_am_handler
-    AS '$libdir/aux_mysql', 'mys_prefix_handler' LANGUAGE C STRICT;
+    AS '$libdir/pg_mysql', 'mys_prefix_handler' LANGUAGE C STRICT;
 CREATE ACCESS METHOD mysql_prefix TYPE INDEX HANDLER mysql.prefix_handler;
 CREATE FUNCTION mysql.prefix_options(internal) RETURNS void
-    AS '$libdir/aux_mysql', 'mys_prefix_options' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_prefix_options' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 
 CREATE FUNCTION mysql.prefix_like(text,text) RETURNS boolean
-    AS '$libdir/aux_mysql', 'mys_prefix_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_prefix_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.prefix_not_like(text,text) RETURNS boolean
-    AS '$libdir/aux_mysql', 'mys_prefix_not_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_prefix_not_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.prefix_like(bpchar,text) RETURNS boolean
-    AS '$libdir/aux_mysql', 'mys_prefix_char_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_prefix_char_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.prefix_not_like(bpchar,text) RETURNS boolean
-    AS '$libdir/aux_mysql', 'mys_prefix_char_not_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql', 'mys_prefix_char_not_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE OPERATOR mysql.~#~ (LEFTARG=text, RIGHTARG=text, FUNCTION=mysql.prefix_like,
     RESTRICT=likesel, JOIN=likejoinsel);
 CREATE OPERATOR mysql.!~#~ (LEFTARG=text, RIGHTARG=text, FUNCTION=mysql.prefix_not_like,
@@ -36516,7 +36516,7 @@ BEGIN
     IF string_storage THEN
         EXECUTE format('CREATE FUNCTION mysql.%I(%s,%s) RETURNS int4 '
                        'AS %L,%L LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE',
-                       family_name || '_cmp', t, t, '$libdir/aux_mysql', 'mys_prefix_compare');
+                       family_name || '_cmp', t, t, '$libdir/pg_mysql', 'mys_prefix_compare');
         statements := array_append(statements, format('FUNCTION 1 mysql.%I(%s,%s)', family_name || '_cmp', t, t));
         statements := array_append(statements, 'FUNCTION 5 mysql.prefix_options(internal)');
         statements := array_append(statements, 'STORAGE bytea');
@@ -36547,7 +36547,7 @@ END $body$;
 
 CREATE OR REPLACE FUNCTION mysql.index_key_parts(pg_catalog.oid,
     OUT seq pg_catalog.int4, OUT column_name pg_catalog.text, OUT sub_part pg_catalog.int4)
-RETURNS SETOF record AS '$libdir/aux_mysql', 'mys_index_key_parts19'
+RETURNS SETOF record AS '$libdir/pg_mysql', 'mys_index_key_parts19'
 LANGUAGE C STABLE STRICT;
 REVOKE ALL ON FUNCTION mysql.register_prefix_type(regtype, boolean) FROM PUBLIC;
 CREATE FUNCTION mysql.register_prefix_binary(t regtype) RETURNS void
@@ -36575,7 +36575,7 @@ SET LOCAL search_path = pg_catalog, mysql, public;
 -- Keep the generic array identity: a bool[] overload alone makes integer[]
 -- resolution ambiguous against the existing polymorphic function.
 CREATE OR REPLACE FUNCTION mysql.array_to_string_for_mysql(anyarray,text) RETURNS text
-    AS '$libdir/aux_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 -- FIND_IN_SET uses the caller's collation, but unlike ordinary equality it
 -- must not pad comma-separated items with spaces. Check both directions,
@@ -36627,22 +36627,22 @@ END $conditional_strings$;
 -- MySQL booleans are the integers 1 and 0. PG has no boolean casts to
 -- numeric, floating point or binary strings, so a predicate, IF() or
 -- TRUE/FALSE assigned to DECIMAL, FLOAT/DOUBLE, BINARY/VARBINARY or BLOB
--- failed. Assignment casts, like aux_mysql.sql's int2/int8 ones, also serve CAST,
+-- failed. Assignment casts, like pg_mysql.sql's int2/int8 ones, also serve CAST,
 -- DEFAULT and generated columns; they are not implicit, so function and
 -- operator resolution is unchanged. Domains (DOUBLE, REAL, BLOB, ...) use
 -- their base type's cast.
 CREATE FUNCTION mysql.cast_boolean_to_numeric(pg_catalog.bool) RETURNS pg_catalog.numeric
-    AS '$libdir/aux_mysql','mys_bool_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_bool_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_boolean_to_float4(pg_catalog.bool) RETURNS pg_catalog.float4
-    AS '$libdir/aux_mysql','mys_bool_float4' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_bool_float4' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_boolean_to_float8(pg_catalog.bool) RETURNS pg_catalog.float8
-    AS '$libdir/aux_mysql','mys_bool_float8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_bool_float8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_boolean_to_bytea(pg_catalog.bool) RETURNS pg_catalog.bytea
-    AS '$libdir/aux_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_boolean_to_binary_n(pg_catalog.bool) RETURNS mysql.binary_n
-    AS '$libdir/aux_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 CREATE FUNCTION mysql.cast_boolean_to_varbinary_n(pg_catalog.bool) RETURNS mysql.varbinary_n
-    AS '$libdir/aux_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    AS '$libdir/pg_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
 DO $bool_casts$
 DECLARE c text[];
 BEGIN
@@ -36656,18 +36656,18 @@ BEGIN
             EXECUTE format('CREATE CAST (pg_catalog.bool AS %s) WITH FUNCTION mysql.cast_boolean_to_%s(pg_catalog.bool) AS ASSIGNMENT',
                            c[1], c[2]);
         ELSE
-            RAISE NOTICE 'aux_mysql: keeping the existing cast (pg_catalog.bool AS %)', c[1];
+            RAISE NOTICE 'pg_mysql: keeping the existing cast (pg_catalog.bool AS %)', c[1];
         END IF;
     END LOOP;
 END $bool_casts$;
 
 -- Keep the one-argument identity for clients and pre-upgrade SQL catalogs.
 CREATE OR REPLACE FUNCTION mysql.set_system_names_variable(text) RETURNS void
-    AS '$libdir/aux_mysql','mys_set_names' LANGUAGE C VOLATILE STRICT PARALLEL UNSAFE;
+    AS '$libdir/pg_mysql','mys_set_names' LANGUAGE C VOLATILE STRICT PARALLEL UNSAFE;
 CREATE FUNCTION mysql.set_system_names_variable(text,text) RETURNS void
-    AS '$libdir/aux_mysql','mys_set_names' LANGUAGE C VOLATILE PARALLEL UNSAFE;
+    AS '$libdir/pg_mysql','mys_set_names' LANGUAGE C VOLATILE PARALLEL UNSAFE;
 CREATE FUNCTION mysql.set_system_charset_variable(text) RETURNS void
-    AS '$libdir/aux_mysql','mys_set_charset' LANGUAGE C VOLATILE STRICT PARALLEL UNSAFE;
+    AS '$libdir/pg_mysql','mys_set_charset' LANGUAGE C VOLATILE STRICT PARALLEL UNSAFE;
 
 -- ---------------------------------------------------------------------------
 -- Extension schema privileges: read-only metadata access for PUBLIC;

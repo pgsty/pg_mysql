@@ -2,9 +2,9 @@
 # Copyright (c) 2026, PGSTY PTE. LTD.
 # Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 # Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
-# Create and start an aux_mysql test instance on any PG19-based kernel
+# Create and start an pg_mysql test instance on any PG19-based kernel
 # (inside the ohdev container).  The kernel must carry the protocol-hook
-# patch, and aux_mysql must be installed into its prefix.
+# patch, and pg_mysql must be installed into its prefix.
 #
 #   kernel_instance.sh <prefix> <pgdata> <pgport> <mysqlport> [initdb options...]
 #   e.g. kernel_instance.sh /usr/local/pgsql /home/pg/oh19 5442 3316
@@ -30,12 +30,11 @@ if [ ! -f "$DATA/PG_VERSION" ]; then
       -keyout "$DATA/server.key" -out "$DATA/server.crt" >/dev/null 2>&1
   fi
   chown $OSUSER: "$DATA"/server.* && chmod 600 "$DATA/server.key"
-  # keep what the kernel preloads itself (IvorySQL: liboracle_parser, ivorysql_ora;
-  # OpenHalo 19: aux_mysql)
+  # Keep any libraries already configured by this kernel.
   PRELOAD=$(su $OSUSER -c "$BIN/postgres -D $DATA -C shared_preload_libraries")
   # EXTRA_PRELOAD: libraries the kernel's own extensions need (orioledb, pg_tde)
   PRELOAD=${PRELOAD:+$PRELOAD, }${EXTRA_PRELOAD:+$EXTRA_PRELOAD, }
-  case ", $PRELOAD" in *", aux_mysql, "*) PRELOAD=${PRELOAD%, } ;; *) PRELOAD=${PRELOAD}aux_mysql ;; esac
+  case ", $PRELOAD" in *", pg_mysql, "*) PRELOAD=${PRELOAD%, } ;; *) PRELOAD=${PRELOAD}pg_mysql ;; esac
   cat >> "$DATA/postgresql.conf" <<CONF
 listen_addresses = '*'
 port = $PGPORT
@@ -53,6 +52,6 @@ P="$BIN/psql -h /tmp -p $PGPORT -U postgres -qAt -v ON_ERROR_STOP=1"
 su $OSUSER -c "$P -c \"select 1 from pg_roles where rolname = 'dbuser_mysql'\"" | grep -q 1 || \
   su $OSUSER -c "$P -c \"create role dbuser_mysql login superuser password 'Mysql.123'\""
 # Initialize explicitly for a test fixture; ordinary PG startup creates no SQL objects.
-su $OSUSER -c "$P -c 'create extension if not exists aux_mysql cascade'"
+su $OSUSER -c "$P -c 'create extension if not exists pg_mysql cascade'"
 su $OSUSER -c "$P -c 'create schema if not exists test authorization dbuser_mysql'"
 echo "instance ready: $DATA  pg=$PGPORT  mysql=$MYPORT  ($($BIN/postgres --version))"

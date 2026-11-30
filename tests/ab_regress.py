@@ -188,7 +188,7 @@ def _():
 def _():
  q(c,'create table unsigned_show(i int unsigned auto_increment primary key)')
  ddl=q(c,'show create table unsigned_show')[0][1];assert 'int unsigned' in ddl,ddl
- assert 'aux_mysql_domain_' not in ddl,ddl
+ assert 'pg_mysql_domain_' not in ddl,ddl
  q(c,ddl.replace('`unsigned_show`','`unsigned_replay`',1))
  try:q(c,'insert into unsigned_replay values(-1)')
  except pymysql.MySQLError:pass
@@ -198,7 +198,7 @@ def _():
  q(c,'create table coll_rename(a varchar(10)) collate=utf8mb4_bin')
  q(c,'alter table coll_rename rename to renamed');q(c,'alter table renamed add b varchar(10)')
  q(c,"insert into renamed values('a','a')");assert q(c,"select a='A',b='A' from renamed")==((0,0),)
- assert q(p,"select label from pg_seclabel where provider='aux_mysql' and objoid='extra.renamed'::regclass")==[('case_sensitive',)]
+ assert q(p,"select label from pg_seclabel where provider='pg_mysql' and objoid='extra.renamed'::regclass")==[('case_sensitive',)]
 @test('F11 invalid UTF8 remains binary; TEXT rejects invalid UTF8 and NUL with 1366')
 def _():
  eq(val(c,b"select '\xff'"),b'\xff')
@@ -317,7 +317,7 @@ def errno(f):
  try: f()
  except pymysql.err.MySQLError as e: return e.args[0]
 def same(rows,expected):
- # aux_mysql returns some binary strings (CONCAT, HEX) as text, MySQL as bytes
+ # pg_mysql returns some binary strings (CONCAT, HEX) as text, MySQL as bytes
  norm=lambda r:tuple(x.encode() if isinstance(x,str) and isinstance(e,bytes) else x for x,e in zip(r,expected))
  eq(norm(rows[0]),tuple(expected))
 @test('B02 hexadecimal and bit-value literals: binary strings, numbers in numeric context')
@@ -343,7 +343,7 @@ def _():
  eq(q(c,'select 0x41 union select 0x42 order by 1'),((b'A',),(b'B',)))
  eq(q(c,'select distinct v from (select 0x41 as v union all select 0x41) s'),((b'A',),))
  q(c,'set @hexlit = 0x41');same(q(c,"select @hexlit, hex(@hexlit), @hexlit = 'A'"),(b'A','41',1))
- # MySQL: 9223372036854775808. aux_mysql has no unsigned BIGINT (README): an error, never a wrong value
+ # MySQL: 9223372036854775808. pg_mysql has no unsigned BIGINT (README): an error, never a wrong value
  rejects(c,'select 0x8000000000000000 + 0','out of range')
 @test('B03 hexadecimal literals in INSERT, UPDATE and WHERE of typed, BIT and binary columns; DEFAULT; CREATE ... AS')
 def _():
@@ -511,7 +511,7 @@ def _():
  for t in ('dec_pg','dec_sum'):
   eq({r[0] for r in q(c,"select column_type from information_schema.columns where table_schema=database() and table_name='%s'"%t)},{'decimal(65,30)'})
 
-@test('X03 FOREIGN_KEY_CHECKS=0 keeps MySQL session semantics and aux_mysql triggers')
+@test('X03 FOREIGN_KEY_CHECKS=0 keeps MySQL session semantics and pg_mysql triggers')
 def _():
  import datetime
  q(c,'create table fkx_p (id int primary key)')
@@ -521,7 +521,7 @@ def _():
  # a rolled back SET must not leave the checks off behind @@foreign_key_checks
  q(c,'set foreign_key_checks=0');q(c,'begin');q(c,'set foreign_key_checks=1');q(c,'rollback')
  eq(str(val(c,'select @@foreign_key_checks')),'1');rejects(c,'insert into fkx_c values (2, 99)','foreign key')
- # aux_mysql's AUTO_INCREMENT and ON UPDATE triggers keep firing
+ # pg_mysql's AUTO_INCREMENT and ON UPDATE triggers keep firing
  q(c,'create table fkx_ai (id int auto_increment primary key, v int, ts timestamp(6) null on update current_timestamp(6))')
  q(c,'set foreign_key_checks=0');q(c,'insert into fkx_ai (id, v) values (1, 1)');q(c,'update fkx_ai set v=2 where id=1')
  assert val(c,'select ts from fkx_ai where id=1') is not None
@@ -1161,7 +1161,7 @@ def _():
  # CREATE TABLE ... LIKE keeps the key names; RENAME TABLE keeps them
  q(c,'create table kn_l like kn_u');eq(keys('kn_l'),keys('kn_u'))
  q(c,'rename table kn_l to kn_l2');eq(keys('kn_l2'),keys('kn_u'))
- # an index created in PostgreSQL (or by aux_mysql before 1.8) keeps its name as its key name
+ # an index created in PostgreSQL (or by pg_mysql before 1.8) keeps its name as its key name
  q(p,'create index kn_legacy on abfix.kn_a (created_at)')
  eq([k[0] for k in keys('kn_a')],['PRIMARY','kn_legacy','uk_mail'])
  eq(errno(lambda:q(c,'alter table kn_a add key KN_LEGACY (id)')),1061)

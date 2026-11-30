@@ -1,10 +1,17 @@
-# OpenHalo 19 migration and supported boundaries
+# pg_mysql installation and OpenHalo migration history
 
-## Installing OpenHalo 19.0.0
+## Installing pg_mysql 2.0 on PostgreSQL 19.0
 
-19.0.0 supports fresh installations only. Build the kernel and `aux_mysql`
-together in a separate prefix, initialize a new PG19 cluster and install the
-extension there. Rebuild third-party C extensions against the new headers.
+This extraction targets fresh installations. Build `pg_mysql` against the
+patched kernel, initialize a new PG19 cluster, preload the module and install
+the extension in `mysql.database`. Rebuild third-party C extensions against
+the new headers. [Build instructions](README.md#build-and-enable).
+
+An OpenHalo database records the name `aux_mysql` in extension membership,
+C function library paths and security labels. For a move to `pg_mysql`, export
+and restore the application schema and data to a fresh installation. The
+renamed 1.9–2.0 SQL script is retained for upstream catalog tests. It does
+not migrate an installed `aux_mysql` extension to the new name.
 
 Physical upgrades from OpenHalo 18 and in-place `aux_mysql 1.x` updates are
 unsupported. Existing 1.9 clusters can have incompatible `CHAR` prefix indexes

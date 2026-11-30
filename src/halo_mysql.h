@@ -60,6 +60,7 @@ extern const char *mys_catalog_schema_name(const char *db);
 extern void mys_clear_selected_database_if_matches(const char *db);
 extern void mys_sync_selected_database(void);
 extern void halo_mysql_ensure_extension(void);
+extern bool halo_mysql_installing_extension;
 extern void halo_mysql_lock_setup(void);
 extern void mys_sync_deadlock_timeout(void);
 extern bool mys_foreign_key_checks(void);
@@ -236,10 +237,11 @@ extern const char *mys_table_default_collation(Oid relid);
 
 /* mys_utility.c: per-table setup after MySQL DDL (triggers) */
 #define MYS_TABLE_SETUP_MARKER	"halo_mysql_table_setup"
-/* aux_mysql security label of a generated column declared VIRTUAL (stored) */
+/* pg_mysql security label of a generated column declared VIRTUAL (stored) */
 #define MYS_GENERATED_VIRTUAL	"virtual"
 /* IMMUTABLE SQL function computing a generated column PostgreSQL finds mutable */
-#define MYS_GENERATOR_PREFIX	"aux_mysql_gen_"
+#define MYS_GENERATOR_PREFIX	"pg_mysql_gen_"
+#define MYS_DOMAIN_GUARD_PREFIX	"pg_mysql_domain_"
 extern Node *mys_unwrap_generator(Node *expr);
 /* mysql.generated_column(name, expr): a generated column read by another */
 #define MYS_GENERATED_REF		"generated_column"

@@ -1,8 +1,8 @@
-/* contrib/aux_mysql/sql/aux_mysql--1.9--2.0.sql */
+/* pg_mysql/sql/pg_mysql--1.9--2.0.sql */
 -- Portions Copyright (c) 2026, PGSTY PTE. LTD.
 -- Maintained by Ruohang Feng @ PGSTY (rh@vonng.com)
--- Upgrade aux_mysql 1.9 (OpenHalo 18.6.1) to 2.0 (OpenHalo 19.0.0)
-\echo Use "ALTER EXTENSION aux_mysql UPDATE TO '2.0'" to load this file. \quit
+-- Upgrade pg_mysql 1.9 (OpenHalo 18.6.1) to 2.0 (OpenHalo 19.0.0)
+\echo Use "ALTER EXTENSION pg_mysql UPDATE TO '2.0'" to load this file. \quit
 
 SET LOCAL search_path = mysql, pg_catalog, pg_temp;
 
@@ -10,25 +10,25 @@ CREATE OR REPLACE FUNCTION mysql.anycompatiblecondandbytea(anycompatible, bytea)
  RETURNS boolean
  LANGUAGE c
  IMMUTABLE
-AS '$libdir/aux_mysql', $function$anycompatibleCondAndByteaCImp$function$;
+AS '$libdir/pg_mysql', $function$anycompatibleCondAndByteaCImp$function$;
 
 CREATE OR REPLACE FUNCTION mysql.byteacondandanycompatible(bytea, anycompatible)
  RETURNS boolean
  LANGUAGE c
  IMMUTABLE
-AS '$libdir/aux_mysql', $function$byteaCondAndAnycompatibleCImp$function$;
+AS '$libdir/pg_mysql', $function$byteaCondAndAnycompatibleCImp$function$;
 
 CREATE OR REPLACE FUNCTION mysql.byteacondandbytea(bytea, bytea)
  RETURNS boolean
  LANGUAGE c
  IMMUTABLE
-AS '$libdir/aux_mysql', $function$byteaCondAndByteaCImp$function$;
+AS '$libdir/pg_mysql', $function$byteaCondAndByteaCImp$function$;
 
 CREATE OR REPLACE FUNCTION mysql.clear_user_variables()
  RETURNS void
  LANGUAGE c
  STRICT
-AS '$libdir/aux_mysql', $function$mysClearUserVariables$function$;
+AS '$libdir/pg_mysql', $function$mysClearUserVariables$function$;
 
 CREATE OR REPLACE FUNCTION mysql.curtime(prec integer)
  RETURNS time without time zone
@@ -66,13 +66,13 @@ CREATE OR REPLACE FUNCTION mysql.database()
  RETURNS text
  LANGUAGE c
  STABLE
-AS '$libdir/aux_mysql', $function$mys_database$function$;
+AS '$libdir/pg_mysql', $function$mys_database$function$;
 
 CREATE OR REPLACE FUNCTION mysql.found_rows()
  RETURNS bigint
  LANGUAGE c
  STRICT
-AS '$libdir/aux_mysql', $function$mysFoundRows$function$;
+AS '$libdir/pg_mysql', $function$mysFoundRows$function$;
 
 CREATE OR REPLACE FUNCTION mysql.get_column_key(text, text, text)
  RETURNS text
@@ -248,7 +248,7 @@ CREATE OR REPLACE FUNCTION mysql.get_system_variable(text, boolean)
  RETURNS text
  LANGUAGE c
  STABLE STRICT
-AS '$libdir/aux_mysql', $function$getSystemVariable$function$;
+AS '$libdir/pg_mysql', $function$getSystemVariable$function$;
 
 CREATE OR REPLACE FUNCTION mysql.load_file(text)
  RETURNS text
@@ -274,17 +274,17 @@ CREATE OR REPLACE FUNCTION mysql.schema()
  RETURNS text
  LANGUAGE c
  STABLE
-AS '$libdir/aux_mysql', $function$mys_database$function$;
+AS '$libdir/pg_mysql', $function$mys_database$function$;
 
 CREATE OR REPLACE FUNCTION mysql.set_system_variable(text, text, boolean)
  RETURNS boolean
  LANGUAGE c
-AS '$libdir/aux_mysql', $function$setSystemVariable$function$;
+AS '$libdir/pg_mysql', $function$setSystemVariable$function$;
 
 CREATE OR REPLACE FUNCTION mysql.set_user_var(variable_name character varying, variable_value anycompatible)
  RETURNS void
  LANGUAGE c
-AS '$libdir/aux_mysql', $function$mysSetUserVar$function$;
+AS '$libdir/pg_mysql', $function$mysSetUserVar$function$;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_function(text, text)
  RETURNS SETOF record
@@ -662,7 +662,7 @@ BEGIN
     FOR records IN
         select cons.conname, (select pg_get_constraintdef(cons.oid)) as consrc
         from pg_constraint cons
-        where (cons.contype = 'c') and (cons.conrelid = tabOid) and cons.conname not like 'aux_mysql_domain_%'
+        where (cons.contype = 'c') and (cons.conrelid = tabOid) and cons.conname not like 'pg_mysql_domain_%'
     LOOP
         ret := pg_catalog.concat(ret, E',\n  ');
         ret := pg_catalog.concat(ret, 'CONSTRAINT ');
@@ -679,7 +679,7 @@ BEGIN
     end if;
 
     ret := pg_catalog.concat(ret, ' COLLATE=', coalesce((select case label when 'case_insensitive' then 'utf8mb4_general_ci' when 'case_sensitive' then 'utf8mb4_bin' else label end from pg_catalog.pg_seclabel
-        where classoid = 'pg_class'::regclass and objoid = tabOid and objsubid = 0 and provider = 'aux_mysql'), 'utf8mb4_general_ci'));
+        where classoid = 'pg_class'::regclass and objoid = tabOid and objsubid = 0 and provider = 'pg_mysql'), 'utf8mb4_general_ci'));
     select coalesce(ds.description, '')
       into tableComment
       from pg_catalog.pg_description ds
@@ -1475,7 +1475,7 @@ CREATE OR REPLACE FUNCTION mysql.timediff(text, text)
 RETURNS text
 LANGUAGE c
 IMMUTABLE STRICT PARALLEL SAFE
-AS '$libdir/aux_mysql', $function$mys_timediff_text$function$;
+AS '$libdir/pg_mysql', $function$mys_timediff_text$function$;
 
 CREATE OR REPLACE FUNCTION mysql.timediff(time, time)
 RETURNS text
@@ -1862,7 +1862,7 @@ BEGIN
         SELECT p.oid::pg_catalog.regprocedure AS sig
         FROM pg_catalog.pg_depend d
         JOIN pg_catalog.pg_extension e
-          ON e.oid = d.refobjid AND e.extname = 'aux_mysql'
+          ON e.oid = d.refobjid AND e.extname = 'pg_mysql'
         JOIN pg_catalog.pg_proc p
           ON p.oid = d.objid AND d.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
         JOIN pg_catalog.pg_namespace n
@@ -1896,7 +1896,7 @@ BEGIN
         SELECT n.nspname, c.relname
         FROM pg_catalog.pg_depend d
         JOIN pg_catalog.pg_extension e
-          ON e.oid = d.refobjid AND e.extname = 'aux_mysql'
+          ON e.oid = d.refobjid AND e.extname = 'pg_mysql'
         JOIN pg_catalog.pg_class c
           ON c.oid = d.objid AND d.classid = 'pg_catalog.pg_class'::pg_catalog.regclass
         JOIN pg_catalog.pg_namespace n
