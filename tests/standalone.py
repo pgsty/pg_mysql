@@ -50,9 +50,25 @@ def check(root, bindir):
             config.write(f"mysql.port = {mysql_port}\n")
         subprocess.run([*ctl, "-m", "fast", "restart"], check=True, stdout=subprocess.DEVNULL)
 
-        # covers: SPEC-002/AC-3
+        # covers: SPEC-007/AC-3
+        psql("""ALTER DEFAULT PRIVILEGES GRANT INSERT ON TABLES TO PUBLIC;
+                ALTER DEFAULT PRIVILEGES GRANT UPDATE ON TABLES TO wire_reader;
+                CREATE TABLE public.acl_control (id integer)""", "manual_install")
+
+        # covers: SPEC-002/AC-3, SPEC-006/AC-3, SPEC-007/AC-2
         psql("SET client_min_messages=warning; CREATE EXTENSION pg_mysql", "manual_install")
         assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'", "manual_install") == "1.0"
+        assert psql("""SELECT has_table_privilege('wire_reader', 'mys_informa_schema.base_variables', 'SELECT'),
+                              has_table_privilege('wire_reader', 'mys_informa_schema.base_variables', 'INSERT'),
+                              has_table_privilege('wire_reader', 'mys_informa_schema.base_variables', 'UPDATE'),
+                              has_table_privilege('wire_reader', 'mysql.dual', 'REFERENCES'),
+                              has_table_privilege('wire_reader', 'public.acl_control', 'INSERT')""",
+                    "manual_install") == "t|f|t|t|t"
+        print("PASS metadata grants with custom PUBLIC and named-role defaults")
+        assert psql("""SET DateStyle='SQL, DMY';
+                       SELECT mysql.timediff(timestamp '2026-03-11 00:00:00',
+                                             timestamp '2026-03-12 01:00:00.123')""",
+                    "manual_install") == "-25:00:00.123"
         try:
             connect("wire_reader").close()
         except pymysql.MySQLError as error:

@@ -42,7 +42,8 @@ OBJS = \
 	src/mysm/uuid_short_core.o
 
 EXTENSION = pg_mysql
-DATA = sql/pg_mysql--1.0.sql
+SQL_BASELINE = build/sql/pg_mysql--1.0.sql
+DATA_built = $(SQL_BASELINE)
 PGFILEDESC = "pg_mysql - MySQL wire protocol and SQL dialect"
 
 # generated grammar / keyword headers live in the build directory
@@ -50,11 +51,25 @@ PG_CPPFLAGS = -Isrc/parser -I$(srcdir)/src -I$(srcdir)/src/parser \
 	-I$(srcdir)/src/mysm/include -DHALO_MYSQL_GRAMMAR
 
 EXTRA_CLEAN = src/parser/mys_gram.c src/parser/mys_gram.h src/parser/mys_gram.output \
-	src/parser/mys_scan.c src/parser/mys_kwlist_d.h
+	src/parser/mys_scan.c src/parser/mys_kwlist_d.h build/sql
 
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
+
+SQL_MANIFEST := $(srcdir)/sql/manifest.mk
+include $(SQL_MANIFEST)
+
+.PHONY: sql
+sql: $(SQL_BASELINE)
+
+$(SQL_BASELINE): $(addprefix $(srcdir)/,$(BASELINE_PARTS)) $(SQL_MANIFEST)
+	@$(MKDIR_P) "$(@D)"
+	@set -e; tmp="$@.tmp.$$$$"; \
+		trap 'rm -f "$$tmp"' 0; \
+		trap 'exit 1' HUP INT TERM; \
+		cat $(filter %.sql,$+) > "$$tmp"; \
+		mv -f "$$tmp" "$@"
 
 # TLS and RSA key exchange for caching_sha2_password
 SHLIB_LINK += $(filter -lssl -lcrypto, $(LIBS))

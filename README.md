@@ -53,6 +53,20 @@ These identifiers are read-only. PostgreSQL reports kernel version `19.0`,
 pg_mysql reports extension version `1.0`, and `mysql.halo_mysql_version`
 controls the MySQL compatibility version.
 
+## SQL sources
+
+The numbered files in [sql/baseline](sql/baseline/) are the authoritative source for pg_mysql 1.0.
+Each file holds a contiguous part of the installation script. For example,
+`show_create_table_impl()` lives in the [SHOW CREATE and SHOW INDEX fragment](sql/baseline/360-show-create-and-show-index.sql).
+The [manifest](sql/manifest.mk) lists every fragment in execution order.
+
+`make sql` concatenates the fragments into `build/sql/pg_mysql--1.0.sql`.
+The default build generates the same file and `make install` installs it
+alongside `pg_mysql.control`. Use the same `PG_CONFIG` as for the extension build.
+
+After 1.0 ships, put incremental updates under `sql/migration/` and install
+each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
+
 ## Parameters
 
 | Parameter | Default | |
@@ -336,7 +350,7 @@ explicit product choice.
 
 ## openHalo upstream
 
-The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/pg_mysql--1.0.sql`),
+The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/baseline/`),
 and the C helpers in `src/mysm` were originally ported
 from OpenHalo's PostgreSQL 14 sources (the upstream `pg14` branch). The extraction
 preserves the original copyright headers.
