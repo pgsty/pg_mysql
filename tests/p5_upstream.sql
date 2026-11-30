@@ -1,5 +1,5 @@
 -- openHalo upstream (2c26131..90fc8d7) behaviour carried into pg_mysql. | Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Expected output: expected/p5_upstream.out (tests/run.sh compares it).
+-- Expected output: expected/p5_upstream.out (tests/run.sh compares it). covers: SPEC-018/AC-4
 drop user if exists u5;
 
 -- 0d621b7 / cdbd589 / 1b250eb: CREATE USER ... IDENTIFIED BY, ALTER USER, DROP USER
