@@ -1,9 +1,7 @@
 # pg_mysql
 
 `pg_mysql` brings the MySQL wire protocol and SQL dialect to PostgreSQL 19.0
-with the Mimus `002-mysql.patch` kernel hooks. It is a standalone extraction
-of `contrib/aux_mysql` at commit `a7e6d509db7fb3149c92ddc109ef9478fb107447`.
-[OpenHalo v19.0.0 source](https://github.com/pgsty/openhalo/tree/a7e6d509db7fb3149c92ddc109ef9478fb107447/contrib/aux_mysql).
+with the Mimus `002-mysql.patch` kernel hooks.
 
 The local tag `upstream/openhalo-19.0.0` identifies the original extension
 tree and its 63 path-specific upstream commits. Use
@@ -246,15 +244,16 @@ explicit product choice.
   ISO format and timestamps with time zone in UTC. Numeric scale, fixed-width character
   padding, signed floating-point zero, and equivalent interval representations produce
   the same key. Other non-null types raise an error.
-- Native ENUM/SET, negative and long-duration TIME, and direct PG14 physical upgrades remain unsupported;
-  [migration checks and explicit conversion examples](MIGRATION.md) describe the supported path.
+- Native ENUM/SET and negative or long-duration TIME need explicit conversion.
+  Choose a representation that preserves the application's ordering, set membership or elapsed time.
 - Statement-level rollback uses a subtransaction per statement inside a transaction block: more than 64
   writing statements in one transaction overflow the PGPROC subxid cache; for bulk loads use autocommit or
   `mysql.statement_rollback = off`.
 - `bigint unsigned` is an int8 domain (no values above 2^63-1); no zero dates; `'a' = 'A'` between two
   literals is case-sensitive (literals use the database collation); `1.5e0` is numeric, not DOUBLE.
 - Old BINARY/VARBINARY columns are bytea domains with discarded lengths. Installing 1.9 does not
-  infer their original lengths or pad historical values. TEXT-family columns retain native PG text storage. Use the original schema and the [migration procedure](MIGRATION.md) to convert them.
+  infer their original lengths or pad historical values. TEXT-family columns retain native PG text storage.
+  Recover declared lengths from the original DDL and check byte lengths and padding after import.
 - Index hints accept USE/IGNORE/FORCE INDEX or KEY, optional FOR JOIN/ORDER BY/GROUP BY,
   aliases, repeated hints and index lists (including empty USE lists). All hints are ignored.
 - BIGINT UNSIGNED writes above INT64_MAX fail with 1264 in every sql_mode and under
@@ -334,8 +333,8 @@ explicit product choice.
   does not change ordinary SELECT function calls.
 - Before 1.8, generated expressions could be discarded or stored as defaults. Before enforcement
   support, foreign keys could be NOT ENFORCED. Extension upgrade preserves these existing objects;
-  it cannot recover discarded expressions or decide how to repair orphan rows. Run the explicit
-  [object migration audit](MIGRATION.md#updating-an-existing-openhalo-18-installation) before cutover.
+  it cannot recover discarded expressions or decide how to repair orphan rows. Before cutover,
+  compare generated columns with the original DDL and check foreign-key enforcement and orphan counts.
   Earlier generators could also wrap nondeterministic expressions as IMMUTABLE. Upgrading does not
   repair their stored values or rewrite their functions. LIKE and ALTER reject retained unsafe
   generators; dropping or replacing the affected generated column remains available for repair.
@@ -354,9 +353,12 @@ The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/baseline/`),
 and the C helpers in `src/mysm` were originally ported
 from OpenHalo's PostgreSQL 14 sources (the upstream `pg14` branch). The extraction
 preserves the original copyright headers.
-`UPSTREAM.md` records how each upstream commit up to `90fc8d7` was ported.
+The PG14 port incorporated upstream commits through `90fc8d7`.
 
 ## Tests
+
+Use a disposable instance for each debug or release build. `tests/run.sh` recreates the
+`test` schema, and transaction tests can change instance-wide read-only settings.
 
 ```sh
 tests/kernel_instance.sh <prefix> <pgdata> <pgport> <mysqlport>   # instance, user dbuser_mysql, schema test
@@ -371,7 +373,6 @@ Every run keeps separate logs. Exit 0 means all required groups passed; exit 1 m
 exit 2 means missing dependencies (incomplete). Set `JAR` to the Connector/J jar and `LOG_DIR`
 to a new output directory. `sysbench.sh` separately counts completed and error-free scenarios;
 ignored database errors produce a nonzero exit. `ab_regress.py` additionally requires psycopg2.
-The 2.0 integration suites and isolated-instance requirements are listed in [TESTING.md](TESTING.md).
 
 ## License
 

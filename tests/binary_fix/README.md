@@ -50,9 +50,9 @@ libpq text/binary I/O and pg_dump/pg_restore identity. `refresh.sql` exercises
 catalog cache invalidation; the integrated `release_online_upgrade.py` separately
 checks a real connection across ALTER EXTENSION.
 
-The standalone harness supplements the wire suite; it does not validate the full
-OpenHalo listener or integration with executor/utility hooks. Full debug/release
-acceptance is documented in [../../TESTING.md](../../TESTING.md).
+The standalone harness covers the binary types in isolation. Exercise the listener
+and the executor and utility hooks against a disposable debug or release instance
+using the repository's [integration tests](../../README.md#tests).
 
 ## Representation boundaries
 
