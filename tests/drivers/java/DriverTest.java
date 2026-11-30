@@ -5,7 +5,6 @@
  *   java -cp mysql-connector-j.jar:. DriverTest [auth|stmt|txn|all]
  *
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
- * Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
  *
  */
 import java.math.BigDecimal;

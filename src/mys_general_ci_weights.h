@@ -2,7 +2,6 @@
  * mys_general_ci_weights.h
  *
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
- * Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
  *-------------------------------------------------------------------------
  */
 /* MySQL 5.7.32 utf8mb4_general_ci simple weights.

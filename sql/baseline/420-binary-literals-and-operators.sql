@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- ==== MySQL binary strings (src/mys_binary.c) ====
 SET LOCAL search_path = mysql, pg_catalog, public;
 

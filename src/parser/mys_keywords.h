@@ -3,8 +3,8 @@
  * mys_keywords.h
  *	  Lexical token lookup for MySQL-compatible SQL keywords
  *
- * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  * Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
+ * See COPYRIGHT for the original OpenHalo notice.
  * Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
  *
  * IDENTIFICATION

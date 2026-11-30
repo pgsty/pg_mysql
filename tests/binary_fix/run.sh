@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-# Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 base="$PWD/tests/binary_fix"

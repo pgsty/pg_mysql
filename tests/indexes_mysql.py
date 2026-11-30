@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-# Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 """Wire regression for an integrated 1.9 server or MySQL 5.7 reference.
 
 Needs pymysql. MYSQL_HOST/PORT/USER/PASSWORD select the server. Uses only a

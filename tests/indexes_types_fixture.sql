@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Standalone-only bytea-layout fixtures for the binary worker interface.
 -- Not extension SQL; never run against a shared or integrated database.
 DO $fixture$

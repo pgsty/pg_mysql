@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 \pset tuples_only on
 create extension pg_cron;
 select 'scheduled', cron.schedule('nightly', '0 3 * * *', 'select 1') > 0;

@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 CREATE OR REPLACE FUNCTION mysql.generated_value(anyelement)
 RETURNS anyelement LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT $1';
 

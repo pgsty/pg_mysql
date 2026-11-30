@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Run ONLY in run.sh's private test cluster, never in the integrated/shared
 -- database. A transactional rename simulates the 1.9 type appearing on an
 -- existing connection, exercising real pg_type invalidations in that backend.

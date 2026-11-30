@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 CREATE OR REPLACE FUNCTION mysql.pending_fk_guard()
 RETURNS trigger AS '$libdir/pg_mysql','mys_pending_fk_guard'
 LANGUAGE C;
@@ -46,7 +45,6 @@ $$;
 GRANT SELECT ON mysql.pending_foreign_keys TO PUBLIC;
 
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Missing-parent/deferred foreign keys can be UNIONed into each public view.
 CREATE OR REPLACE FUNCTION mysql.show_system_variable(pg_catalog.text, pg_catalog.bool)
 RETURNS pg_catalog.text AS '$libdir/pg_mysql', 'mys_show_system_variable'

@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Minimum incremental coverage: actual regenerated MySQL grammar, typed
 -- return values, NUL/invalid-UTF8 bytes, lazy ELT, and real advisory locks.
 SET search_path=mysql,pg_catalog;

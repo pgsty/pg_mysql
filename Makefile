@@ -44,6 +44,7 @@ OBJS = \
 EXTENSION = pg_mysql
 SQL_BASELINE = build/sql/pg_mysql--1.0.sql
 DATA_built = $(SQL_BASELINE)
+DOCS = LICENSE COPYRIGHT 3party-legal-notices
 PGFILEDESC = "pg_mysql - MySQL wire protocol and SQL dialect"
 
 # generated grammar / keyword headers live in the build directory
@@ -56,6 +57,9 @@ EXTRA_CLEAN = src/parser/mys_gram.c src/parser/mys_gram.h src/parser/mys_gram.ou
 PG_CONFIG ?= pg_config
 PGXS := $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
+
+# Keep the license files under this extension's own documentation directory.
+docmoduledir = extension/$(EXTENSION)
 
 SQL_MANIFEST := $(srcdir)/sql/manifest.mk
 include $(SQL_MANIFEST)

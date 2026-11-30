@@ -4,7 +4,6 @@
  *	  PG14 -> PG18 API compatibility for code ported from openHalo.
  *
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
- * Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
  *
  *-------------------------------------------------------------------------
  */

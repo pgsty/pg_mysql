@@ -1,5 +1,4 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 -- Final 1.9 release corrections, shared by fresh installs and upgrades.
 SET LOCAL search_path = pg_catalog, mysql, public;
 

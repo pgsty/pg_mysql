@@ -1,5 +1,4 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-# Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 """Build binary, lock and collation code into an isolated PG18 test module."""
 import os, pathlib, shlex, subprocess, sys
 src = pathlib.Path(__file__).resolve().parents[2]

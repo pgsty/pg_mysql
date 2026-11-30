@@ -349,11 +349,12 @@ explicit product choice.
 
 ## openHalo upstream
 
-The grammar (`src/parser/mys_gram.y`), the SQL layer (`sql/baseline/`),
-and the C helpers in `src/mysm` were originally ported
-from OpenHalo's PostgreSQL 14 sources (the upstream `pg14` branch). The extraction
-preserves the original copyright headers.
-The PG14 port incorporated upstream commits through `90fc8d7`.
+The MySQL grammar in `src/parser/`, the original SQL definitions in
+`sql/baseline/` and the compatibility routines in `src/mysm/` came from
+Halo Tech's PostgreSQL 14 tree through commit `90fc8d7`. PGSTY adapted
+them to PostgreSQL 18 and 19 and extracted the standalone extension in 2026.
+The later SQL additions, protocol features and regression tests have their
+own history in this repository.
 
 ## Tests
 
@@ -376,8 +377,14 @@ ignored database errors produce a nonzero exit. `ab_regress.py` additionally req
 
 ## License
 
-`pg_mysql` carries OpenHalo's GNU General Public License, version 3 or later.
-PostgreSQL-derived portions carry the PostgreSQL License. [LICENSE](LICENSE) · [COPYRIGHT](COPYRIGHT) · [PostgreSQL notice](COPYRIGHT.postgresql) · [Third-party notices](3party-legal-notices).
+The standalone extension carries the GPL version 3 or later notice from
+OpenHalo 19's `aux_mysql`. Ruohang Feng maintains it at PGSTY PTE. LTD.
+(rh@vonng.com). [GNU General Public License](LICENSE)
 
-- Copyright (c) 2019-2026 Halo Tech Co., Ltd. (`openHalo`)
-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
+Halo Tech's PostgreSQL 14 distribution included both the GPLv3 text and a
+separate copyright statement. Its original project notice and the shared
+notice from the ported source files are reproduced together. [OpenHalo notices](COPYRIGHT)
+
+PostgreSQL-derived code and the two PostgreSQL keyword-generation tools in
+`tools/` carry the PostgreSQL License. The parser sources also retain the
+individual credits to Jet C.X. ZHANG. [PostgreSQL notice](3party-legal-notices)
