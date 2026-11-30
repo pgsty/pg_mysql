@@ -53,14 +53,24 @@ controls the MySQL compatibility version.
 
 ## SQL sources
 
-The numbered files in [sql/baseline](sql/baseline/) are the authoritative source for pg_mysql 1.0.
-Each file holds a contiguous part of the installation script. For example,
-`show_create_table_impl()` lives in the [SHOW CREATE and SHOW INDEX fragment](sql/baseline/360-show-create-and-show-index.sql).
-The [manifest](sql/manifest.mk) lists every fragment in execution order.
+The files in [sql/baseline](sql/baseline/) are the authoritative source for pg_mysql 1.0.
+Each object is defined once, in the file of its domain. The tens digit of a file name is
+its layer: types and casts, operators, functions, the binary string and prefix index
+subsystems, SHOW helpers, metadata tables, data, views and grants. For example,
+`show_create_table_impl()` lives in [60-show.sql](sql/baseline/60-show.sql).
+Every file sets its own `search_path`. The [manifest](sql/manifest.mk) lists the files in execution order.
 
 `make sql` concatenates the fragments into `build/sql/pg_mysql--1.0.sql`.
 The default build generates the same file and `make install` installs it
 alongside `pg_mysql.control`. Use the same `PG_CONFIG` as for the extension build.
+
+A change that should not alter the installed objects can be checked against a commit.
+`tests/sql_equivalence.py` installs both scripts in a temporary cluster and compares
+every catalog row, OIDs replaced by object identities, and the extension's table data:
+
+```sh
+make sql && PG_CONFIG=<prefix>/bin/pg_config tests/sql_equivalence.py rev:HEAD build/sql/pg_mysql--1.0.sql
+```
 
 After 1.0 ships, put incremental updates under `sql/migration/` and install
 each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.

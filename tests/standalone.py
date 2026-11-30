@@ -55,7 +55,7 @@ def check(root, bindir):
                 ALTER DEFAULT PRIVILEGES GRANT UPDATE ON TABLES TO wire_reader;
                 CREATE TABLE public.acl_control (id integer)""", "manual_install")
 
-        # covers: SPEC-002/AC-3, SPEC-006/AC-3, SPEC-007/AC-2
+        # covers: SPEC-002/AC-3, SPEC-006/AC-3, SPEC-007/AC-2, SPEC-010/AC-5
         psql("SET client_min_messages=warning; CREATE EXTENSION pg_mysql", "manual_install")
         assert psql("SELECT extversion FROM pg_extension WHERE extname='pg_mysql'", "manual_install") == "1.0"
         assert psql("""SELECT has_table_privilege('wire_reader', 'mys_informa_schema.base_variables', 'SELECT'),
