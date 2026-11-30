@@ -34314,73 +34314,54 @@ STABLE LANGUAGE plpgsql;
 DROP FUNCTION IF EXISTS mysql.show_create_table(pg_catalog.text, pg_catalog.text) cascade;
 CREATE OR REPLACE FUNCTION mysql.show_create_table(pg_catalog.text, pg_catalog.text)
 RETURNS pg_catalog.text
-AS
-$$
-declare
-    schName pg_catalog.text;
-    tabName pg_catalog.text;
-    schOid pg_catalog.Oid;
-    tabOid pg_catalog.Oid;
-    isTableOrView pg_catalog.int4;
-    records RECORD;
+LANGUAGE plpgsql STABLE
+AS $function$
+DECLARE
+    schema_name text := coalesce($1, mysql.database());
+    rel record;
+    ddl text;
 BEGIN
-    if ($1 is not null) then
-        schName := $1;
-    else
-        schName := mysql.database();
-        if (schName is null) then
-            raise exception using errcode = 'M1046', message = 'No database selected';
-        end if;
-    end if;
-    if (pg_catalog.lower(schName) = 'information_schema') then
-        schName := 'mys_informa_schema';
-    elsif (pg_catalog.lower(schName) = 'sys') then
-        schName := 'mys_sys';
-    end if;
-    if ($2 is not null) then
-        tabName := $2;
-    else
-        raise EXCEPTION 'invalid table name';
-    end if;
+    IF $2 IS NULL THEN
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
+    CASE pg_catalog.lower(schema_name)
+        WHEN 'information_schema' THEN schema_name := 'mys_informa_schema';
+        WHEN 'sys' THEN schema_name := 'mys_sys';
+        ELSE NULL;
+    END CASE;
 
-    schOid := 0;
-    tabOid := 0;
-    isTableOrView := 0;
+    SELECT c.oid, c.relnamespace, n.nspname, c.relkind, c.relpersistence, a.amname
+      INTO rel
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      LEFT JOIN pg_catalog.pg_am a ON a.oid = c.relam
+     WHERE c.relname = $2
+       AND (n.nspname = schema_name OR
+            ($1 IS NULL AND n.oid = pg_catalog.pg_my_temp_schema()
+                        AND pg_catalog.pg_table_is_visible(c.oid)))
+     ORDER BY (n.oid = pg_catalog.pg_my_temp_schema()) DESC
+     LIMIT 1;
+    IF NOT FOUND THEN
+        IF schema_name IS NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
+        END IF;
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schema_name, $2;
+    END IF;
+    IF rel.relkind = 'v' THEN
+        RETURN mysql.show_create_view_impl(rel.nspname, $2);
+    END IF;
 
-    FOR records IN
-        select oid from pg_namespace where nspname = schName
-    LOOP
-        schOid := records.oid;
-    END LOOP;
-    if (schOid = 0) then
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
-
-    FOR records IN
-        select viewname from pg_catalog.pg_views where (schemaname = schName) and (viewname = tabName)
-    LOOP
-        isTableOrView := 2;
-    END LOOP;
-
-    if (isTableOrView = 0) then
-        FOR records IN
-            select oid from pg_class where (relname = tabName) and (relnamespace = schOid)
-        LOOP
-            tabOid := records.oid;
-            isTableOrView := 1;
-        END LOOP;
-    end if;
-
-    if (isTableOrView = 1) then
-        return mysql.show_create_table_impl(schOid, tabOid, schName, tabName);
-    elsif (isTableOrView = 2) then
-        return mysql.show_create_view_impl(schName, tabName);
-    else
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    ddl := mysql.show_create_table_impl(rel.relnamespace, rel.oid, rel.nspname, $2);
+    IF rel.relpersistence = 't' THEN
+        ddl := pg_catalog.regexp_replace(ddl, '^CREATE TABLE ', 'CREATE TEMPORARY TABLE ');
+    END IF;
+    CASE rel.amname
+        WHEN 'tde_heap' THEN RETURN pg_catalog.concat(ddl, ' ENCRYPTION=''Y''');
+        WHEN 'heap'     THEN RETURN pg_catalog.concat(ddl, ' ENCRYPTION=''N''');
+        ELSE RETURN ddl;
+    END CASE;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$function$;
 
 DROP FUNCTION IF EXISTS mysql.show_create_view(pg_catalog.text, pg_catalog.text) cascade;
 CREATE OR REPLACE FUNCTION mysql.show_create_view(pg_catalog.text, pg_catalog.text)

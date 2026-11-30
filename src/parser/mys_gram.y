@@ -185,6 +185,7 @@ static void mys_yyerror(YYLTYPE *yylloc, core_yyscan_t yyscanner,
 
 
 static RawStmt *makeRawStmt(Node *stmt, int stmt_location);
+static Node *makeMysqlCreateAs(RangeVar *rel, List *options, Node *query);
 static Node *makeUserVarRefCall(char *name, int location);
 static Node *makeUserVarAssignCall(char *name, Node *expr, int location);
 static Node *makeSysVarRefCall(char *name, int location);
@@ -340,7 +341,7 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 		AlterRoleStmt AlterRoleSetStmt AlterPolicyStmt AlterStatsStmt
 		AlterDefaultPrivilegesStmt DefACLAction
 		AnalyzeStmt CallStmt ClosePortalStmt ClusterStmt CommentStmt
-		ConstraintsSetStmt CopyStmt CreateAsStmt CreateCastStmt
+		ConstraintsSetStmt CopyStmt CreateAsStmt create_as_query CreateCastStmt
 		CreateDomainStmt CreateExtensionStmt CreateGroupStmt CreateOpClassStmt
 		CreateOpFamilyStmt AlterOpFamilyStmt CreatePLangStmt
 		CreateSchemaStmt CreateSeqStmt CreateStmt CreateStatsStmt CreateTableSpaceStmt
@@ -506,7 +507,7 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %type <list>	opt_fdw_options fdw_options
 %type <defelt>	fdw_option
 
-%type <into>	into_clause create_as_target create_mv_target
+%type <into>	into_clause create_mv_target
 %type <list>    select_var_list
 %type <node>    select_var
 
@@ -7074,158 +7075,42 @@ AlterStatsStmt:
  *****************************************************************************/
 
 CreateAsStmt:
-		CREATE OptTemp TABLE create_as_target AS SelectStmt opt_with_data
+			CREATE OptTemp TABLE create_as_query opt_with_data
 				{
-					CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-					ctas->query = $6;
-					ctas->into = $4;
-					ctas->objtype = OBJECT_TABLE;
-					ctas->is_select_into = false;
-					ctas->if_not_exists = false;
-					/* cram additional flags into the IntoClause */
-					$4->rel->relpersistence = $2;
-					$4->skipData = !($7);
-					$$ = (Node *) ctas;
-				}
-		| CREATE OptTemp TABLE qualified_name SelectStmt opt_with_data
-				{
-					CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-					ctas->into = makeNode(IntoClause);
-					ctas->into->rel = $4;
-					ctas->into->colNames = NIL;
-					ctas->into->accessMethod = NULL;
-					ctas->into->options = NIL;
-					ctas->into->onCommit = ONCOMMIT_NOOP;
-					ctas->into->tableSpaceName = NULL;
-					ctas->into->viewQuery = NULL;
-					ctas->into->skipData = false;		/* might get changed later */
+					CreateTableAsStmt *ctas = (CreateTableAsStmt *) $4;
+
 					ctas->into->rel->relpersistence = $2;
-					ctas->into->skipData = !($6);
-					ctas->query = $5;
-					ctas->objtype = OBJECT_TABLE;
-					ctas->is_select_into = false;
-					ctas->if_not_exists = false;
-					/* cram additional flags into the IntoClause */
-					$$ = (Node *) ctas;
+					ctas->into->skipData = !$5;
+					$$ = $4;
 				}
-		| CREATE OptTemp TABLE qualified_name AS SelectStmt opt_with_data
+			| CREATE OptTemp TABLE IF_P NOT EXISTS create_as_query opt_with_data
 				{
-					CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-					ctas->into = makeNode(IntoClause);
-					ctas->into->rel = $4;
-					ctas->into->colNames = NIL;
-					ctas->into->accessMethod = NULL;
-					ctas->into->options = NIL;
-					ctas->into->onCommit = ONCOMMIT_NOOP;
-					ctas->into->tableSpaceName = NULL;
-					ctas->into->viewQuery = NULL;
-					ctas->into->skipData = false;		/* might get changed later */
+					CreateTableAsStmt *ctas = (CreateTableAsStmt *) $7;
+
 					ctas->into->rel->relpersistence = $2;
-					ctas->into->skipData = !($7);
-					ctas->query = $6;
-					ctas->objtype = OBJECT_TABLE;
-					ctas->is_select_into = false;
-					ctas->if_not_exists = false;
-					/* cram additional flags into the IntoClause */
-					$$ = (Node *) ctas;
-				}
-		//| CREATE OptTemp TABLE create_as_target SelectStmt opt_with_data
-		//		{
-		//			CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-		//			ctas->query = $5;
-		//			ctas->into = $4;
-		//			ctas->objtype = OBJECT_TABLE;
-		//			ctas->is_select_into = false;
-		//			ctas->if_not_exists = false;
-		//			/* cram additional flags into the IntoClause */
-		//			$4->rel->relpersistence = $2;
-		//			$4->skipData = !($6);
-		//			$$ = (Node *) ctas;
-		//		}
-		| CREATE OptTemp TABLE IF_P NOT EXISTS create_as_target AS SelectStmt opt_with_data
-				{
-					CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-					ctas->query = $9;
-					ctas->into = $7;
-					ctas->objtype = OBJECT_TABLE;
-					ctas->is_select_into = false;
+					ctas->into->skipData = !$8;
 					ctas->if_not_exists = true;
-					/* cram additional flags into the IntoClause */
-					$7->rel->relpersistence = $2;
-					$7->skipData = !($10);
-					$$ = (Node *) ctas;
+					$$ = $7;
 				}
-		| CREATE OptTemp TABLE IF_P NOT EXISTS qualified_name SelectStmt opt_with_data
-				{
-					CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-					ctas->into = makeNode(IntoClause);
-					ctas->into->rel = $7;
-					ctas->into->colNames = NIL;
-					ctas->into->accessMethod = NULL;
-					ctas->into->options = NIL;
-					ctas->into->onCommit = ONCOMMIT_NOOP;
-					ctas->into->tableSpaceName = NULL;
-					ctas->into->viewQuery = NULL;
-					ctas->into->skipData = false;		/* might get changed later */
-					ctas->into->rel->relpersistence = $2;
-					ctas->into->skipData = !($9);
-					ctas->query = $8;
-					ctas->objtype = OBJECT_TABLE;
-					ctas->is_select_into = false;
-					ctas->if_not_exists = true;
-					/* cram additional flags into the IntoClause */
-					$$ = (Node *) ctas;
-				}
-		| CREATE OptTemp TABLE IF_P NOT EXISTS qualified_name AS SelectStmt opt_with_data
-				{
-					CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-					ctas->into = makeNode(IntoClause);
-					ctas->into->rel = $7;
-					ctas->into->colNames = NIL;
-					ctas->into->accessMethod = NULL;
-					ctas->into->options = NIL;
-					ctas->into->onCommit = ONCOMMIT_NOOP;
-					ctas->into->tableSpaceName = NULL;
-					ctas->into->viewQuery = NULL;
-					ctas->into->skipData = false;		/* might get changed later */
-					ctas->into->rel->relpersistence = $2;
-					ctas->into->skipData = !($10);
-					ctas->query = $9;
-					ctas->objtype = OBJECT_TABLE;
-					ctas->is_select_into = false;
-					ctas->if_not_exists = true;
-					/* cram additional flags into the IntoClause */
-					$$ = (Node *) ctas;
-				}
-		//| CREATE OptTemp TABLE IF_P NOT EXISTS create_as_target SelectStmt opt_with_data
-		//		{
-		//			CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
-		//			ctas->query = $8;
-		//			ctas->into = $7;
-		//			ctas->objtype = OBJECT_TABLE;
-		//			ctas->is_select_into = false;
-		//			ctas->if_not_exists = true;
-		//			/* cram additional flags into the IntoClause */
-		//			$7->rel->relpersistence = $2;
-		//			$7->skipData = !($9);
-		//			$$ = (Node *) ctas;
-		//		}
 		;
 
-create_as_target:
-            qualified_name '(' OptTableElementList ')'
-                opt_create_table_options OptPartitionSpec
-                {
-					$$ = makeNode(IntoClause);
-					$$->rel = $1;
-					$$->colNames = $3;
-					$$->accessMethod = NULL;
-					$$->options = NULL;
-					$$->onCommit = ONCOMMIT_NOOP;
-					$$->tableSpaceName = NULL;
-					$$->viewQuery = NULL;
-					$$->skipData = false;		/* might get changed later */
-                }
+create_as_query:
+			qualified_name SelectStmt
+				{ $$ = makeMysqlCreateAs($1, NIL, $2); }
+			| qualified_name AS SelectStmt
+				{ $$ = makeMysqlCreateAs($1, NIL, $3); }
+			| qualified_name create_table_option opt_create_table_options opt_as SelectStmt
+				{ $$ = makeMysqlCreateAs($1, $2 ? lcons($2, $3) : $3, $5); }
+			| qualified_name '(' OptTableElementList ')' opt_create_table_options OptPartitionSpec opt_as SelectStmt
+				{
+					/* IntoClause.colNames takes names, not ColumnDef nodes. */
+					if ($3 != NIL || $6 != NULL)
+						ereport(ERROR,
+								(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+								 errmsg("column definitions and partition clauses in CREATE TABLE AS are not supported"),
+								 parser_errposition(@2)));
+					$$ = makeMysqlCreateAs($1, $5, $8);
+				}
 		;
 
 opt_with_data:
@@ -22482,6 +22367,19 @@ mys_yyerror(YYLTYPE *yylloc, core_yyscan_t yyscanner, const char *msg)
 
 {
 	parser_yyerror(msg);
+}
+
+static Node *
+makeMysqlCreateAs(RangeVar *rel, List *options, Node *query)
+{
+	CreateTableAsStmt *ctas = makeNode(CreateTableAsStmt);
+
+	ctas->into = makeNode(IntoClause);
+	ctas->into->rel = rel;
+	ctas->into->options = options;
+	ctas->query = query;
+	ctas->objtype = OBJECT_TABLE;
+	return (Node *) ctas;
 }
 
 static RawStmt *

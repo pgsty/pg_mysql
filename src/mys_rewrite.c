@@ -36,8 +36,10 @@
 #include "catalog/dependency.h"
 #include "catalog/index.h"
 #include "catalog/namespace.h"
+#include "catalog/pg_am_d.h"
 #include "catalog/pg_index.h"
 #include "commands/defrem.h"
+#include "commands/extension.h"
 #include "common/hashfn.h"
 #include "mb/pg_wchar.h"
 #include "utils/formatting.h"
@@ -527,34 +529,51 @@ table_collation_name(List *options)
 	return mysql_collation_is_ci(name) ? "case_insensitive" : "case_sensitive";
 }
 
-/*
- * MySQL storage engines -> PostgreSQL table access methods.  ENGINE=<name>
- * picks the table access method of the same name when one is installed
- * (ENGINE=OrioleDB -> orioledb); InnoDB, MyISAM, ... keep the default AM.
- * ENCRYPTION='Y' picks pg_tde's tde_heap, and is an error without it: a
- * table the user asked to encrypt must not silently be stored in clear.
- */
+/* Resolve MySQL storage options after parsing, before DDL event triggers run. */
 char *
-mys_engine_access_method(DefElem *d)
+mys_apply_storage_option(char *current, DefElem *option)
 {
-	char	   *val;
+	char	   *am;
 
-	if (d->arg == NULL || !IsA(d->arg, String))
-		return NULL;
-	val = asc_tolower(strVal(d->arg), strlen(strVal(d->arg)));
-
-	if (strcmp(d->defname, "engine") == 0)
-		return OidIsValid(get_table_am_oid(val, true)) ? val : NULL;
-
-	if (strcmp(d->defname, "encryption") == 0 && strcmp(val, "y") == 0)
+	if (strcmp(option->defname, "engine") == 0)
 	{
-		if (!OidIsValid(get_table_am_oid("tde_heap", true)))
-			ereport(ERROR,
-					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-					 errmsg("ENCRYPTION='Y' requires the pg_tde extension (table access method \"tde_heap\")")));
-		return "tde_heap";
+		const char *name = defGetString(option);
+
+		am = asc_tolower(name, strlen(name));
+		if (!OidIsValid(get_table_am_oid(am, true)))
+			return current;		/* InnoDB and other MySQL engine names */
 	}
-	return NULL;
+	else if (strcmp(option->defname, "encryption") == 0)
+	{
+		const char *value = defGetString(option);
+
+		if (pg_strcasecmp(value, "Y") == 0)
+		{
+			Oid			tde = get_extension_oid("pg_tde", true);
+			Oid			amoid = get_table_am_oid("tde_heap", true);
+
+			if (!OidIsValid(tde) || !OidIsValid(amoid) ||
+				getExtensionOfObject(AccessMethodRelationId, amoid) != tde)
+				ereport(ERROR,
+						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						 errmsg("ENCRYPTION='Y' requires the pg_tde extension (table access method \"tde_heap\")")));
+			am = "tde_heap";
+		}
+		else if (pg_strcasecmp(value, "N") == 0)
+			am = "heap";
+		else
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("ENCRYPTION must be 'Y' or 'N'")));
+	}
+	else
+		return current;
+
+	if (current && strcmp(current, am) != 0)
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("table options select two storage engines: %s and %s", current, am)));
+	return am;
 }
 
 /* "on update current_timestamp(N)" constraint produced by the grammar */
@@ -1691,17 +1710,7 @@ rewrite_create_stmt(CreateStmt *stmt)
 		else if (strcmp(d->defname, "collate") == 0)
 			continue;			/* applied to the columns above */
 		else if (strcmp(d->defname, "engine") == 0 || strcmp(d->defname, "encryption") == 0)
-		{
-			char	   *am = mys_engine_access_method(d);
-
-			if (am && stmt->accessMethod && strcmp(am, stmt->accessMethod) != 0)
-				ereport(ERROR,
-						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-						 errmsg("table options select two storage engines: %s and %s",
-								stmt->accessMethod, am)));
-			if (am)
-				stmt->accessMethod = am;
-		}
+			stmt->accessMethod = mys_apply_storage_option(stmt->accessMethod, d);
 		else
 			options = lappend(options, d);
 	}
@@ -2662,6 +2671,19 @@ mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string, List **infos)
 									 rs->stmt_len > 0 ? rs->stmt_location + rs->stmt_len
 									 : (int) strlen(query_string));
 				break;
+			case T_CreateTableAsStmt:
+				{
+					CreateTableAsStmt *ctas = (CreateTableAsStmt *) rs->stmt;
+					IntoClause *into = ctas->into;
+
+					if (ctas->objtype == OBJECT_TABLE)
+					{
+						foreach_node(DefElem, option, into->options)
+							into->accessMethod = mys_apply_storage_option(into->accessMethod, option);
+						into->options = NIL;
+					}
+					break;
+				}
 			case T_CreateStmt:
 				extra = rewrite_create_stmt((CreateStmt *) rs->stmt);
 				break;

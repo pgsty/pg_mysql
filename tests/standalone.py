@@ -76,7 +76,18 @@ def check(root, bindir):
             # covers: SPEC-002/AC-4
             cursor.execute("CREATE DATABASE wirecheck")
             cursor.execute("USE wirecheck")
+            # covers: SPEC-005/AC-1
+            # A Y request with no pg_tde installed must fail before creating storage.
+            try:
+                cursor.execute("CREATE TABLE no_key ENCRYPTION='Y' AS SELECT 1 AS n")
+            except pymysql.MySQLError as error:
+                assert "requires the pg_tde extension" in str(error), error
+            else:
+                raise AssertionError("encrypted CTAS succeeded without pg_tde")
+            assert psql("SELECT to_regclass('wirecheck.no_key') IS NULL") == "t"
             cursor.execute("CREATE TABLE items(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, value INT)")
+            cursor.execute("SHOW CREATE TABLE items")
+            assert "ENCRYPTION='N'" in cursor.fetchone()[1]
             cursor.execute("INSERT INTO items(value) VALUES (17)")
             assert psql("SELECT id, value FROM wirecheck.items") == "1|17"
             psql("UPDATE wirecheck.items SET value=19 WHERE id=1")

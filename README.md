@@ -36,6 +36,12 @@ In the PostgreSQL database selected by `mysql.database`, run
 connection on the MySQL port installs the extension when `mysql.auto_create_extension`
 is enabled. A MySQL database maps to a schema in that PostgreSQL database.
 
+The pg_mysql 1.0 installation includes mixed-storage support. In a database with pg_tde, MySQL
+`ENCRYPTION='Y'` selects `tde_heap` and `ENCRYPTION='N'` selects `heap`.
+`CREATE TABLE ... LIKE` and `SHOW CREATE TABLE` preserve the source table's
+effective setting across different defaults. CTAS and `ALTER TABLE` also
+honor explicit encryption options.
+
 ```sh
 mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u postgres -p -e 'SELECT @@version, @@version_comment'
 ```

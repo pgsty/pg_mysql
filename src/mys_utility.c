@@ -570,6 +570,7 @@ mysql_alter_table(AlterTableStmt *stmt, PlannedStmt *pstmt, const char *queryStr
 	Relation	rel;
 	List	   *cmds = NIL;
 	List	   *after = NIL;
+	char	   *access_method = NULL;
 	bool		added_identity = false;
 	bool		has_start = false;
 	int64		start = 1;
@@ -709,13 +710,7 @@ mysql_alter_table(AlterTableStmt *stmt, PlannedStmt *pstmt, const char *queryStr
 						}
 						else if (strcmp(d->defname, "engine") == 0 ||
 								 strcmp(d->defname, "encryption") == 0)
-						{
-							/* ENGINE=x / ENCRYPTION='Y': SET ACCESS METHOD */
-							char	   *am = mys_engine_access_method(d);
-
-							if (am)
-								cmds = lappend(cmds, make_cmd(AT_SetAccessMethod, am, NULL));
-						}
+							access_method = mys_apply_storage_option(access_method, d);
 						else if (strcmp(d->defname, "comment") == 0)
 						{
 							CommentStmt *cs = makeNode(CommentStmt);
@@ -736,6 +731,8 @@ mysql_alter_table(AlterTableStmt *stmt, PlannedStmt *pstmt, const char *queryStr
 				break;
 		}
 	}
+	if (access_method)
+		cmds = lappend(cmds, make_cmd(AT_SetAccessMethod, access_method, NULL));
 	flush_cmds(stmt, &cmds, pstmt, queryString, params, queryEnv);
 	refresh_generated(stmt, relid, &gen, pstmt, queryString, params, queryEnv);
 	prune_on_update_trigger(relid, pstmt, queryString, params, queryEnv);
@@ -2972,17 +2969,42 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 
 		if (!existed)
 		{
+			char	   *like_am = NULL;
+
+			/* Read the source AM under the same lock as the LIKE expansion. */
 			foreach_ptr(Node, elt, create->tableElts)
-				if (IsA(elt, TableLikeClause) &&
-					(((TableLikeClause *) elt)->options & CREATE_TABLE_LIKE_GENERATED))
-					gen_policy_table(RangeVarGetRelid(((TableLikeClause *) elt)->relation,
-													AccessShareLock, false), NIL);
+			{
+				TableLikeClause *like;
+				Oid			source;
+				char	   *am;
+
+				if (!IsA(elt, TableLikeClause))
+					continue;
+				like = (TableLikeClause *) elt;
+				source = RangeVarGetRelid(like->relation, AccessShareLock, false);
+				if (like->options & CREATE_TABLE_LIKE_GENERATED)
+					gen_policy_table(source, NIL);
+				if (create->accessMethod)
+					continue;
+
+				am = get_am_name(get_rel_relam(source));
+				if (am == NULL || (strcmp(am, "heap") != 0 && strcmp(am, "tde_heap") != 0))
+					continue;
+				if (like_am && strcmp(like_am, am) != 0)
+					ereport(ERROR,
+							(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+							 errmsg("LIKE sources have different encryption settings"),
+							 errhint("Specify ENCRYPTION='Y' or ENCRYPTION='N' for the new table.")));
+				like_am = am;
+			}
 			foreach_ptr(Node, elt, create->tableElts)
 				if (IsA(elt, ColumnDef) && generated_constraint((ColumnDef *) elt))
 					defs = lappend(defs, elt);
-			if (defs != NIL)
+			if (like_am || defs != NIL)
 			{
 				create = copyObject(create);
+				if (like_am)
+					create->accessMethod = like_am;
 				defs = NIL;
 				foreach_ptr(Node, elt, create->tableElts)
 					if (IsA(elt, ColumnDef))

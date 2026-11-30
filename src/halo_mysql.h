@@ -226,10 +226,10 @@ struct Query;
 extern void mys_assign_bool_as_int(struct Query *query);
 extern uint64 mys_temp_table_gen(void);
 
-/* mys_rewrite.c: ENGINE= / ENCRYPTION= -> table access method, or NULL */
+/* mys_rewrite.c: reconcile ENGINE and ENCRYPTION with the selected table AM */
 struct DefElem;
 struct ColumnDef;
-extern char *mys_engine_access_method(struct DefElem *d);
+extern char *mys_apply_storage_option(char *current, struct DefElem *option);
 extern void mys_rectify_column_collation(struct ColumnDef *col, const char *collation,
 										 bool rewriting);
 extern const char *mys_table_default_collation(Oid relid);

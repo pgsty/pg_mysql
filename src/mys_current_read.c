@@ -16,9 +16,9 @@
  * and flags = 0 (avoiding cross-row locks when a concurrent UPDATE moved the
  * key).
  *
- * This deliberately covers single-table point writes on ordinary heap tables
- * and partitioned heap tables with a complete, immediate, non-partial B-tree
- * unique key. It does not add InnoDB gap/range locking. RLS plans retain
+ * This covers single-table point writes on relations using the heap AM
+ * routine, including partitions, with a complete, immediate, non-partial
+ * B-tree unique key. It does not add InnoDB gap/range locking. RLS plans retain
  * their original execution order. Transaction-snapshot isolation and native
  * sessions retain PG semantics, including when a cached plan is executed
  * under a different isolation level.
@@ -237,7 +237,7 @@ find_unique_key_match(Oid relid, Index rti, List *quals, bool keep_index_lock,
 
 	table = table_open(relid, AccessShareLock);
 	if (table->rd_rel->relkind != RELKIND_RELATION ||
-		table->rd_rel->relam != HEAP_TABLE_AM_OID ||
+		table->rd_tableam != GetHeapamTableAmRoutine() ||
 		table->rd_rel->relrowsecurity)
 	{
 		table_close(table, AccessShareLock);
@@ -289,7 +289,7 @@ partition_hierarchy_all_safe_heap(Oid root_relid)
 			!(kind == RELKIND_PARTITIONED_TABLE ||
 			  (kind == RELKIND_RELATION &&
 			   (oid == root_relid || rel->rd_rel->relispartition) &&
-			   rel->rd_rel->relam == HEAP_TABLE_AM_OID)))
+			   rel->rd_tableam == GetHeapamTableAmRoutine())))
 			ok = false;
 		table_close(rel, NoLock);
 		if (!ok)
@@ -404,7 +404,7 @@ find_leaf_partition_unique_key_match(Oid leaf_relid, Index rti, List *quals,
 	table = table_open(leaf_relid, AccessShareLock);
 	if (table->rd_rel->relkind != RELKIND_RELATION ||
 		!table->rd_rel->relispartition ||
-		table->rd_rel->relam != HEAP_TABLE_AM_OID ||
+		table->rd_tableam != GetHeapamTableAmRoutine() ||
 		table->rd_rel->relrowsecurity)
 	{
 		table_close(table, AccessShareLock);
@@ -732,7 +732,7 @@ plan_partitioned_current_read(PlannedStmt *stmt, ModifyTable *modify)
 		leaf_rel = table_open(leaf_rte->relid, AccessShareLock);
 		safe = (leaf_rel->rd_rel->relkind == RELKIND_RELATION &&
 				leaf_rel->rd_rel->relispartition &&
-				leaf_rel->rd_rel->relam == HEAP_TABLE_AM_OID &&
+				leaf_rel->rd_tableam == GetHeapamTableAmRoutine() &&
 				!leaf_rel->rd_rel->relrowsecurity);
 		table_close(leaf_rel, AccessShareLock);
 		if (!safe)
