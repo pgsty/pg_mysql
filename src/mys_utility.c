@@ -3,8 +3,7 @@
  * mys_utility.c
  *	  ProcessUtility hook: execute MySQL-only ALTER TABLE subcommands.
  *
- * openHalo implemented these in a forked tablecmds.c (mys_tablecmds.c,
- * ~17k lines).  pg_mysql translates them into ordinary PostgreSQL
+ * PG_MySQL translates these subcommands into ordinary PostgreSQL
  * utility statements at execution time, when the catalog can be consulted
  * (e.g. to find the primary key name for DROP PRIMARY KEY).
  *
@@ -68,7 +67,7 @@
 #include "utils/ruleutils.h"
 #include "miscadmin.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_fk.h"
 #include "mys_parsenodes.h"
 #include "mys_generated_policy.h"
@@ -194,8 +193,8 @@ mys_table_default_collation(Oid relid)
 	label = GetSecurityLabel(&object, "pg_mysql");
 	if (label)
 		return label;
-	return halo_mysql_default_collation && halo_mysql_default_collation[0] ?
-		halo_mysql_default_collation : "default";
+	return pg_mysql_default_collation && pg_mysql_default_collation[0] ?
+		pg_mysql_default_collation : "default";
 }
 
 /* whether a generated column was declared VIRTUAL (it is stored) */
@@ -356,8 +355,8 @@ column_used_by_generated(Oid relid, AttrNumber attnum)
  * whole definition (type, nullability, default, AUTO_INCREMENT).
  *
  * AUTO_INCREMENT columns are identity columns (mys_rewrite.c): keep the
- * identity when the new definition still says AUTO_INCREMENT (openHalo
- * 154ce7a fixed the same case in its kernel), drop it when it does not, and
+ * identity when the new definition still says AUTO_INCREMENT,
+ * drop it when it does not, and
  * add one -- counter after the current maximum -- when the column gains it.
  */
 static void
@@ -1174,9 +1173,8 @@ generation_expression(Node *raw, TypeName *type, List *columns, Oid nspid,
 	 * uses assignment coercion.  Cast explicitly inside the wrapper so domain
 	 * (notably BLOB) and typmod conversion happens before SQL RETURN checking.
 	 * The marker lets SHOW/ALTER recover the original expression losslessly. */
-	/* A binary upgrade precedes ALTER EXTENSION. Keep the legacy expression
-	 * form while the 1.9 SQL helpers are absent; invalidate naturally by
-	 * looking them up for each generated-column DDL operation. */
+	/* Look up the SQL helpers for each DDL operation so an existing
+	 * connection can use them as soon as they are installed. */
 	has_conversion_helpers = OidIsValid(LookupFuncName(
 		list_make2(makeString("mysql"), makeString("generated_value")),
 		1, &marker_arg, true));
@@ -2544,7 +2542,7 @@ require_ddl_rangevar_db(RangeVar *rv, bool allow_existing_temp)
 static void
 check_mysql_ddl_guards(Node *stmt, ProcessUtilityContext context)
 {
-	if (halo_mysql_parser != MYS_PARSER_MYSQL || internal_utility_depth != 0 ||
+	if (pg_mysql_parser != MYS_PARSER_MYSQL || internal_utility_depth != 0 ||
 		context == PROCESS_UTILITY_SUBCOMMAND || IsAbortedTransactionBlockState())
 		return;
 
@@ -3089,7 +3087,7 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 
 	/* Resolve ADD/MODIFY defaults at execution, including multi-statement DDL. */
 	if (mys_is_mysql_session() && !IsAbortedTransactionBlockState() &&
-		halo_mysql_parser == MYS_PARSER_MYSQL &&
+		pg_mysql_parser == MYS_PARSER_MYSQL &&
 		IsA(parsetree, AlterTableStmt))
 	{
 		AlterTableStmt *alter = copyObject((AlterTableStmt *) parsetree);
@@ -3201,7 +3199,7 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 
 	/* the same for the generated columns of CREATE TABLE */
 	if (mys_is_mysql_session() && !IsAbortedTransactionBlockState() &&
-		halo_mysql_parser == MYS_PARSER_MYSQL &&
+		pg_mysql_parser == MYS_PARSER_MYSQL &&
 		IsA(parsetree, CreateStmt))
 	{
 		CreateStmt *create = (CreateStmt *) parsetree;
@@ -3266,7 +3264,7 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 
 	if (IsA(parsetree, CreateExtensionStmt) &&
 		strcmp(((CreateExtensionStmt *) parsetree)->extname, "pg_mysql") == 0)
-		halo_mysql_lock_setup();
+		pg_mysql_lock_setup();
 
 	/* SQL PREPARE / EXECUTE / DEALLOCATE PREPARE (mys_stmt.c) */
 	if (mys_sql_ps_utility(parsetree, queryString))
@@ -3443,7 +3441,7 @@ mys_ProcessUtility(PlannedStmt *pstmt, const char *queryString,
 
 	if (mys_is_mysql_session())
 		mys_sync_deadlock_timeout();
-	if (mys_is_mysql_session() && halo_mysql_parser == MYS_PARSER_MYSQL && !IsAbortedTransactionBlockState())
+	if (mys_is_mysql_session() && pg_mysql_parser == MYS_PARSER_MYSQL && !IsAbortedTransactionBlockState())
 	{
 		Node *stmt = pstmt->utilityStmt;
 		if (mys_has_table_locks() && internal_utility_depth == 0 &&

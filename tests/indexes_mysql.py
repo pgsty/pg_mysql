@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Wire regression for an integrated 1.9 server or MySQL 5.7 reference.
+"""Wire regression for pg_mysql or a MySQL 5.7 reference server.
 
 Needs pymysql. MYSQL_HOST/PORT/USER/PASSWORD select the server. Uses only a
 unique review_fix_* schema and session state, and drops the schema on exit.
-Example: docker exec -i -e MYSQL_PORT=3790 ohdev python3 < tests/indexes_mysql.py
+Example: docker exec -i -e MYSQL_PORT=3790 mimus-dev python3 < tests/indexes_mysql.py
 """
 import hashlib
 import os

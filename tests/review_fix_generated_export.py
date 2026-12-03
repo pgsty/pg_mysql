@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Bounded generated assignment/export checks for integrated 1.9 and MySQL 5.7.
+"""Generated assignment and export checks for pg_mysql and MySQL 5.7.
 MYSQL_PWD=... python3 tests/review_fix_generated_export.py --ports 3792 3793 3771
 Only unique review_fix_* schemas and session variables; no install or global SET.
 """

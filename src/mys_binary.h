@@ -4,7 +4,7 @@
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  *-------------------------------------------------------------------------
  */
-/* MySQL 1.9 length-aware binary strings and character conversions. */
+/* MySQL length-aware binary strings and character conversions. */
 #ifndef MYS_BINARY_H
 #define MYS_BINARY_H
 #include "nodes/parsenodes.h"

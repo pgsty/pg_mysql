@@ -181,7 +181,7 @@ BEGIN
             end if;
         else
             raise EXCEPTION 'bigint out of range';
-            -- MySQL有 unsigned bigit，Halo没有
+            -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
             -- return 18446744073709551600 - ((0 - $1) << $2::pg_catalog.int4);
         end if;
     else
@@ -239,7 +239,7 @@ BEGIN
             end if;
         else
             raise EXCEPTION 'bigint out of range';
-            -- MySQL有 unsigned bigit，Halo没有
+            -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
             -- return 18446744073709551600 - ((0 - $1) << $2::pg_catalog.int4);
         end if;
     else
@@ -307,7 +307,7 @@ BEGIN
             end if;
         else
             raise EXCEPTION 'bigint out of range';
-            -- MySQL有 unsigned bigit，Halo没有
+            -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
             -- return 18446744073709551600 - ((0 - $1) << $2::pg_catalog.int4);
         end if;
     else
@@ -376,7 +376,7 @@ BEGIN
         else
             if 0 <= $2 then
                 raise EXCEPTION 'bigint out of range';
-                -- MySQL有 unsigned bigit，Halo没有
+                -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
                 -- return 18446744073709551600 - ((0 - $1) >> $2::pg_catalog.int4);
             else
                 return 0;
@@ -448,7 +448,7 @@ BEGIN
         else
             if 0 <= $2 then
                 raise EXCEPTION 'bigint out of range';
-                -- MySQL有 unsigned bigit，Halo没有
+                -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
                 -- return 18446744073709551600 - ((0 - $1) >> $2::pg_catalog.int4);
             else
                 return 0;
@@ -520,7 +520,7 @@ BEGIN
         else
             if 0 <= $2 then
                 raise EXCEPTION 'bigint out of range';
-                -- MySQL有 unsigned bigit，Halo没有
+                -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
                 -- return 18446744073709551600 - ((0 - $1) >> $2::pg_catalog.int4);
             else
                 return 0;

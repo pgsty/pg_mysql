@@ -6,11 +6,11 @@ user locks, protocol bytes and logical backups.
 
 ## Integrated MySQL protocol
 
-Use a disposable instance with matching OpenHalo kernel and aux_mysql 1.9:
+Use a disposable mimus instance with `pg_mysql` installed.
 
 ```sh
-MYSQL_USER=dbuser_mysql MYSQL_PASSWORD=fixture-password \
-  python3 tests/binary_fix/mysql_check.py --port 3792
+MYSQL_PWD=fixture-password \
+  python3 tests/binary_fix/mysql_check.py --user dbuser_mysql --port 3792
 ```
 
 The script creates a unique schema and removes it on exit. It tests text and raw
@@ -24,13 +24,15 @@ The dedicated MySQL general_ci/bin path uses linear KMP matching with memory
 proportional to the needle. Its generous five-second timeout detects the former
 quadratic/cubic behavior without requiring a microbenchmark threshold.
 
-## Private PostgreSQL module
+## Historical PostgreSQL 18 reference
 
-The standalone harness requires PG18 server headers/binaries, a C compiler,
-Python 3, flex, bison and Perl:
+To reproduce the `aux_mysql` 1.9 comparison, point `BINARY_FIX_READONLY_REPO`
+at the upstream kernel checkout at tag `v18.6.1`. The harness builds that
+checkout's parser, C sources and SQL into a private module. It requires PG18
+server headers and binaries, a C compiler, Python 3, flex, bison and Perl.
 
 ```sh
-BINARY_FIX_READONLY_REPO=/path/to/openhalo \
+BINARY_FIX_READONLY_REPO=/path/to/v18.6.1-checkout \
 PG_CONFIG=/path/to/pg18/bin/pg_config \
 BUILD_DIR=/tmp/aux-binary-check \
   tests/binary_fix/run.sh
@@ -47,8 +49,7 @@ MySQL grammar and actual prefix collation helper. Its shim supplies protocol,
 sql_mode and IGNORE flags. Tests verify input/output bytes, strict and lenient
 coercions, casts, comparison/index semantics, UTF-8/NUL operations, ICU behavior,
 libpq text/binary I/O and pg_dump/pg_restore identity. `refresh.sql` exercises
-catalog cache invalidation; the integrated `release_online_upgrade.py` separately
-checks a real connection across ALTER EXTENSION.
+catalog cache invalidation on an existing connection.
 
 The standalone harness covers the binary types in isolation. Exercise the listener
 and the executor and utility hooks against a disposable debug or release instance

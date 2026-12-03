@@ -109,7 +109,7 @@ RETURNS pg_catalog.text AS '$libdir/pg_mysql', 'mys_show_system_variable'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
 -- ---------------------------------------------------------------------------
--- mysql.getenv() (pg_mysql 1.4, openHalo issue 10) is only needed while the
+-- mysql.getenv() is only needed while the
 -- extension script fills @@datadir; it would expose the server's environment
 -- to every MySQL user.
 -- ---------------------------------------------------------------------------

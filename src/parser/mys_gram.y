@@ -79,7 +79,7 @@
 #include "utils/builtins.h"
 #include "utils/lsyscache.h"
 #include "mys_binary.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_proto.h"
 #include "miscadmin.h"
 
@@ -1852,7 +1852,7 @@ mysql_system_variable:
 
 mysql_set_charset:
 			charset_name        { $$ = $1; }
-			| DEFAULT           { $$ = pstrdup("halo_mysql_system_var_default"); }
+			| DEFAULT           { $$ = pstrdup(MYS_SYSVAR_DEFAULT_MARKER); }
 		;
 
 mysql_set_collation:
@@ -1866,7 +1866,7 @@ on_a_expr:
                 { 
                     if (IsA($1, SetToDefault))
                     {
-                        $$ = makeStringConst("halo_mysql_system_var_default", @1);
+                        $$ = makeStringConst(MYS_SYSVAR_DEFAULT_MARKER, @1);
                     }
                     else 
                     {
@@ -2476,7 +2476,7 @@ VariableShowStmt:
 			    {
                     ereport(ERROR,
                             (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-                             errmsg("Halo does not support 'show engine ** status'."),
+                             errmsg("PG_MySQL does not support SHOW ENGINE %s STATUS", $3),
                              parser_errposition(@1)));
                 }
             | SHOW PLUGINS
@@ -6535,8 +6535,8 @@ ConstraintElem:
 					Constraint *n = makeNode(Constraint);
 					n->contype = CONSTR_PRIMARY;
 					n->location = @1;
-                    // Mysql 主键名只能是"primary"，使用这种方法实现的话，Halo将会存在问题，
-                    // Halo约束与相关索引的名字相同，但索引的名字在同一个schema下唯一
+                    // MySQL 的主键名固定为 "primary"。在 mimus 中，约束与对应索引同名，
+                    // 而索引名在同一 schema 内必须唯一。
                     // n->conname = pstrdup("primary");
                     n->conname = $3;
                     //n->access_method = $4 != NULL ? $4 : $8;
@@ -18244,14 +18244,7 @@ a_expr:		c_expr									{ $$ = $1; }
 			| a_expr MOD a_expr
 				{ $$ = (Node *) mys_hexlit_operator(AEXPR_OP, "%", $1, $3, @2); }
 			| a_expr '^' a_expr
-				{
-				    $$ = (Node *) makeA_Expr(AEXPR_OP, list_make1(makeString("^#")), $1, $3, @2);
-					//$$ = (Node *) mys_hexlit_operator(AEXPR_OP, "^", $1, $3, @2);
-                    //ereport(ERROR,
-                    //        (errcode(ERRCODE_SYNTAX_ERROR),
-                    //         errmsg("Halo-MySQL does not support ^ operator"),
-                    //         parser_errposition(@2)));
-                }
+				{ $$ = (Node *) makeA_Expr(AEXPR_OP, list_make1(makeString("^#")), $1, $3, @2); }
 			| a_expr XOR a_expr               %prec Op
 				{ $$ = (Node *) makeA_Expr(AEXPR_OP, list_make1(makeString("^^")), $1, $3, @2); }
 			| a_expr '<' a_expr
@@ -18917,7 +18910,7 @@ b_expr:		c_expr
 				  //$$ = (Node *) mys_hexlit_operator(AEXPR_OP, "^", $1, $3, @2);
                   ereport(ERROR,
                           (errcode(ERRCODE_SYNTAX_ERROR),
-                           errmsg("Halo-MySQL does not support ^ operator"),
+                           errmsg("PG_MySQL does not support ^ in this context"),
                            parser_errposition(@2)));
                 }
 			| b_expr '<' b_expr
@@ -20197,7 +20190,7 @@ MathOp:		 '+'									{ $$ = "+"; }
                                                       //$$ = "^";
                                                       ereport(ERROR,
                                                               (errcode(ERRCODE_SYNTAX_ERROR),
-                                                               errmsg("Halo-MySQL does not support ^ operator"),
+                                                               errmsg("PG_MySQL does not support ^ in this context"),
                                                                parser_errposition(@1)));
                                                     }
 			| '<'									{ $$ = "<"; }
@@ -22527,8 +22520,7 @@ static Node *
 makeByteaStringConst(char *str, int location)
 {
 	/*
-	 * openHalo had a special A_Const value type for binary strings; PG18 has
-	 * none, so emit '\\x<hex>'::bytea.  The scanner delivers two shapes:
+	 * Represent the MySQL binary literal as '\\x<hex>'::bytea.  The scanner delivers two shapes:
 	 *	 _binary X'ABCD'  -> "xABCD" (odd digits: a leading 0, as in MySQL)
 	 *	 _binary '...'    -> 16 byte NUL padded decimal length + raw bytes
 	 *						 (escapes already processed, may contain NULs)
@@ -23667,7 +23659,7 @@ parsePartitionStrategy(char *strategy, int location, core_yyscan_t yyscanner)
 	return PARTITION_STRATEGY_LIST;		/* keep compiler quiet */
 }
 
-/* @name  ==>  mysql.get_user_var('name')   (openHalo transformUserVarRef) */
+/* @name  ==>  mysql.get_user_var('name') */
 static Node *
 makeUserVarRefCall(char *name, int location)
 {

@@ -43,13 +43,13 @@
 #include "utils/timestamp.h"
 #include "utils/timeout.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_parsenodes.h"
 
 /* sysvar_core.c: 0 = off, otherwise on */
 extern int	autoCommit;
 
-bool		halo_mysql_statement_rollback = true;
+bool		pg_mysql_statement_rollback = true;
 
 #define MYS_SAVEPOINT_NAME	"__pg_mysql_stmt"
 
@@ -421,7 +421,7 @@ mys_txn_apply(List *stmts, List **infos)
 		}
 
 		/* statement-level rollback point */
-		wrap = (in_block || autocommit_unknown) && halo_mysql_statement_rollback &&
+		wrap = (in_block || autocommit_unknown) && pg_mysql_statement_rollback &&
 			(kind == MYS_TXN_REGULAR || kind == MYS_TXN_NEUTRAL ||
 			 kind == MYS_TXN_SET_AUTOCOMMIT);
 		if (wrap)

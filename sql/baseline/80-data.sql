@@ -115,7 +115,7 @@ insert into mys_informa_schema.base_variables values('transaction_read_only', '0
 insert into mys_informa_schema.base_variables values('tx_isolation', 'REPEATABLE-READ', 'REPEATABLE-READ', 0, true, true, null, null, null);
 insert into mys_informa_schema.base_variables values('tx_read_only', '0', '0', 0, true, true, null, null, null);
 insert into mys_informa_schema.base_variables values('unique_checks', 'on', 'on', 0, true, true, null, null, null);
-insert into mys_informa_schema.base_variables values('version_comment', 'MySQL Server (GPL)', 'MySQL Server (GPL)', 0, true, true, null, null, null);
+insert into mys_informa_schema.base_variables values('version_comment', 'mimus', 'mimus', 0, true, false, null, null, null);
 insert into mys_informa_schema.base_variables values('wait_timeout', '28800', '20000', 0, true, true, null, null, null);
 insert into mys_informa_schema.base_variables values('innodb_default_row_format', '2', '2', 1, true, true, '0|1|2|3', 'redundant|compact|dynamic|compressed', 'redundant|compact|dynamic|compressed');
 insert into mys_informa_schema.base_variables values('innodb_file_format', '1', '1', 1, true, true, '0|1', 'Antelope|Barracuda', 'Antelope|Barracuda');
@@ -123,8 +123,6 @@ insert into mys_informa_schema.base_variables values('innodb_file_format_check',
 insert into mys_informa_schema.base_variables values('innodb_file_format_max', '0', '1', 1, true, true, '0|1', 'Antelope|Barracuda', 'Antelope|Barracuda');
 insert into mys_informa_schema.base_variables values('innodb_file_per_table', '1', '1', 1, true, true, '0|1', '0|1', 'OFF|ON');
 insert into mys_informa_schema.base_variables values('collation_database', 'utf8mb4_general_ci', 'utf8mb4_general_ci', 0, true, true, null, null, null);
-INSERT INTO mys_informa_schema.base_variables VALUES ('datadir', '/data/halo/', '/data/halo/', 0, true, false, null, null, null);
-insert into mys_informa_schema.base_variables values('halo_mysql_dummy_stmt_return_ok', '1', '1', 0, true, true, '0|1', '0|1', '0|1');
 insert into mys_informa_schema.base_variables values('have_query_cache', '1', '1', 1, true, false, '0|1', 'NO|YES', 'NO|YES');
 insert into mys_informa_schema.base_variables values('automatic_sp_privileges', '1', '1', 1, true, true, '0|1', '0|1', 'OFF|ON');
 insert into mys_informa_schema.base_variables values('check_proxy_users', '0', '0', 1, true, true, '0|1', '0|1', 'OFF|ON');
@@ -153,7 +151,6 @@ insert into mys_informa_schema.base_variables values('binlog_rows_query_log_even
 insert into mys_informa_schema.base_variables values('binlog_stmt_cache_size', '32768', '32768', 0, true, true, null, null, null);
 insert into mys_informa_schema.base_variables values('character_set_filesystem', '0', '0', 1, true, true, '0|1|2', 'binary|utf8|ascii', 'binary|utf8|ascii');
 insert into mys_informa_schema.base_variables values('character_set_system', '1', '1', 1, true, true, '0|1|2', 'binary|utf8|ascii', 'binary|utf8|ascii');
-INSERT INTO mys_informa_schema.base_variables VALUES('character_sets_dir', '/data/halo/', '/data/halo/', 0, true, false, null, null, null);
 insert into mys_informa_schema.base_variables values('delay_key_write', '0', '0', 1, true, true, '0|1|2', 'ON|OFF|ALL', 'ON|OFF|ALL');
 insert into mys_informa_schema.base_variables values('div_precision_increment', '4', '4', 0, true, true, null, null, null);
 insert into mys_informa_schema.base_variables values('end_markers_in_json', '0', '0', 1, true, true, '0|1', '0|1', 'OFF|ON');
@@ -221,16 +218,12 @@ insert into mys_informa_schema.base_variables values('query_prealloc_size', '819
 insert into mys_informa_schema.base_variables values('preload_buffer_size', '32768', '32768', 0, true, true, null, null, null);
 insert into mys_informa_schema.base_variables values('innodb_lock_wait_timeout', '50', '50', 0, true, true, null, null, null);
 
-DELETE FROM mys_informa_schema.base_variables WHERE variable_name = 'datadir';
-DELETE FROM mys_informa_schema.base_variables WHERE variable_name = 'character_sets_dir';
 INSERT INTO mys_informa_schema.base_variables VALUES ('datadir', mysql.getenv('PGDATA'), mysql.getenv('PGDATA'), 0, true, false, null, null, null);
 INSERT INTO mys_informa_schema.base_variables VALUES ('character_sets_dir', mysql.getenv('PGDATA'), mysql.getenv('PGDATA'), 0, true, false, null, null, null);
 
--- openHalo answered @@version in its protocol adapter from the
--- mysql.halo_mysql_version setting; sysvar_core.c does the same, the row
--- only makes the variable known to the system variable machinery.
+-- SHOW enumerates this row; the value is read from the live compatibility setting.
 INSERT INTO mys_informa_schema.base_variables
     (variable_name, def_value, conf_value, sess_global_type, sess_def_val_from_global, is_read_write)
-VALUES ('version', coalesce(current_setting('mysql.halo_mysql_version', true), '5.7.32-log'),
-        coalesce(current_setting('mysql.halo_mysql_version', true), '5.7.32-log'), 0, true, false)
+VALUES ('version', current_setting('mysql.compat_version'),
+        current_setting('mysql.compat_version'), 0, true, false)
 ON CONFLICT (variable_name) DO NOTHING;

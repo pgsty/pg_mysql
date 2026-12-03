@@ -1,4 +1,4 @@
-module halo_mysql_drivertest
+module pg_mysql_drivertest
 
 go 1.27.3
 

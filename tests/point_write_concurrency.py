@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Deterministic unique-key write races; PyMySQL and psycopg2.
 
-Use disposable OpenHalo fixtures with PG*/MYSQL_* connection variables.
+Use disposable mimus fixtures with PG*/MYSQL_* connection variables.
 --reference runs the portable cases against MySQL 5.7 (INNODB_LOCK_WAITS).
 Waits are observed in the lock catalog, not inferred from a fixed sleep.
 """

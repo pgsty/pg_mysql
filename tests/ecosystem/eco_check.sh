@@ -3,14 +3,14 @@
 # Ecosystem check: load the stock PG 18 builds of common extensions (PGDG / Pigsty
 # RPMs installed under /usr/pgsql-18, i.e. compiled against official PG 18
 # headers) into another kernel's install, unchanged, and smoke-test each one in
-# a fresh instance.  Run inside the ohdev container.
+# a fresh instance.  Run inside the mimus-dev container.
 #
 #   eco_check.sh <name> <kernel prefix> <port> [extensions...]
 #   e.g. eco_check.sh unified /root/unified/inst-unified 5600
 #
 # The kernel prefix is copied to $ECO_ROOT/<name> (default /root/eco; the
 # original is not touched).  ECO_PRELOAD is preloaded in addition to what an
-# extension needs (OpenHalo 18: ECO_PRELOAD=pg_mysql, its default setup).
+# extension needs (PG18 MySQL fixture: ECO_PRELOAD=pg_mysql).
 # Prints one line per extension: PASS, FAIL (first error) or CRASH.
 set -u
 NAME=$1 SRC=$2 PORT=$3

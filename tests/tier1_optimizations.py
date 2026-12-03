@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Deterministic regression & benchmark suite for OpenHalo 19.0.0 Tier-1 optimizations.
+"""Deterministic regression & benchmark suite for PG_MySQL Tier-1 optimizations.
 
 Covers:
-  1-A: openhalo_version.h relocation + stored INSERT IGNORE in CREATE RULE / BEGIN ATOMIC
+  1-A: stored INSERT IGNORE in CREATE RULE / BEGIN ATOMIC
   1-B: Retained analyzer ACL defense against spoofed RETURNING aliases & named arbiters
   1-C: Dynamic default log_lock_waits = off for MySQL 50ms waits + unlogged mysql_prefix metapage
   1-D: Native CachedPlan fast path for COM_STMT_PREPARE / EXECUTE + QPS speedup benchmark
@@ -319,15 +319,9 @@ def wait_blocked(pg, pid, pending, timeout=5.0):
     raise AssertionError(f'pid {pid} never entered lock wait')
 
 
-def test_1a_1b_version_serialization_and_acl(pg, schema):
-    extension_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    assert os.path.isfile(os.path.join(extension_root, 'src', 'openhalo_version.h'))
-
-    assert query(pg, 'SHOW openhalo.version') == [('19.0.0',)]
+def test_1a_1b_serialization_and_acl(pg, schema):
     my = my_conn(database=schema)
     try:
-        ver_comment = query(my, 'SELECT @@version_comment')[0][0]
-        assert '19.0.0' in ver_comment, ver_comment
         # Stored INSERT IGNORE inside SQL-body function & rule must round-trip catalog serialization
         query(my, 'CREATE TABLE rule_src(id INT PRIMARY KEY, v INT)')
         query(my, 'CREATE TABLE rule_dst(id INT PRIMARY KEY, v INT)')
@@ -397,7 +391,7 @@ def test_1a_1b_version_serialization_and_acl(pg, schema):
         query(pg, f'DROP TABLE IF EXISTS {schema}.acl_t CASCADE')
         query(pg, f'REVOKE ALL ON SCHEMA {schema} FROM {role}')
         query(pg, f'DROP ROLE IF EXISTS {role}')
-    print('PASS 1-A & 1-B: openhalo_version relocated, stored INSERT IGNORE round-trips, spoofed RETURNING blocked', flush=True)
+    print('PASS 1-A & 1-B: stored INSERT IGNORE round-trips, spoofed RETURNING blocked', flush=True)
 
 
 def test_1c_log_lock_waits_and_prefix_metapage(pg, schema):
@@ -508,7 +502,7 @@ def test_1c_log_lock_waits_and_prefix_metapage(pg, schema):
         # resets cleanly from INIT_FORKNUM (btm_allequalimage == 0) and accepts new writes & scans!
         pgbin = os.getenv('PGBIN')
         if pgbin and os.path.exists(os.path.join(pgbin, 'initdb')):
-            tmp_dir = tempfile.mkdtemp(prefix='openhalo_unlogged_crash_')
+            tmp_dir = tempfile.mkdtemp(prefix='pg_mysql_unlogged_crash_')
             try:
                 with socket.socket() as s1, socket.socket() as s2:
                     s1.bind(('127.0.0.1', 0))
@@ -1508,7 +1502,7 @@ def main():
         finally:
             my_init.close()
 
-        test_1a_1b_version_serialization_and_acl(pg, schema)
+        test_1a_1b_serialization_and_acl(pg, schema)
         test_1c_log_lock_waits_and_prefix_metapage(pg, schema)
         test_1d_prepared_cached_plan_fastpath_and_benchmark(pg, schema)
         test_1e_partitioned_current_read(pg, schema)

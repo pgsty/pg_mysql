@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Final 1.9 review regressions: values, row identity and wire metadata.
+"""pg_mysql regressions for values, row identity and wire metadata.
 
-Run against an isolated 1.9 instance and MySQL 5.7, never a shared application
+Run against an isolated pg_mysql instance and MySQL 5.7, never a shared application
 schema. Uses the same environment and unique-schema cleanup as route_a.py.
 """
 import argparse
@@ -60,7 +60,7 @@ class ReleaseChecks(Checks):
         # DECIMAL, FLOAT/DOUBLE and binary strings ('1'/'0' bytes, BINARY
         # zero-padded) also take predicates and IF(), not only literals.
         for mode in ('', 'STRICT_TRANS_TABLES'):
-            for session in (self.oh, self.my):
+            for session in (self.target, self.my):
                 session.q("SET sql_mode='"+mode+"'")
             self.both('CREATE TABLE ba(id INT PRIMARY KEY,i INT,b BOOL,d DECIMAL(6,2),f DOUBLE,'
                       'v VARCHAR(20),c CHAR(4),t TEXT,fl FLOAT,du DECIMAL(6,2) UNSIGNED,'
@@ -87,7 +87,7 @@ class ReleaseChecks(Checks):
                     self.both(statement)
                     self.both('SELECT id,k,note FROM bk ORDER BY id')
                 self.both('DROP TABLE bk')
-        for session in (self.oh, self.my):
+        for session in (self.target, self.my):
             session.q("SET sql_mode=''")
         self.both('CREATE TABLE bg(id INT PRIMARY KEY,g VARCHAR(20) AS(id=1) STORED,'
                   'h TEXT AS(IF(id=1,TRUE,FALSE)) STORED,c CHAR(4) AS(id>1) VIRTUAL,'
@@ -111,7 +111,7 @@ class ReleaseChecks(Checks):
 
     def boolean_defaults(self):
         for mode in ('', 'STRICT_TRANS_TABLES'):
-            for session in (self.oh, self.my):
+            for session in (self.target, self.my):
                 session.q("SET sql_mode='"+mode+"'")
             for typ in ('VARCHAR(20)', 'CHAR(1)'):
                 self.both('CREATE TABLE bd(id INT PRIMARY KEY,t '+typ+' DEFAULT TRUE,'
@@ -126,8 +126,8 @@ class ReleaseChecks(Checks):
                 self.both('INSERT INTO bd_like(id) VALUES(1)')
                 self.both('SELECT t,f,q FROM bd_like')
                 self.both('DROP TABLE bd_like')
-                # Replay OpenHalo's SHOW CREATE on both engines.
-                ddl = self.oh.q('SHOW CREATE TABLE bd')[0][1]
+                # Replay PG_MySQL SHOW CREATE on both engines.
+                ddl = self.target.q('SHOW CREATE TABLE bd')[0][1]
                 self.both('DROP TABLE bd')
                 self.both(ddl)
                 self.both('INSERT INTO bd(id) VALUES(1)')
@@ -162,13 +162,13 @@ class ReleaseChecks(Checks):
         # PG creates the same implicit bool->varchar defaults left by 1.5.
         # Merely fixing MySQL CREATE TABLE would leave these writes corrupt.
         pg = psycopg2.connect(host=os.getenv('PGHOST','/tmp'),
-                             port=os.getenv('PGPORT',str(self.oh.conn.port+2000)),
+                             port=os.getenv('PGPORT',str(self.target.conn.port+2000)),
                              user=os.getenv('PGUSER','postgres'),dbname=os.getenv('PGDATABASE','postgres'),
                              password=os.getenv('PGPASSWORD','Mysql.123'))
         pg.autocommit = True
         try:
             for mode in ('', 'STRICT_TRANS_TABLES'):
-                for session in (self.oh, self.my):
+                for session in (self.target, self.my):
                     session.q("SET sql_mode='"+mode+"'")
                 for truth, seed, value in (('TRUE','true','1'),('FALSE','false','0')):
                     with pg.cursor() as c:
@@ -216,14 +216,14 @@ class ReleaseChecks(Checks):
                         assert self.both('SELECT id,k,note FROM bd')[0] == ((i,value,'prepared'),)
                     self.both('DEALLOCATE PREPARE bd_ins')
                     self.both('DELETE FROM bd')
-                    for session in (self.oh, self.my):
+                    for session in (self.target, self.my):
                         assert session.execute_u64('INSERT INTO bd(id) VALUES(?)',42) == ((),())
                     self.both('SELECT id,k FROM bd')
                     self.both('DELETE FROM bd')
                     self.both('INSERT INTO bd(id) SELECT 1')
                     self.both('UPDATE bd SET k=DEFAULT WHERE id=1')
                     self.both('SELECT id,k FROM bd')
-                    ddl = self.oh.q('SHOW CREATE TABLE bd')[0][1]
+                    ddl = self.target.q('SHOW CREATE TABLE bd')[0][1]
                     self.both('DROP TABLE bd')
                     self.both(ddl)
                     self.both('INSERT INTO bd(id) VALUES(1)')
@@ -231,7 +231,7 @@ class ReleaseChecks(Checks):
                     self.both('DROP TABLE bd')
             self.both("SET sql_mode=''")
         finally:
-            self.oh.q('ROLLBACK')
+            self.target.q('ROLLBACK')
             self.my.q('ROLLBACK')
             pg.close()
 
@@ -287,14 +287,14 @@ class ReleaseChecks(Checks):
             assert self.both(query)[0] == (expected,), (statement,expected)
         for spelling in ('CHARACTER SET','CHARSET'):
             for value in ('utf8', "'utf8mb4'", 'DEFAULT'):
-                for session in (self.oh,self.my):
+                for session in (self.target,self.my):
                     defaults = session.q('SELECT @@character_set_database,@@collation_database,@@global.character_set_server')[0]
                     result = session.result('SET '+spelling+' '+value)
                     assert result == ((),()), (spelling,value,result)
                     charset = defaults[2] if value == 'DEFAULT' else value.strip("'")
                     assert session.q(query) == ((charset,charset,defaults[0],defaults[1]),)
                     self.count += 1
-        for session in (self.oh,self.my):
+        for session in (self.target,self.my):
             defaults = session.q('SELECT @@global.character_set_server,@@global.collation_server')[0]
             assert session.result('SET NAMES DEFAULT') == ((),())
             assert session.q(query) == ((defaults[0],)*3+(defaults[1],),)
@@ -303,13 +303,13 @@ class ReleaseChecks(Checks):
         self.both("SELECT HEX('é中'),@@character_set_connection,@@collation_connection")
         # Non-UTF8 encoding and locale mapping is explicit; no false claim of
         # transcoding, and literal-collation propagation remains deferred.
-        assert self.oh.result('SET NAMES latin1 COLLATE latin1_swedish_ci') == ((),(1105,1105))
-        assert self.oh.q(query) == (('utf8mb4','utf8mb4','utf8mb4','utf8mb4_general_ci'),)
+        assert self.target.result('SET NAMES latin1 COLLATE latin1_swedish_ci') == ((),(1105,1105))
+        assert self.target.q(query) == (('utf8mb4','utf8mb4','utf8mb4','utf8mb4_general_ci'),)
         self.count += 1
         for requested, effective in (('utf8mb4_unicode_ci','utf8mb4_general_ci'),
                                      ('latin2_czech_cs','utf8mb4_bin')):
-            assert self.oh.result('SET NAMES utf8mb4 COLLATE '+requested) == ((),(1105,))
-            assert self.oh.q(query) == (('utf8mb4','utf8mb4','utf8mb4',effective),)
+            assert self.target.result('SET NAMES utf8mb4 COLLATE '+requested) == ((),(1105,))
+            assert self.target.q(query) == (('utf8mb4','utf8mb4','utf8mb4',effective),)
             self.count += 1
         self.both('SET NAMES utf8mb4')
 
@@ -324,7 +324,7 @@ class ReleaseChecks(Checks):
         self.both('SELECT id,g,HEX(g),h,HEX(h),b,HEX(b) FROM generated_strings ORDER BY id')
         statement = ('CREATE TABLE bad_generated(id INT,c CHAR(5),g VARCHAR(20) '
                      'AS(IF(id>1,c,CONCAT(RAND()))) STORED)')
-        for session in (self.oh,self.my):
+        for session in (self.target,self.my):
             assert session.result(statement) == ('error',3102)
         self.count += 1
         self.both('DROP TABLE generated_strings')
@@ -338,8 +338,8 @@ class ReleaseChecks(Checks):
             session.q(query)
             return [(f.type_code,f.charsetnr) for f in session.conn._result.fields]
         expected = [(254,45),(253,45),(252,45),(252,63),(254,63),(253,63)]
-        assert fields(self.my) == fields(self.oh) == expected
-        for session in (self.oh,self.my):
+        assert fields(self.my) == fields(self.target) == expected
+        for session in (self.target,self.my):
             c = session.conn
             c._execute_command(0x16,query.encode())
             packet = c._read_packet().get_all_data()
@@ -363,8 +363,8 @@ class ReleaseChecks(Checks):
         self.both('DROP TABLE wire')
 
     def overflow_atomicity(self, port):
-        self.oh.q('CREATE TABLE atomic_u(id INT PRIMARY KEY,u BIGINT UNSIGNED UNIQUE,v VARCHAR(20))')
-        self.oh.q('CREATE TABLE audit_u(id INT)')
+        self.target.q('CREATE TABLE atomic_u(id INT PRIMARY KEY,u BIGINT UNSIGNED UNIQUE,v VARCHAR(20))')
+        self.target.q('CREATE TABLE audit_u(id INT)')
         pg = psycopg2.connect(host=os.getenv('PGHOST','/tmp'),port=os.getenv('PGPORT',str(port+2000)),
                              user=os.getenv('PGUSER','postgres'),dbname=os.getenv('PGDATABASE','postgres'),
                              password=os.getenv('PGPASSWORD','Mysql.123'))
@@ -376,25 +376,25 @@ class ReleaseChecks(Checks):
                         pgsql.Identifier(self.schema),pgsql.Identifier(self.schema)))
                 c.execute(pgsql.SQL('CREATE TRIGGER audit_insert AFTER INSERT ON {}.atomic_u FOR EACH ROW '
                     'EXECUTE FUNCTION {}.audit_insert()').format(pgsql.Identifier(self.schema),pgsql.Identifier(self.schema)))
-            self.oh.q("INSERT INTO atomic_u VALUES(1,9223372036854775807,'original')")
-            self.oh.q('BEGIN')
-            self.oh.q("INSERT INTO atomic_u VALUES(2,2,'prior')")
+            self.target.q("INSERT INTO atomic_u VALUES(1,9223372036854775807,'original')")
+            self.target.q('BEGIN')
+            self.target.q("INSERT INTO atomic_u VALUES(2,2,'prior')")
             for statement in (
                 "INSERT INTO atomic_u VALUES(3,3,'partial'),(4,18446744073709551616,'overflow')",
                 "INSERT IGNORE INTO atomic_u VALUES(3,3,'partial'),(4,18446744073709551616,'overflow')",
                 "REPLACE INTO atomic_u VALUES(3,3,'partial'),(4,18446744073709551616,'overflow')",
                 "INSERT INTO atomic_u VALUES(3,3,'partial'),(4,18446744073709551616,'overflow') ON DUPLICATE KEY UPDATE v=VALUES(v)",
             ):
-                assert self.oh.result(statement) == ('error',1264), statement
-                assert self.oh.q('SELECT id,u,v FROM atomic_u ORDER BY id') == ((1,9223372036854775807,'original'),(2,2,'prior'))
-                assert self.oh.q('SELECT id FROM audit_u ORDER BY id') == ((1,),(2,))
+                assert self.target.result(statement) == ('error',1264), statement
+                assert self.target.q('SELECT id,u,v FROM atomic_u ORDER BY id') == ((1,9223372036854775807,'original'),(2,2,'prior'))
+                assert self.target.q('SELECT id FROM audit_u ORDER BY id') == ((1,),(2,))
                 self.count += 1
-            self.oh.q("INSERT INTO atomic_u VALUES(5,5,'after')")
-            self.oh.q('COMMIT')
-            assert self.oh.q('SELECT id FROM atomic_u ORDER BY id') == ((1,),(2,),(5,))
-            assert self.oh.q('SELECT id FROM audit_u ORDER BY id') == ((1,),(2,),(5,))
+            self.target.q("INSERT INTO atomic_u VALUES(5,5,'after')")
+            self.target.q('COMMIT')
+            assert self.target.q('SELECT id FROM atomic_u ORDER BY id') == ((1,),(2,),(5,))
+            assert self.target.q('SELECT id FROM audit_u ORDER BY id') == ((1,),(2,),(5,))
         finally:
-            self.oh.q('ROLLBACK')
+            self.target.q('ROLLBACK')
             pg.close()
 
 

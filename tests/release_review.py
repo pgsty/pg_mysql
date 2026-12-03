@@ -74,20 +74,17 @@ def main():
     try:
         query(admin, f"CREATE SCHEMA {SCHEMA}")
         query(client, f"USE {SCHEMA}")
-        assert query(admin, "SHOW openhalo.version") == [("19.0.0",)]
-        assert query(admin, "SHOW server_version_num") == [("190000",)]
         assert query(admin, "SELECT extversion FROM pg_extension WHERE extname='pg_mysql'") == [("1.0",)]
-        compatibility = query(admin, "SHOW mysql.halo_mysql_version")[0][0]
+        compatibility = query(admin, "SHOW mysql.compat_version")[0][0]
         assert client.get_server_info() == compatibility
         assert query(client, "SELECT VERSION(),@@version") == ((compatibility, compatibility),)
-        rejected(admin, "SET openhalo.version='spoofed'")
-        comment = "OpenHalo 19.0.0 (PostgreSQL 19.0)"
+        comment = "mimus"
         for scope in ("", "GLOBAL ", "SESSION "):
             assert query(client, f"SHOW {scope}VARIABLES LIKE 'version_comment'") == (("version_comment", comment),)
             for name in ("version", "version_comment"):
                 wire_rejected(client, f"SET {scope}{name}='spoofed'", 1238, "HY000")
         assert query(client, "SELECT @@version_comment,@@GLOBAL.version_comment") == ((comment, comment),)
-        print("PASS product/kernel/extension identity and read-only version variables", flush=True)
+        print("PASS extension version and read-only MySQL compatibility variables", flush=True)
 
         query(admin, f"CREATE ROLE {ROLE} LOGIN PASSWORD '{PASSWORD}'")
         for tls in (False, False, True):

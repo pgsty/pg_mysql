@@ -4,18 +4,16 @@
  *	  Raw parse tree rewriting between the MySQL grammar and the stock
  *	  PostgreSQL 19 analyzer.
  *
- * openHalo implemented MySQL semantics inside a forked copy of the PG14
- * analyzer (mys_analyze.c, mys_parse_utilcmd.c, ...).  PG18 offers no
- * analyzer hooks, so pg_mysql rewrites the raw parse tree instead, right
- * after parsing (exec_simple_query parses inside a transaction, so catalog
- * lookups are allowed here):
+ * PG_MySQL rewrites the raw parse tree immediately after parsing.
+ * exec_simple_query parses inside a transaction, so catalog lookups are
+ * allowed here:
  *
  *	- SET ... / SELECT ... INTO @var   -> SELECT of setter functions, no result
  *	- CREATE TABLE: AUTO_INCREMENT, inline KEY, column/table COMMENT, table
  *	  options (ENGINE, CHARSET, AUTO_INCREMENT=, COMMENT=)
  *	- INSERT ... ON DUPLICATE KEY UPDATE / REPLACE: infer the arbiter index
  *	- INSERT into AUTO_INCREMENT tables: hidden RETURNING to feed
- *	  LAST_INSERT_ID() and the OK packet (same trick as openHalo)
+ *	  LAST_INSERT_ID() and the OK packet
  *
  *
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
@@ -55,7 +53,7 @@
 #include "utils/rel.h"
 #include "utils/syscache.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_prefix.h"
 #include "mys_parsenodes.h"
 
@@ -308,7 +306,7 @@ rewrite_select_into_vars(SelectStmt *sel)
  */
 
 /* GUC mysql.default_collation: collation of string columns without COLLATE */
-char	   *halo_mysql_default_collation = NULL;
+char	   *pg_mysql_default_collation = NULL;
 
 /* Scratch list for the raw statement currently being rewritten. Ownership
  * moves to its MysStmtInfo before rewriting the next statement. */
@@ -410,8 +408,8 @@ mapped_collation(const char *requested, bool rewriting)
 		(pg_strcasecmp(requested, "utf8_bin") == 0 ||
 		 pg_strcasecmp(requested, "utf8mb4_bin") == 0);
 
-	/* New binaries can precede the 1.9 SQL installation. The old ICU
-	 * collations are fallbacks too, even for a normally exact MySQL name. */
+	/* If the MySQL collation is absent, even an exact name uses the ICU
+	 * fallback and warrants a warning. */
 	if (!exact || strcmp(actual, ci ? "utf8mb4_general_ci" : "utf8mb4_bin") != 0)
 		collation_warning(requested, actual, rewriting);
 	return actual;
@@ -509,8 +507,8 @@ mys_rectify_column_collation(ColumnDef *col, const char *table_collation,
 static const char *
 table_collation_name(List *options)
 {
-	const char *name = halo_mysql_default_collation && halo_mysql_default_collation[0] ?
-		halo_mysql_default_collation : "default";
+	const char *name = pg_mysql_default_collation && pg_mysql_default_collation[0] ?
+		pg_mysql_default_collation : "default";
 
 	foreach_node(DefElem, d, options)
 	{
@@ -749,8 +747,8 @@ key_column_type(const char *name, List *coldefs, Oid relid, Oid *typid, int32 *t
 }
 
 /*
- * Legacy expression-index description, retained for reading pre-1.9 indexes.
- * With the 1.9 SQL installed, new DDL uses mysql_prefix on original columns.
+ * Legacy expression-index description, retained for reading existing indexes.
+ * When available, new DDL uses mysql_prefix on original columns.
  */
 static Node *
 prefix_expr(const char *column, bool bytes, int length, bool digest)
@@ -773,7 +771,7 @@ prefix_expr(const char *column, bool bytes, int length, bool digest)
 
 /* Until the SQL upgrade installs the AM and every required opclass, preserve
  * the previous release's storage strategy and warnings. This compatibility
- * path is not a repair or migration of pre-1.9 indexes. */
+ * path leaves existing expression indexes in place. */
 static char *
 legacy_prefix_key_parts(List **params, bool unique, bool primary, char **access_method,
 				 Oid relid, List *coldefs)
@@ -980,7 +978,7 @@ prefix_column_constraint(ColumnDef *col, Constraint *constraint)
 }
 
 /*
- * A legacy key part (before 1.9): pg_catalog.left(col, n) or
+ * A legacy key part: pg_catalog.left(col, n) or
  * pg_catalog.substr(col, 1, n) of an index expression, or its md5()
  * (*digest).
  */
@@ -1034,7 +1032,7 @@ mys_index_prefix(Node *expr, AttrNumber *attnum, int *length, bool *bytes, bool 
  * the name is taken), make it unique in the schema, and mys_key_name()
  * strips them.  The name alone tells the key's MySQL name, so it survives
  * pg_dump, pg_upgrade and RENAME TABLE without metadata.  An index without
- * the suffix (created in PostgreSQL, or by pg_mysql before 1.8) is known to
+ * the suffix (for example, one created in PostgreSQL) is known to
  * MySQL by its PostgreSQL name, a primary key as PRIMARY.  Key names compare
  * case-insensitively, as in MySQL; a key longer than 54 bytes is shortened.
  * ----------------------------------------------------------------
@@ -1478,9 +1476,8 @@ make_index_stmt(RangeVar *rel, Constraint *c)
 }
 
 /*
- * The MySQL grammar stores PRIMARY KEY / UNIQUE columns as IndexElem nodes
- * (openHalo taught transformIndexConstraint about that); stock PG wants a
- * list of column names.  Returns false if the constraint was turned into a
+ * The MySQL grammar stores PRIMARY KEY / UNIQUE columns as IndexElem nodes.
+ * PostgreSQL expects a list of column names.  Returns false if the constraint was turned into a
  * separate unique index (expression keys), which is appended to *indexes.
  */
 static bool
@@ -2615,7 +2612,7 @@ mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string, List **infos)
 		}
 		rs->stmt = mys_rewrite_show_create(rs->stmt);
 
-		if (mys_is_mysql_session() && halo_mysql_parser == MYS_PARSER_MYSQL)
+		if (mys_is_mysql_session() && pg_mysql_parser == MYS_PARSER_MYSQL)
 		{
 			if (IsA(rs->stmt, DoStmt) && ((DoStmt *) rs->stmt)->args != NIL &&
 				strcmp(linitial_node(DefElem, ((DoStmt *) rs->stmt)->args)->defname,

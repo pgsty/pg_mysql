@@ -363,7 +363,7 @@ CREATE FUNCTION mysql.unhex(bytea) RETURNS bytea
 CREATE FUNCTION mysql.unhex(int8) RETURNS bytea
     LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.unhex($1::pg_catalog.text)';
 
--- Hand-written 1.8 -> 1.9 fragment. Append after the 1.8 binary objects.
+-- Length-aware binary types depend on the binary objects above.
 -- Do not drop the old binary/varbinary domains: existing dependencies survive.
 -- Extension scripts must use PostgreSQL concatenation, not MySQL's || (OR).
 SET LOCAL search_path = pg_catalog, mysql, public;

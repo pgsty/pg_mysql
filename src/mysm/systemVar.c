@@ -12,7 +12,7 @@
 
 #include "postgres.h"
 #include "mysm_compat.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 #include "adapter/mysql/systemVar.h"
 #include "fmgr.h"
@@ -45,7 +45,7 @@ set_connection_charset(FunctionCallInfo fcinfo, bool names)
 	bool		binary;
 	size_t		len;
 
-	if (strcmp(charset, "halo_mysql_system_var_default") == 0)
+	if (strcmp(charset, MYS_SYSVAR_DEFAULT_MARKER) == 0)
 	{
 		pfree(charset);
 		getSystemVariableValueForSelect("character_set_server", false, &charset);

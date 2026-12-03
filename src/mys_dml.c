@@ -8,7 +8,7 @@
 #include "postgres.h"
 #include "executor/tuptable.h"
 #include "utils/datum.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 uint64
 mys_upsert_row(TupleTableSlot *oldslot, TupleTableSlot *newslot, uint64 deleted)

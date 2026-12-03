@@ -85,7 +85,7 @@ func stmt() {
 	mustExec(`create table gps (id bigint not null auto_increment primary key, i int, u bigint unsigned,
 		f float, d double, n decimal(12,4), v varchar(64), b varbinary(16), dt datetime(6), dd date,
 		tm time, ok tinyint(1))`)
-	// bigint unsigned is an int8 domain in openHalo's type mapping, so values
+	// bigint unsigned is an int8 domain in the PG_MySQL type mapping, so values
 	// above 2^63-1 are out of range (also over COM_QUERY): a known gap.
 	ts := time.Date(2024, 2, 29, 13, 45, 1, 123456000, time.UTC)
 	r := mustExec("insert into gps (i, u, f, d, n, v, b, dt, dd, tm, ok) values (?,?,?,?,?,?,?,?,?,?,?)",

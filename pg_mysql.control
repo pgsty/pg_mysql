@@ -1,5 +1,5 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-comment = 'MySQL wire protocol and dialect for PostgreSQL 19+'
+comment = 'MySQL wire protocol and SQL dialect for mimus'
 default_version = '1.0'
 module_pathname = '$libdir/pg_mysql'
 relocatable = false

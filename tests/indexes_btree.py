@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Integrated 1.9 index routing, ORDER BY/LIMIT and prefix concurrency checks.
+"""pg_mysql index routing, ORDER BY/LIMIT and prefix concurrency checks.
 
 Needs pymysql and psycopg2. MYSQL_PORT/PGPORT default to 3790/5790;
 MYSQL_HOST/PGHOST and MYSQL_USER/MYSQL_PASSWORD override the connection.
 Creates one unique review_fix_* schema, drops it in finally, changes no
-global settings and writes no artifacts. Run inside ohdev with python3 stdin.
+global settings and writes no artifacts. Run inside mimus-dev with python3 stdin.
 """
 import concurrent.futures
 import json

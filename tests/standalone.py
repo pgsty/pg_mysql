@@ -7,8 +7,95 @@ import secrets
 import socket
 import subprocess
 import tempfile
+import time
 
 import pymysql
+
+from point_write_concurrency import Prepared
+
+
+def check_compat_version(psql, connect, data):
+    # covers: SPEC-004/AC-4, SPEC-004/AC-5
+    def reload_as(cur, version):
+        psql(f"ALTER SYSTEM SET mysql.compat_version = '{version}'")
+        psql("SELECT pg_reload_conf()")
+        deadline = time.monotonic() + 10
+        while True:
+            cur.execute("SELECT @@version")
+            if cur.fetchone() == (version,):
+                return
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"MySQL session did not see compatibility version {version}")
+            time.sleep(0.05)
+
+    def expect_reprepare(execute, *args):
+        try:
+            execute(*args)
+        except pymysql.MySQLError as error:
+            assert error.args[0] == 1615, error
+        else:
+            raise AssertionError("EXECUTE used a stale parameter layout")
+
+    assert psql("SELECT provolatile FROM pg_proc WHERE oid = 'mysql.version()'::regprocedure") == "s"
+    with connect("wire_reader") as reader, reader.cursor() as cur:
+        assert (reader.get_server_info(), reader.server_language) == ("5.7.32-log", 45)
+        cur.execute("PREPARE v FROM 'SELECT VERSION(), @@version, @@version_comment, 1 /*!80000 + 1 */'")
+        cur.execute("EXECUTE v")
+        assert cur.fetchone() == ("5.7.32-log", "5.7.32-log", "mimus", 1)
+        prepare = "PREPARE p FROM 'SELECT ? /*!80000 + ? */'"
+        cur.execute("SET @a=3, @b=7")
+        cur.execute(prepare)
+        cur.execute("EXECUTE p USING @a")
+        assert cur.fetchone() == (3,)
+
+        reload_as(cur, "10.0.1")
+        expect_reprepare(cur.execute, "EXECUTE p USING @a")
+        cur.execute(prepare)
+        cur.execute("EXECUTE p USING @a,@b")
+        assert cur.fetchone() == (10,)
+        binary = Prepared(reader, "SET @probe=1 /*!80000 + ? */")
+        binary.execute(7)
+        cur.execute("SELECT @probe + 0")
+        assert cur.fetchone() == (8,)
+        cur.execute("EXECUTE v")
+        assert cur.fetchone() == ("10.0.1", "10.0.1", "mimus", 2)
+        for scope in ("", "GLOBAL ", "SESSION "):
+            cur.execute(f"SHOW {scope}VARIABLES LIKE 'version'")
+            assert cur.fetchall() == (("version", "10.0.1"),)
+            cur.execute(f"SHOW {scope}VARIABLES LIKE 'version_comment'")
+            assert cur.fetchall() == (("version_comment", "mimus"),)
+
+        # Reload an invalid value after the valid ALTER SYSTEM entry. A new
+        # connection must inherit the previous setting from the postmaster.
+        with (data / "postgresql.auto.conf").open("a") as f:
+            f.write("\nmysql.compat_version = '8.x'\n")
+        loaded_at = psql("SELECT pg_conf_load_time()")
+        psql("SELECT pg_reload_conf()")
+        deadline = time.monotonic() + 10
+        while psql("SELECT pg_conf_load_time()") == loaded_at:
+            if time.monotonic() >= deadline:
+                raise AssertionError("postmaster did not process the configuration reload")
+            time.sleep(0.05)
+        assert psql("""SELECT count(*) FROM pg_file_settings
+                       WHERE name='mysql.compat_version' AND error IS NOT NULL""") == "1"
+        with connect("wire_reader") as fresh:
+            assert (fresh.get_server_info(), fresh.server_language) == ("10.0.1", 255)
+        cur.execute("EXECUTE v")
+        assert cur.fetchone() == ("10.0.1", "10.0.1", "mimus", 2)
+        assert psql("SELECT mysql.version()") == "10.0.1"
+
+        reload_as(cur, "5.7.32-log")
+        expect_reprepare(cur.execute, "EXECUTE p USING @a,@b")
+        expect_reprepare(binary.execute, 7)
+        binary.close()
+        cur.execute("SELECT @probe + 0")
+        assert cur.fetchone() == (8,)
+        cur.execute(prepare)
+        cur.execute("EXECUTE p USING @a")
+        assert cur.fetchone() == (3,)
+        cur.execute("EXECUTE v")
+        assert cur.fetchone() == ("5.7.32-log", "5.7.32-log", "mimus", 1)
+    print("PASS compatibility version reload, prepared parameter layouts, handshake collation and ordinary role reads")
 
 
 def check_boolean_casts(psql, cursor, bindir, root):
@@ -158,6 +245,7 @@ def check(root, bindir):
             assert psql(guard) == "0"
             print("PASS bidirectional reads and writes, unsigned identity domain guard")
             check_boolean_casts(psql, cursor, bindir, root)
+        check_compat_version(psql, connect, data)
     except Exception:
         if (root / "server.log").is_file():
             print((root / "server.log").read_text()[-4000:])

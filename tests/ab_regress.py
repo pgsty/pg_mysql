@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""A/B correctness regressions against one disposable OpenHalo18 database.
+"""A/B correctness regressions against one disposable PostgreSQL 18 database with the MySQL adapter.
 
 Requires PyMySQL, psycopg2, a MySQL-enabled superuser and a PG superuser.
 PGDATABASE must name mysql.database. MYSQL_* and PG* connection variables
@@ -1163,7 +1163,7 @@ def _():
  # CREATE TABLE ... LIKE keeps the key names; RENAME TABLE keeps them
  q(c,'create table kn_l like kn_u');eq(keys('kn_l'),keys('kn_u'))
  q(c,'rename table kn_l to kn_l2');eq(keys('kn_l2'),keys('kn_u'))
- # an index created in PostgreSQL (or by pg_mysql before 1.8) keeps its name as its key name
+ # an index created directly in PostgreSQL keeps its name as its key name
  q(p,'create index kn_legacy on abfix.kn_a (created_at)')
  eq([k[0] for k in keys('kn_a')],['PRIMARY','kn_legacy','uk_mail'])
  eq(errno(lambda:q(c,'alter table kn_a add key KN_LEGACY (id)')),1061)

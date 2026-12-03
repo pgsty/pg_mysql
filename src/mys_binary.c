@@ -42,7 +42,7 @@
 #include "utils/syscache.h"
 #include "utils/varbit.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_binary.h"
 #include "mys_prefix.h"
 #include "adapter/mysql/systemVar.h"
@@ -65,9 +65,8 @@ static bool binary_types_callback_registered = false;
 bool (*mys_binary_ignore_hook)(void) = NULL;
 
 /*
- * Does this session's grammar make hexadecimal literals mysql.hexlit?  Only
- * once the extension has the type (pg_mysql 1.8): until ALTER EXTENSION
- * UPDATE, new binaries keep the old bit-string literals.
+ * The grammar emits mysql.hexlit once that type exists in the database.
+ * Until then it emits bit-string literals.
  */
 bool		mys_hexlit_available = false;
 
@@ -777,8 +776,8 @@ bad:
 }
 
 /* ----------------------------------------------------------------
- * 1.9 binary lengths.  Independent base types leave 1.8 domains and their
- * dependencies intact; typmods are byte counts (zero is a real length).
+ * Binary lengths. Independent base types preserve existing domains and
+ * their dependencies. Typmods are byte counts (zero is a real length).
  * Never mark these coercions immutable: sql_mode is read at execution.
  * ---------------------------------------------------------------- */
 static bool
@@ -1477,9 +1476,8 @@ mys_string_trim(PG_FUNCTION_ARGS)
 	PG_RETURN_BYTEA_P((bytea *) cstring_to_text_with_len(s + lo, hi - lo));
 }
 
-/* Binary types have their original 1.8 domain behavior before the 1.9 SQL
- * update. Once pg_type invalidation arrives, the next parse adopts typmods
- * even on a connection opened before ALTER EXTENSION. */
+/* Use the legacy domains until the length-aware types are available.
+ * After pg_type invalidation, the next parse adopts their typmods. */
 TypeName *
 mys_binary_type_name(const char *name, int32 typmod, int location)
 {

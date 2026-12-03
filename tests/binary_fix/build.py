@@ -1,7 +1,8 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Build binary, lock and collation code into an isolated PG18 test module."""
+"""Build the upstream binary, lock and collation reference module for PG18."""
 import os, pathlib, shlex, subprocess, sys
-src = pathlib.Path(__file__).resolve().parents[2]
+repo = pathlib.Path(os.environ['BINARY_FIX_READONLY_REPO']).resolve()
+src = repo / 'contrib/aux_mysql'
 prefix_src = pathlib.Path(os.environ.get('BINARY_FIX_INDEX_SOURCE', str(src/'src'))).resolve()
 assert (prefix_src/'mys_prefix.c').is_file(), 'BINARY_FIX_INDEX_SOURCE must contain the integrated mys_prefix.c/.h and weight table'
 build = pathlib.Path(os.environ['BINARY_FIX_BUILD_DIR']).resolve()
@@ -12,29 +13,27 @@ upstream = os.environ.get('BINARY_FIX_PG14_GRAMMAR')
 if upstream:
     raw = pathlib.Path(upstream).read_bytes()
 else:
-    repo = os.environ.get('BINARY_FIX_READONLY_REPO', str(src.parent.parent))
     raw = output(['git', '-C', repo, 'show', 'pg14:src/backend/parser/mysql/mys_gram.y'])
 (build/'upstream.y').write_bytes(raw)
 run([sys.executable, str(src/'tools/port_grammar.py'), str(build/'upstream.y'), str(build/'mys_gram.y')])
-# Stock PG18 lacks OpenHalo's executor-only ON CONFLICT fields. This private
-# expression harness never executes INSERT/REPLACE; remove just those field
-# assignments from its scratch parser. check_generated.py verifies the actual
-# production grammar byte for byte separately.
+# The reference grammar uses executor-only ON CONFLICT fields. The private
+# expression harness omits those assignments when using stock PG18 headers.
 headers = pathlib.Path(output([pgconfig, '--includedir-server'], text=True).strip())
 if 'allIndexes' not in (headers/'nodes/parsenodes.h').read_text():
     grammar = (build/'mys_gram.y').read_text()
     for field in ('allIndexes', 'ignoreFailure'):
         assignment = 'onconflict->' + field + ' = true;'
         assert grammar.count(assignment) == 4, assignment
-        grammar = grammar.replace(assignment, '/* OpenHalo executor field omitted in expression harness */')
+        grammar = grammar.replace(assignment, '/* executor field omitted in expression harness */')
     (build/'mys_gram.y').write_text(grammar)
 run([os.environ.get('BISON', 'bison'), '-d', '-o', str(build/'mys_gram.c'), str(build/'mys_gram.y')])
 run([os.environ.get('FLEX', 'flex'), '-CF', '-o', str(build/'mys_scan.c'), str(src/'src/parser/mys_scan.l')])
 run(['perl', '-I', str(src/'tools'), str(src/'tools/gen_keywordlist.pl'), '--extern', '--varname=MysScanKeywords', '--output', str(build), str(src/'src/parser/mys_kwlist.h')])
 cc = shlex.split(os.environ.get('CC', 'cc'))
-flags = cc + ['-fPIC', '-Wall', '-Wextra', '-Wno-unused-parameter', '-DHALO_BABELFISH_API']
+flags = cc + ['-fPIC', '-Wall', '-Wextra', '-Wno-unused-parameter']
 flags += shlex.split(output([pgconfig, '--cppflags'], text=True))
 flags += ['-I'+output([pgconfig,'--includedir-server'], text=True).strip()]
+flags += ['-I'+str(repo/'src/include')]
 flags += ['-I'+str(p) for p in [build,src/'src',prefix_src,src/'src/parser',src/'src/mysm/include']]
 files = [src/'src/mys_binary.c', src/'src/mys_lock.c', src/'tests/binary_fix/shim.c', src/'tests/binary_fix/prefix_fixture.c', build/'mys_gram.c', build/'mys_scan.c', src/'src/parser/mys_parser.c', src/'src/parser/mys_keywords.c']
 objects = []

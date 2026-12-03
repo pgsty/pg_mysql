@@ -4,12 +4,12 @@
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  *-------------------------------------------------------------------------
  */
-/* Local, isolated test module. Never install in a shared openHalo instance. */
+/* Local module for the isolated expression test instance. */
 #include "postgres.h"
 #include "fmgr.h"
 #include "utils/builtins.h"
 #include "utils/guc.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_prefix.h"
 #include "adapter/mysql/systemVar.h"
 PG_MODULE_MAGIC;
@@ -40,17 +40,15 @@ void mys_add_warning(uint16 code, const char *message)
 	ereport(WARNING, (errmsg("%d: %s", code, message)));
 }
 
-/* Exercise regenerated grammar + PostgreSQL analysis/execution without an
- * openHalo listener. The real protocol and rewrite layer are not mocked as
- * tested here; their exact integration changes are supplied separately. */
+/* Exercise the regenerated grammar with PostgreSQL analysis and execution. */
 #include "catalog/namespace.h"
 #include "executor/spi.h"
 #include "parser/analyze.h"
 #include "utils/lsyscache.h"
 #include "utils/ruleutils.h"
 extern List *mys_raw_parser(const char *str);
-char *halo_mysql_version = "5.7.32";
-int halo_mysql_parser = MYS_PARSER_MYSQL;
+int pg_mysql_compat_version_id = 50732;
+int pg_mysql_parser = MYS_PARSER_MYSQL;
 bool isSystemVariable(char *name) { return false; }
 Oid getCurrentNamespaceOid(void) { return get_namespace_oid("review_fix_binary", true); }
 

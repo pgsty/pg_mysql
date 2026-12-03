@@ -119,7 +119,7 @@ static bool initialized;
 
 /* Resolve on each statement, never cache a missing (or dropped) object. The
  * normal syscache invalidations make an ALTER EXTENSION in another session
- * visible without reconnecting. New binaries can run with the 1.8 SQL. */
+ * visible without reconnecting. */
 bool
 mys_prefix_available(void)
 {

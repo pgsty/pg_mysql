@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Adversarial self-review & end-to-end acceptance suite for OpenHalo 19.0.0.
+"""Adversarial self-review & end-to-end acceptance suite for PG_MySQL.
 
 Covers:
   1. Flex scanner (-Cfe) safety on _binary high-byte / embedded-NUL normalization
@@ -564,7 +564,7 @@ def test_hot_standby_streaming_replication_and_promotion(pg, schema, pgbin):
     """)
     query(c_pri, "INSERT INTO repl_t(name, v) VALUES ('Alpha1', 10), ('Beta2', 20)")
 
-    with tempfile.TemporaryDirectory(prefix='oh19-sb-', dir='/tmp') as tmpdir:
+    with tempfile.TemporaryDirectory(prefix='mimus-standby-', dir='/tmp') as tmpdir:
         s_data = os.path.join(tmpdir, 'standby')
         s_log = os.path.join(tmpdir, 'standby.log')
         s_pgport = pick_free_port()
@@ -1043,7 +1043,7 @@ def test_replace_view_wco_and_cross_partition_update_ignore(pg, schema):
 
 
 def test_ga_release_audit_fixes(pg, schema):
-    """Regression coverage for the OpenHalo 19.0.0 GA release audit blockers."""
+    """Regression coverage for the PG_MySQL release audit blockers."""
     c = my_conn(database=schema)
     role_u = f'ga_u_{uuid.uuid4().hex[:8]}'
     role_r = f'ga_r_{uuid.uuid4().hex[:8]}'
@@ -1290,7 +1290,7 @@ def test_ga_release_audit_fixes(pg, schema):
         finally:
             query(c, 'SET GLOBAL read_only = 0')
 
-        print('PASS OpenHalo 19.0.0 GA release audit regression suite', flush=True)
+        print('PASS PG_MySQL release audit regression suite', flush=True)
     finally:
         if cu:
             cu.close()

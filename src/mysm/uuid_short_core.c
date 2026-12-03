@@ -11,7 +11,7 @@
  */
 
 #include "postgres.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mysm_compat.h"
 
 #include <time.h>

@@ -3,7 +3,7 @@
 
 MODULE_big = pg_mysql
 OBJS = \
-	src/halo_mysql.o \
+	src/pg_mysql.o \
 	src/mysql_proto.o \
 	src/mys_auth.o \
 	src/mys_stmt.o \
@@ -45,11 +45,11 @@ EXTENSION = pg_mysql
 SQL_BASELINE = build/sql/pg_mysql--1.0.sql
 DATA_built = $(SQL_BASELINE)
 DOCS = LICENSE COPYRIGHT 3party-legal-notices
-PGFILEDESC = "pg_mysql - MySQL wire protocol and SQL dialect"
+PGFILEDESC = "PG_MySQL - MySQL wire protocol and SQL dialect"
 
 # generated grammar / keyword headers live in the build directory
 PG_CPPFLAGS = -Isrc/parser -I$(srcdir)/src -I$(srcdir)/src/parser \
-	-I$(srcdir)/src/mysm/include -DHALO_MYSQL_GRAMMAR
+	-I$(srcdir)/src/mysm/include -DPG_MYSQL_GRAMMAR
 
 EXTRA_CLEAN = src/parser/mys_gram.c src/parser/mys_gram.h src/parser/mys_gram.output \
 	src/parser/mys_scan.c src/parser/mys_kwlist_d.h build/sql
@@ -101,11 +101,10 @@ $(PARSER_OBJS) $(PARSER_OBJS:.o=.bc): \
 
 # PGXS tracks header dependencies only with --enable-depend: the shared
 # structs (MysStmtInfo, mys_yy_extra_type, ...) must not get out of sync between objects.
-$(OBJS) $(OBJS:.o=.bc): src/halo_mysql.h src/mys_proto.h src/mys_binary.h src/parser/mys_gramparse.h
-src/mys_prefix.o src/mys_rewrite.o src/mys_binary.o src/halo_mysql.o \
-src/mys_prefix.bc src/mys_rewrite.bc src/mys_binary.bc src/halo_mysql.bc: src/mys_prefix.h
+$(OBJS) $(OBJS:.o=.bc): src/pg_mysql.h src/mys_proto.h src/mys_binary.h src/parser/mys_gramparse.h
+src/mys_prefix.o src/mys_rewrite.o src/mys_binary.o src/pg_mysql.o \
+src/mys_prefix.bc src/mys_rewrite.bc src/mys_binary.bc src/pg_mysql.bc: src/mys_prefix.h
 src/mys_prefix.o src/mys_prefix.bc: src/mys_general_ci_weights.h
 src/mys_utility.o src/mys_utility.bc: src/mys_generated_policy.h
 src/mys_fk.o src/mys_utility.o src/mys_fk.bc src/mys_utility.bc: src/mys_fk.h
 src/mys_current_read.o src/mys_utility.o src/mys_current_read.bc src/mys_utility.bc: src/mys_current_read.h
-src/halo_mysql.o src/mysm/sysvar_core.o src/halo_mysql.bc src/mysm/sysvar_core.bc: src/openhalo_version.h

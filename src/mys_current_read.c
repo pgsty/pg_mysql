@@ -65,7 +65,7 @@
 #include "utils/snapmgr.h"
 #include "utils/syscache.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_current_read.h"
 
 typedef struct MysCurrentRead

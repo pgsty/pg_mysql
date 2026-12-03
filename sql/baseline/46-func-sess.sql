@@ -73,7 +73,7 @@ language c stable;
 CREATE OR REPLACE FUNCTION mysql.version()
 RETURNS pg_catalog.text
 AS '$libdir/pg_mysql', 'mysVersion'
-LANGUAGE C STRICT IMMUTABLE;
+LANGUAGE C STRICT STABLE;
 
 create or replace function mysql.set_user_var(variable_name varchar(64),
                                               variable_value pg_catalog.anycompatible)

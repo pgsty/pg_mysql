@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """Integration checks: explicit --port, unique schema, session settings only.
-Run after the parent installs/rebuilds 1.9 in its isolated instance.
+Run against a disposable instance with pg_mysql installed.
 """
 import argparse, os, struct, uuid
 import pymysql
@@ -134,7 +134,7 @@ try:
     execute('CREATE TABLE i (v INT PRIMARY KEY)')
     with c.cursor() as cur: cur.executemany('INSERT INTO i VALUES(%s)',[(n,) for n in range(1000)])
     equal('SELECT v FROM i WHERE v=0x41',((65,),))
-    # openHalo's EXPLAIN prints a PostgreSQL plan in one column.
+    # EXPLAIN prints a PostgreSQL plan in one column.
     plan=execute('EXPLAIN SELECT * FROM i WHERE v=0x41')
     assert any('Index' in str(row) for row in plan),plan
     print('PASS: MySQL DDL, text/binary packets, length rules, character contexts/locks and integer/binary indexes; schema '+schema)

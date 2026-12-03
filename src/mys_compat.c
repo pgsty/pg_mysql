@@ -1,8 +1,7 @@
 /*-------------------------------------------------------------------------
  *
  * mys_compat.c
- *	  Functions that openHalo kept in its modified PostgreSQL core and that
- *	  the MySQL grammar depends on.
+ *	  Backend support functions used by the MySQL grammar.
  *
  *
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
@@ -20,15 +19,11 @@
 #include "utils/lsyscache.h"
 #include "utils/syscache.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "adapter/mysql/adapter.h"
 
-/*
- * MySQL session state that openHalo kept in its modified backend
- * (adapter/mysql/adapter.c, tcop/postgres.c).
- */
-char	   *halo_mysql_version = NULL;	/* GUC mysql.halo_mysql_version */
-bool		halo_mysql_explicit_defaults_for_timestamp = true;
+/* MySQL session state used by the parser and protocol adapter. */
+bool		pg_mysql_explicit_defaults_for_timestamp = true;
 unsigned long foundRows = 0;
 long long	affectedRows = 0;
 unsigned long lastInsertID = 0;
@@ -74,7 +69,7 @@ getCurrentNamespaceOid(void)
 				(errcode(ERRCODE_IN_FAILED_SQL_TRANSACTION),
 				 errmsg("current transaction is aborted, commands ignored until end of transaction block")));
 
-	if (mys_is_mysql_session() && halo_mysql_parser == MYS_PARSER_MYSQL)
+	if (mys_is_mysql_session() && pg_mysql_parser == MYS_PARSER_MYSQL)
 	{
 		const char *db = mys_selected_database();
 		Oid			nspid;
@@ -110,7 +105,7 @@ PG_FUNCTION_INFO_V1(mys_database);
 Datum
 mys_database(PG_FUNCTION_ARGS)
 {
-	if (mys_is_mysql_session() && halo_mysql_parser == MYS_PARSER_MYSQL)
+	if (mys_is_mysql_session() && pg_mysql_parser == MYS_PARSER_MYSQL)
 	{
 		const char *db = mys_selected_database();
 

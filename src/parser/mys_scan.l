@@ -46,7 +46,7 @@
 #include "parser/scansup.h"
 #include "mb/pg_wchar.h"
 #include "adapter/mysql/systemVar.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 }
 
 %{
@@ -56,19 +56,6 @@
 /* Avoid exit() on fatal scanner errors (a bit ugly -- see yy_fatal_error) */
 #undef fprintf
 #define fprintf(file, fmt, msg)  fprintf_to_ereport(fmt, msg)
-
-/* MySQL version id of the reported server version, e.g. 50732 for 5.7.32 */
-static int
-mys_server_version_id(void)
-{
-	int			major = 0,
-				minor = 0,
-				patch = 0;
-
-	if (halo_mysql_version)
-		sscanf(halo_mysql_version, "%d.%d.%d", &major, &minor, &patch);
-	return major * 10000 + minor * 100 + patch;
-}
 
 static void
 fprintf_to_ereport(const char *fmt, const char *msg)
@@ -496,7 +483,7 @@ other			.
 					}
 					else
 						yyless(3);
-					if (version > mys_server_version_id())
+					if (version > pg_mysql_compat_version_id)
 					{
 						/* only for a newer server: skipped, one nested comment allowed */
 						SET_YYLLOC();

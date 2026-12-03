@@ -49,12 +49,12 @@
 #include <openssl/rsa.h>
 #endif
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 #define SHA2_LEN	PG_SHA256_DIGEST_LENGTH
 
-int			halo_mysql_auth_cache_size = 1024;
-char	   *halo_mysql_rsa_private_key_file = NULL;
+int			pg_mysql_auth_cache_size = 1024;
+char	   *pg_mysql_rsa_private_key_file = NULL;
 
 typedef struct MysAuthCacheEntry
 {
@@ -115,16 +115,16 @@ digest_equal(const uint8 *a, const uint8 *b, int len)
 Size
 mys_auth_shmem_size(void)
 {
-	if (halo_mysql_auth_cache_size <= 0)
+	if (pg_mysql_auth_cache_size <= 0)
 		return 0;
 	return add_size(MAXALIGN(sizeof(MysAuthShmemCtl)),
-					hash_estimate_size(halo_mysql_auth_cache_size, sizeof(MysAuthCacheEntry)));
+					hash_estimate_size(pg_mysql_auth_cache_size, sizeof(MysAuthCacheEntry)));
 }
 
 void
 mys_auth_shmem_request(void)
 {
-	if (halo_mysql_auth_cache_size > 0)
+	if (pg_mysql_auth_cache_size > 0)
 		RequestNamedLWLockTranche(AUTH_CACHE_TRANCHE, 1);
 }
 
@@ -135,7 +135,7 @@ mys_auth_shmem_startup(void)
 	HASHCTL		info;
 	bool		found;
 
-	if (halo_mysql_auth_cache_size <= 0)
+	if (pg_mysql_auth_cache_size <= 0)
 		return;
 
 	auth_cache_lock = &(GetNamedLWLockTranche(AUTH_CACHE_TRANCHE))->lock;
@@ -147,7 +147,7 @@ mys_auth_shmem_startup(void)
 	info.keysize = NAMEDATALEN;
 	info.entrysize = sizeof(MysAuthCacheEntry);
 	auth_cache = ShmemInitHash("pg_mysql auth cache",
-							   halo_mysql_auth_cache_size,
+							   pg_mysql_auth_cache_size,
 							   &info,
 							   HASH_ELEM | HASH_STRINGS | HASH_FIXED_SIZE);
 }
@@ -457,7 +457,7 @@ generate_key(const char *path)
 static void
 load_key(void)
 {
-	const char *path = halo_mysql_rsa_private_key_file;
+	const char *path = pg_mysql_rsa_private_key_file;
 	FILE	   *fp;
 	BIO		   *bio;
 	char	   *data;

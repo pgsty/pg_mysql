@@ -12,7 +12,7 @@
 
 #include "postgres.h"
 #include "mysm_compat.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 #include "adapter/mysql/adapter.h"
 #include "catalog/pg_collation.h"

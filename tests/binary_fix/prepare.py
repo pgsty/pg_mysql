@@ -1,9 +1,8 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 import os,pathlib,sys
-base=pathlib.Path(__file__).resolve().parent
+src=pathlib.Path(os.environ['BINARY_FIX_READONLY_REPO']).resolve()/'contrib/aux_mysql'
 lib=sys.argv[1]
-# Minimal 1.8 dependencies used by hexlit SQL bodies (the stock PG instance
-# does not have the rest of aux_mysql). New 1.9 code is tested unmodified.
+# Supply the SQL dependencies of the upstream aux_mysql 1.9 reference module.
 s='''DROP SCHEMA IF EXISTS mysql CASCADE;
 DROP SCHEMA IF EXISTS review_fix_binary CASCADE;
 CREATE SCHEMA mysql;
@@ -20,7 +19,7 @@ CREATE FUNCTION mysql.int_div(numeric,numeric) RETURNS int8 LANGUAGE sql IMMUTAB
 BEGIN;
 '''
 for name in ['aux_mysql_binary.sql','aux_mysql_fix_binary.sql']:
-    for line in (base.parent.parent/'sql'/name).read_text().splitlines():
+    for line in (src/'sql'/name).read_text().splitlines():
         if not line.startswith('\\echo'):
             s+=line+'\n'
 s+="""CREATE FUNCTION mysql.get_lock("any","any") RETURNS int8 AS '$libdir/aux_mysql','mys_get_lock' LANGUAGE C VOLATILE;

@@ -1,11 +1,11 @@
 #!/bin/bash
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-# Create and start an pg_mysql test instance on any PG19-based kernel
-# (inside the ohdev container).  The kernel must carry the protocol-hook
+# Create and start a pg_mysql test instance on any PG19-based kernel
+# (inside the mimus-dev container).  The kernel must carry the protocol-hook
 # patch, and pg_mysql must be installed into its prefix.
 #
 #   kernel_instance.sh <prefix> <pgdata> <pgport> <mysqlport> [initdb options...]
-#   e.g. kernel_instance.sh /usr/local/pgsql /home/pg/oh19 5442 3316
+#   e.g. kernel_instance.sh /usr/local/pgsql /home/pg/mimus19 5442 3316
 #        EXTRA_PRELOAD=orioledb kernel_instance.sh /root/forks/oriole /home/pg/oriole 5452 3326
 #
 # Runs the server as OS user $OSUSER (default pg).  TLS uses $CERT_DIR/server.{crt,key}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Deterministic regression suite for OpenHalo 19.0.0 review & hardening fixes.
+"""Deterministic regression suite for PG_MySQL review & hardening fixes.
 
 Uses PG*/MYSQL_* fixture variables (PGBIN, PGHOST, PGPORT, PGUSER, PGPASSWORD,
 MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD). Creates disposable objects
@@ -644,7 +644,7 @@ def test_dead_end_backend_and_abi_symbol(pgbin):
     assert 'RegisterProtocolExtensionSized' in nm_out, 'RegisterProtocolExtensionSized missing'
     assert not re.search(r'\b_?RegisterProtocolExtension$', nm_out, re.M), 'legacy 1-arg symbol still exported!'
 
-    tmp = tempfile.mkdtemp(prefix='openhalo_cac_')
+    tmp = tempfile.mkdtemp(prefix='pg_mysql_cac_')
     pgport = 15892
     myport = 13892
     try:

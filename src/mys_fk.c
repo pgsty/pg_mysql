@@ -53,7 +53,7 @@
 #include "utils/syscache.h"
 #include "utils/typcache.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_parsenodes.h"
 #include "mys_fk.h"
 

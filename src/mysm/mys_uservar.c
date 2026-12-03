@@ -11,7 +11,7 @@
 
 #include "postgres.h"
 #include "mysm_compat.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 #include "catalog/pg_type.h"
 #include "commands/mysql/mys_uservar.h"

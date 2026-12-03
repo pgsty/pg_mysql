@@ -1,7 +1,7 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 --
--- pg_mysql 1.0: MySQL compatibility extension for OpenHalo 19.0
+-- PG_MySQL 1.0: MySQL compatibility extension for mimus
 \echo Use "CREATE EXTENSION pg_mysql" to load this file. \quit
 
 CREATE SCHEMA IF NOT EXISTS mysql;

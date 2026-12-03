@@ -12,7 +12,7 @@
 
 #include "postgres.h"
 #include "mysm_compat.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -1434,9 +1434,7 @@ PG_FUNCTION_INFO_V1(mysVersion);
 Datum
 mysVersion(PG_FUNCTION_ARGS)
 {
-	const char *ver = (halo_mysql_version != NULL) ? halo_mysql_version : "8.0.36-openHalo";
-
-	PG_RETURN_TEXT_P(cstring_to_text(ver));
+	PG_RETURN_TEXT_P(cstring_to_text(pg_mysql_compat_version));
 }
 
 PG_FUNCTION_INFO_V1(isValidBinary);

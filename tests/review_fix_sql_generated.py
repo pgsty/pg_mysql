@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Run after the parent's 1.9 build/upgrade. Uses only isolated review_fix_* DBs.
+"""Check generated columns after installing pg_mysql using isolated review_fix_* databases.
 
 MYSQL_PWD=... python3 tests/review_fix_sql_generated.py --ports 3790 3791 3771
 Needs PyMySQL. Port 3771 is the MySQL 5.7 reference. Never installs SQL objects,

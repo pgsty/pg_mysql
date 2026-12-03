@@ -1,7 +1,7 @@
 /*-------------------------------------------------------------------------
  *
  * mysm_compat.h
- *	  PG14 -> PG18 API compatibility for code ported from openHalo.
+ *	  PG14 -> PG18 API compatibility for the ported MySQL routines.
  *
  * Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
  *

@@ -1,7 +1,7 @@
-# pg_mysql
+# PG_MySQL
 
 `pg_mysql` brings the MySQL wire protocol and SQL dialect to PostgreSQL 19.0
-with the MySQL kernel hooks in the Mimus unified kernel.
+with the MySQL protocol hooks in mimus.
 
 The local tag `upstream/openhalo-19.0.0` identifies the original extension
 tree and its 63 path-specific upstream commits. Use
@@ -9,11 +9,12 @@ tree and its 63 path-specific upstream commits. Use
 
 ## Build and enable
 
-In the Mimus workspace, apply the kernel patches listed in
+In the mimus workspace, apply the kernel patches listed in
 `patch/current/series.json` to a clean PostgreSQL `REL_19_0` in order.
-Use the pg_mysql revision and companion diff from that series, then build the
-kernel with ICU and install it. Enable OpenSSL for TLS and RSA password exchange. The extension
-uses GNU make, Bison, Flex and Perl. Build against that installation's headers
+Apply the pg_mysql companion diff and the increments in
+`patch/current/increments/series.json`. Build and install the kernel with ICU.
+Enable OpenSSL for TLS and RSA password exchange. The extension uses GNU make,
+Bison, Flex and Perl. Build against that installation's headers
 and PGXS so the node layouts and protocol callbacks match.
 
 ```sh
@@ -48,12 +49,17 @@ honor explicit encryption options.
 mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u postgres -p -e 'SELECT @@version, @@version_comment'
 ```
 
-OpenHalo's software version is **19.0.0**. Native SQL reports it through
-`SHOW openhalo.version`; MySQL reports `OpenHalo 19.0.0 (PostgreSQL 19.0)` through
-`SELECT @@version_comment` and `SHOW VARIABLES LIKE 'version_comment'`.
-These identifiers are read-only. PostgreSQL reports kernel version `19.0`,
-pg_mysql reports extension version `1.0`, and `mysql.halo_mysql_version`
-controls the MySQL compatibility version.
+PostgreSQL records the installed extension version in `pg_extension`:
+
+```sql
+SELECT extversion FROM pg_extension WHERE extname = 'pg_mysql';  -- 1.0
+```
+
+MySQL clients receive `mysql.compat_version` in the handshake, `VERSION()` and
+`@@version`. The default is `5.7.32-log`. The read-only `@@version_comment`
+returns `mimus`. If a reload activates or suppresses `?` markers in a versioned
+comment, the next execute returns error 1615. Prepare the statement again and
+bind the parameters for the new version.
 
 ## SQL sources
 
@@ -77,10 +83,8 @@ make sql && PG_CONFIG=<prefix>/bin/pg_config tests/sql_equivalence.py rev:HEAD b
 ```
 
 The MySQL parser accepts integer conditions and boolean assignments to integer
-columns through the matching Mimus kernel. Native PostgreSQL sessions retain
-their explicit casts in both directions. For a development database created
-with an earlier 1.0 script, verify the two catalog rows before reusing it. A
-fresh database initializes both with cast context `e`.
+columns through the matching mimus kernel. The installation script sets both
+native PostgreSQL casts to explicit (cast context `e`).
 
 After 1.0 ships, put incremental updates under `sql/migration/` and install
 each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
@@ -95,7 +99,7 @@ each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
 | `mysql.listen_addresses` | (`listen_addresses`) | addresses of the MySQL listener (restart) |
 | `mysql.database` | `postgres` | database MySQL clients connect to; MySQL databases are its schemas |
 | `mysql.auto_create_extension` | on | install synchronously on the first superuser MySQL connection; ordinary users need prior installation; disabled on standbys and during binary upgrade (restart) |
-| `mysql.halo_mysql_version` | `5.7.32-log` | version in the handshake, `version()` and `@@version`; below 8.0 the handshake announces `utf8mb4_general_ci` |
+| `mysql.compat_version` | `5.7.32-log` | Reloadable `major.minor.patch` with an optional `-suffix`. The handshake, `VERSION()` and `@@version` report the full string. Below 8.0 the handshake announces `utf8mb4_general_ci`. An invalid setting leaves the last valid version in effect on reload. |
 | `mysql.default_authentication_plugin` | `caching_sha2_password` | or `mysql_clear_password` |
 | `mysql.auth_cache_size` | 1024 | caching_sha2_password fast-auth cache entries, 0 disables (restart) |
 | `mysql.rsa_private_key_file` | `mysql_rsa_private_key.pem` | RSA key for the public key exchange, generated in the data directory if missing (restart) |
@@ -166,13 +170,13 @@ each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
   With checks enabled, new invalid child keys fail with 1452; blocked parent writes fail with 1451.
   `INSERT IGNORE` skips each invalid FK row with a warning. Turning checks back on does not validate
   old rows. Any MySQL user may set this session variable, as in MySQL.
-- **Dialect**: openHalo's MySQL grammar (backquotes, `LIMIT m,n`, `"strings"`, `UPDATE ... JOIN`, inline
+- **Dialect**: MySQL grammar (backquotes, `LIMIT m,n`, `"strings"`, `UPDATE ... JOIN`, inline
   `KEY`, `COMMENT`, `ALTER TABLE MODIFY/CHANGE/ADD INDEX/DROP PRIMARY KEY`, `ON DUPLICATE KEY UPDATE`,
   `REPLACE`, `INSERT IGNORE`, `CREATE USER ... IDENTIFIED BY`, `SHOW DATABASES/TABLES/COLUMNS/INDEX/CREATE TABLE/
   CHARACTER SET`, user and system variables, `DO expr, ...`, MySQL functions from pg_mysql; PostgreSQL's
   `DO 'block'` needs its `LANGUAGE` clause, a bare string is a MySQL expression), `ENGINE=` mapped to a table
   access method of that name, `ENCRYPTION='Y'` to `tde_heap` when pg_tde is installed. Executable comments
-  `/*! ... */` and `/*!NNNNN ... */` run as SQL when NNNNN is not newer than `mysql.halo_mysql_version`
+  `/*! ... */` and `/*!NNNNN ... */` run as SQL when NNNNN is not newer than `mysql.compat_version`
   (mysqldump's `SET NAMES`, `FOREIGN_KEY_CHECKS`, `TIME_ZONE`, `SQL_MODE` and view definitions).
   `#` comments run to the end of the line as in MySQL (so PostgreSQL's `#` operators are not available
   under `mysql.parser = mysql`); `--` starts a comment only before a space, a control character or the
@@ -222,7 +226,7 @@ each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
   duplicate-key errors show the key name; `DROP INDEX k ON t` and `ALTER TABLE t DROP INDEX k` /
   `RENAME INDEX` find the key of that table (`PRIMARY` too); a key name used twice in one table is
   error 1061. The index name alone carries the key name, so it survives `pg_dump`, `pg_upgrade` and
-  `RENAME TABLE`; an index without the suffix (from PostgreSQL, or created before 1.8) is known by its
+  `RENAME TABLE`; an index without the suffix (for example, one created in PostgreSQL) is known by its
   name. `CREATE TABLE ... LIKE` keeps the key names.
 - **Generated columns** `col type [GENERATED ALWAYS] AS (expr) [VIRTUAL | STORED]`: computed as in MySQL;
   VIRTUAL ones are stored too (PostgreSQL's virtual columns can neither be indexed nor use pg_mysql's
@@ -271,8 +275,8 @@ explicit product choice.
   `mysql.statement_rollback = off`.
 - `bigint unsigned` is an int8 domain (no values above 2^63-1); no zero dates; `'a' = 'A'` between two
   literals is case-sensitive (literals use the database collation); `1.5e0` is numeric, not DOUBLE.
-- Old BINARY/VARBINARY columns are bytea domains with discarded lengths. Installing 1.9 does not
-  infer their original lengths or pad historical values. TEXT-family columns retain native PG text storage.
+- Legacy BINARY/VARBINARY domains discarded declared lengths. Importing these domains preserves
+  their existing bytes. TEXT-family columns retain native PG text storage.
   Recover declared lengths from the original DDL and check byte lengths and padding after import.
 - Index hints accept USE/IGNORE/FORCE INDEX or KEY, optional FOR JOIN/ORDER BY/GROUP BY,
   aliases, repeated hints and index lists (including empty USE lists). All hints are ignored.
@@ -296,7 +300,7 @@ explicit product choice.
   `true::bytea = '\x31'`; `true::text` stays `'true'`. Booleans in arithmetic, aggregates
   (AVG/MIN/MAX/STD/BIT_*), numeric functions and mixed-type GREATEST/COALESCE/IF are still
   rejected. DATE/TIME/DATETIME/TIMESTAMP, YEAR and JSON columns reject boolean expressions exactly as
-  they reject integer expressions. Generated columns defined before 1.9 keep their stored
+  they reject integer expressions. Generated columns imported from `aux_mysql` before 1.9 keep their stored
   expression, and existing `'true'` strings or zeros are not rewritten.
 - CHAR/VARCHAR combinations in IFNULL/IF and boolean CONCAT/GROUP_CONCAT are supported.
   Broader mixed types, such as integer/VARCHAR or VARBINARY/CHAR conditional results, remain
@@ -326,11 +330,11 @@ explicit product choice.
   `tests/dump_fidelity.py`. The runner returns 2 when the full comparison is unavailable.
 - Plain `UPDATE` reports matched-row counts (`CLIENT_FOUND_ROWS` style) rather than changed-row
   counts to avoid the extra full-row comparison overhead on OLTP updates.
-- This release supports a fresh `pg_mysql 1.0` installation in a new cluster.
-  To move an OpenHalo application, logically export its schema and data, restore into the new
-  installation, and verify queries over both protocols. Physical upgrades and in-place updates
-  from `aux_mysql` are unsupported.
-- Accepted 1.9 differences: with PAD_CHAR_TO_FULL_LENGTH, some search/string-function inputs
+- Install `pg_mysql 1.0` in a fresh cluster. For an application using `aux_mysql` or an earlier
+  development build of `pg_mysql 1.0`, export its schema and data, update any direct calls to
+  private helper functions, and restore into the new installation. Set `mysql.compat_version`
+  in `postgresql.conf` if the application needs a non-default version. Verify both protocols.
+- With PAD_CHAR_TO_FULL_LENGTH, some search/string-function inputs
   still lose CHAR padding, although stored bytes are unchanged; binary numeric CAST may reject
   extreme exponents such as `1e1000000`/`1e-1000000` and negative SIGNED overflow; empty-needle
   `LOCATE('', multibyte_string, pos)` returns a character position rather than MySQL's byte
@@ -359,7 +363,7 @@ explicit product choice.
   settings. A later reader's sql_mode does not recompute existing values. Row-only deterministic
   expressions retain their values; expressions affected by session settings need migration review.
   This trades additional storage/write work for avoiding repeated read-time calculation. A VIRTUAL
-  primary key and a generated expression referencing AUTO_INCREMENT remain OpenHalo extensions;
+  primary key and a generated expression referencing AUTO_INCREMENT are supported by PG_MySQL;
   MySQL 5.7 rejects those declarations. They are not part of the MySQL dump round-trip guarantee.
   Generated expressions and views using PostgreSQL-only syntax likewise need conversion before
   replay on MySQL.
@@ -368,12 +372,11 @@ explicit product choice.
   admitted by the validator because the current PG-backed parser can read relative dates such as
   `now` from text. Use a DATE/DATETIME input column for these generated expressions. This boundary
   does not change ordinary SELECT function calls.
-- Before 1.8, generated expressions could be discarded or stored as defaults. Before enforcement
-  support, foreign keys could be NOT ENFORCED. Extension upgrade preserves these existing objects;
-  it cannot recover discarded expressions or decide how to repair orphan rows. Before cutover,
+- Versions of `aux_mysql` before 1.8 could discard generated expressions or store them as defaults.
+  Older installations could also contain NOT ENFORCED foreign keys. Before cutover,
   compare generated columns with the original DDL and check foreign-key enforcement and orphan counts.
-  Earlier generators could also wrap nondeterministic expressions as IMMUTABLE. Upgrading does not
-  repair their stored values or rewrite their functions. LIKE and ALTER reject retained unsafe
+  Earlier generators could also wrap nondeterministic expressions as IMMUTABLE. Check their stored
+  values and functions when migrating. LIKE and ALTER reject retained unsafe
   generators; dropping or replacing the affected generated column remains available for repair.
 - Foreign keys intentionally require a referenced PRIMARY KEY or UNIQUE key, with PostgreSQL's
   type requirements. A non-unique parent index is rejected, including with FOREIGN_KEY_CHECKS=0;
@@ -384,7 +387,7 @@ explicit product choice.
 - MySQL GTID replication is unavailable: `gtid_mode` reports `OFF` and GTID sets are empty.
   PostgreSQL WAL positions are not MySQL GTIDs. Logical MySQL backups use ordinary data/schema dumps.
 
-## openHalo upstream
+## Upstream source
 
 The MySQL grammar in `src/parser/`, the original SQL definitions in
 `sql/baseline/` and the compatibility routines in `src/mysm/` came from

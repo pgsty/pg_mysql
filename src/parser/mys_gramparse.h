@@ -50,9 +50,8 @@ typedef struct mys_yy_extra_type
 	List	   *parsetree;		/* final parse result is delivered here */
 
 	/*
-	 * MySQL scanner state.  openHalo kept this in core_yy_extra_type; we
-	 * cannot extend that core struct, so the scanner reaches it through
-	 * MYS_YYEXTRA(), relying on core_yy_extra being the first member.
+	 * The MySQL scanner reaches this state through MYS_YYEXTRA(),
+	 * relying on core_yy_extra being the first member.
 	 */
 	bool		saw_underscore_binary;	/* saw a _binary introducer */
 	int			binary_token_end;	/* end of a decoded binary string, or 0 */

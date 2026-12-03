@@ -3,7 +3,7 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
--- openHalo allowed TIME -> TIMESTAMP coercion (MySQL uses the current date)
+-- Provide TIME -> TIMESTAMP coercion (MySQL uses the current date)
 CREATE OR REPLACE FUNCTION mysql.time_to_timestamp(time) RETURNS timestamp
     LANGUAGE sql STABLE STRICT PARALLEL SAFE AS $$ SELECT current_date + $1 $$;
 CREATE CAST (time AS timestamp) WITH FUNCTION mysql.time_to_timestamp(time) AS ASSIGNMENT;

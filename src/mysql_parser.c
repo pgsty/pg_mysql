@@ -18,10 +18,10 @@
 #include "utils/memutils.h"
 #include "mys_gramparse.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "adapter/mysql/systemVar.h"
 
-#ifdef HALO_MYSQL_GRAMMAR
+#ifdef PG_MYSQL_GRAMMAR
 extern List *mys_raw_parser(const char *str);
 #endif
 
@@ -76,7 +76,7 @@ mys_normalize_query(const char *query, int len, int encoding)
 	if (memchr(query + end, '\0', len - end))
 		len = end;
 
-	if (halo_mysql_parser == MYS_PARSER_POSTGRES)
+	if (pg_mysql_parser == MYS_PARSER_POSTGRES)
 	{
 		/* PostgreSQL's lexer reads the text; it can only take valid text */
 		if (memchr(query, '\0', len))
@@ -154,7 +154,7 @@ mys_normalize_query(const char *query, int len, int encoding)
 List *
 mysql_raw_parser(const char *str)
 {
-#ifdef HALO_MYSQL_GRAMMAR
+#ifdef PG_MYSQL_GRAMMAR
 	/* Syscache-dirty refresh: connections can span ALTER EXTENSION UPDATE. */
 	mys_binary_session_init();
 	return mys_raw_parser(str);

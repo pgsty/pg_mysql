@@ -66,7 +66,7 @@
 #include "utils/syscache.h"
 #include "utils/timestamp.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "adapter/mysql/systemVar.h"
 
 /* MySQL's div_precision_increment default */
@@ -433,9 +433,9 @@ sequence_advance(Oid seqoid, int64 value, bool is_called)
 }
 
 /*
- * mysql.setval(regclass, bigint, boolean) (openHalo pg_mysql 1.5): setval()
+ * mysql.setval(regclass, bigint, boolean): setval()
  * that only moves the sequence forward, for AUTO_INCREMENT counters.
- * openHalo implemented it in its kernel (mys_setval3_oid); this runs as the
+ * The extension calls setval() as the
  * calling user, so setval()'s privilege checks apply.
  */
 PG_FUNCTION_INFO_V1(mysSetval3Oid);
@@ -679,7 +679,7 @@ table_is_empty(Relation rel)
 /*
  * ALTER TABLE ... AUTO_INCREMENT = n: the next generated value is n, unless
  * the counter is already beyond it.  On an empty table the counter is reset
- * to n even if that moves it back (openHalo 154ce7a, as MySQL does).
+ * to n even if that moves it back as in MySQL.
  */
 void
 mys_set_auto_increment(Oid relid, int64 next)
@@ -1321,7 +1321,7 @@ generation_source(Node *node)
 		else
 			break;
 	}
-	return original; /* a pre-1.9 generator has no conversion marker */
+	return original; /* a legacy generator has no conversion marker */
 }
 
 /* a generator's parameters are the arguments of its call */
@@ -2104,7 +2104,7 @@ bool_assigned_as_int(Node **expr)
 void
 mys_assign_bool_as_int(Query *query)
 {
-	if (query == NULL || !mys_is_mysql_session() || halo_mysql_parser != MYS_PARSER_MYSQL)
+	if (query == NULL || !mys_is_mysql_session() || pg_mysql_parser != MYS_PARSER_MYSQL)
 		return;
 	if (query->commandType != CMD_INSERT && query->commandType != CMD_UPDATE)
 		return;

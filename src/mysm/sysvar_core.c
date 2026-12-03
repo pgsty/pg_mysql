@@ -12,7 +12,7 @@
 
 #include "postgres.h"
 #include "mysm_compat.h"
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 #include <time.h>
 
@@ -30,7 +30,6 @@
 #include "lib/stringinfo.h"
 #include "mb/pg_wchar.h"
 #include "miscadmin.h"
-#include "openhalo_version.h"
 #include "storage/ipc.h"
 #include "storage/lockdefs.h"
 #include "storage/lwlock.h"
@@ -212,11 +211,6 @@ getVersionVariable(const char *varName, char **varValue)
 		*varValue = psprintf("%d", mys_server_id);
 		return true;
 	}
-	if (pg_strcasecmp(varName, "version_comment") == 0)
-	{
-		*varValue = pstrdup("OpenHalo " OPENHALO_VERSION " (PostgreSQL " PG_VERSION ")");
-		return true;
-	}
 	if (pg_strcasecmp(varName, "gtid_mode") == 0)
 	{
 		*varValue = pstrdup("OFF");
@@ -230,12 +224,12 @@ getVersionVariable(const char *varName, char **varValue)
 	}
 	if (pg_strcasecmp(varName, "max_allowed_packet") == 0)
 	{
-		*varValue = psprintf("%d", halo_mysql_max_allowed_packet);
+		*varValue = psprintf("%d", pg_mysql_max_allowed_packet);
 		return true;
 	}
-	if (halo_mysql_version != NULL && pg_strcasecmp(varName, "version") == 0)
+	if (pg_strcasecmp(varName, "version") == 0)
 	{
-		*varValue = pstrdup(halo_mysql_version);
+		*varValue = pstrdup(pg_mysql_compat_version);
 		return true;
 	}
 	return false;
@@ -1358,7 +1352,7 @@ initSessionSystemVarsLocked(SystemVar *systemVars[], int systemVarsNum)
 	hashctl.keysize = SYSTEM_VAR_NAME_MAX_LEN;
 	hashctl.entrysize = sizeof(SystemVar);
 	hashctl.hcxt = TopMemoryContext;
-	sessionSystemVars = hash_create("Halo MySQL Session System Variables",
+	sessionSystemVars = hash_create("PG_MySQL session system variables",
 									SYSTEM_VAR_MAX_NUM,
 									&hashctl,
 									HASH_ELEM | HASH_STRINGS | HASH_CONTEXT);
@@ -1736,7 +1730,7 @@ rectifySystemVarValue(MysSetBatch *batch, const char *varName, char **varValue,
 	if (*varValue == NULL)
 		return;
 
-	if (strcmp(*varValue, "halo_mysql_system_var_default") == 0)
+	if (strcmp(*varValue, MYS_SYSVAR_DEFAULT_MARKER) == 0)
 	{
 		getDefaultValue(batch, varName, isSessionSystemVar, varValue);
 		return;

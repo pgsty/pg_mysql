@@ -3,7 +3,7 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
--- openHalo's analyzer resolved DATE(text) as a cast; stock PG18 has only
+-- The MySQL dialect accepts DATE(text). PostgreSQL has only
 -- date(timestamp[tz]) functions, so provide the text variant explicitly.
 CREATE OR REPLACE FUNCTION pg_catalog.date(text) RETURNS date
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT $1::date $$;
@@ -202,7 +202,7 @@ VOLATILE LANGUAGE SQL;
 ---------------------------------------------------------------------
 -- 从语法文件中将timestamp转换为timestamp(0)
 -- 这对函数参数和返回值没有影响，
--- 但是对declare有影响，所以decare中原来的timestamp后面要加上(6)，以保持在halo中的本意。
+-- DECLARE 中应显式使用 timestamp(6) 以保留微秒。
 CREATE OR REPLACE FUNCTION mysql.now(in prec int)
 RETURNS timestamp
 AS
@@ -370,7 +370,7 @@ LANGUAGE 'plpgsql';
 --     fin_str text;
 --     rt decimal;
 -- BEGIN
---     fin_str := mysql._convert_format_to_halo_for_string_datetime($1);
+--     fin_str := mysql._normalize_datetime_text($1);
 --     rt := extract(epoch from fin_str::timestamp(6))-28800;
 
 --     RETURN rt;
@@ -492,7 +492,7 @@ CREATE OR REPLACE FUNCTION mysql.adddate(numeric, pg_catalog.interval)
 RETURNS timestamp
 AS
 $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6) + $2
+    SELECT mysql._normalize_numeric_datetime($1::text)::timestamp(6) + $2
 $$
 IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -500,7 +500,7 @@ CREATE OR REPLACE FUNCTION mysql.adddate(numeric, integer)
 RETURNS timestamp
 AS
 $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6) + ('1 day'::pg_catalog.interval * $2)
+    SELECT mysql._normalize_numeric_datetime($1::text)::timestamp(6) + ('1 day'::pg_catalog.interval * $2)
 $$
 IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -533,7 +533,7 @@ CREATE OR REPLACE FUNCTION mysql.date_add(numeric, pg_catalog.interval)
 RETURNS timestamp
 AS
 $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6) + $2
+    SELECT mysql._normalize_numeric_datetime($1::text)::timestamp(6) + $2
 $$
 IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -557,7 +557,7 @@ LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.date_sub(numeric, pg_catalog.interval)
 RETURNS timestamp AS $$
-  SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6) - $2
+  SELECT mysql._normalize_numeric_datetime($1::text)::timestamp(6) - $2
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.subdate(timestamp, pg_catalog.interval)
@@ -588,7 +588,7 @@ CREATE OR REPLACE FUNCTION mysql.subdate(numeric, pg_catalog.interval)
 RETURNS timestamp
 AS
 $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6) - $2
+    SELECT mysql._normalize_numeric_datetime($1::text)::timestamp(6) - $2
 $$
 IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -620,7 +620,7 @@ CREATE OR REPLACE FUNCTION mysql.subdate(numeric, integer)
 RETURNS timestamp
 AS
 $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6) - ('1 day'::pg_catalog.interval * $2)
+    SELECT mysql._normalize_numeric_datetime($1::text)::timestamp(6) - ('1 day'::pg_catalog.interval * $2)
 $$
 IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -641,7 +641,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.datediff(numeric, numeric)
 RETURNS integer AS $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::date - mysql._convert_format_to_halo_for_number_datetime($2::text)::date
+    SELECT mysql._normalize_numeric_datetime($1::text)::date - mysql._normalize_numeric_datetime($2::text)::date
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.convert_to_time_format(text)
@@ -748,7 +748,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 CREATE OR REPLACE FUNCTION mysql.year(numeric)
 RETURNS integer
 AS $$
-    SELECT EXTRACT(YEAR FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer
+    SELECT EXTRACT(YEAR FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.month(timestamp)
@@ -765,7 +765,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 CREATE OR REPLACE FUNCTION mysql.month(numeric)
 RETURNS integer
 AS $$
-    SELECT EXTRACT(MONTH FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer
+    SELECT EXTRACT(MONTH FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.monthname(timestamp)
@@ -782,7 +782,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 CREATE OR REPLACE FUNCTION mysql.monthname(numeric)
 RETURNS text
 AS $$
-    SELECT pg_catalog.to_char(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6), 'FMMonth')
+    SELECT pg_catalog.to_char(mysql._normalize_numeric_datetime($1::text)::timestamp(6), 'FMMonth')
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.day(timestamp)
@@ -799,7 +799,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 CREATE OR REPLACE FUNCTION mysql.day(numeric)
 RETURNS integer
 AS $$
-    SELECT EXTRACT(DAY FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer
+    SELECT EXTRACT(DAY FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.dayname(timestamp)
@@ -816,7 +816,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 CREATE OR REPLACE FUNCTION mysql.dayname(numeric)
 RETURNS text
 AS $$
-    SELECT pg_catalog.to_char(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp(6), 'FMDay')
+    SELECT pg_catalog.to_char(mysql._normalize_numeric_datetime($1::text)::timestamp(6), 'FMDay')
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 ---- DAYOFMONTH()
@@ -832,7 +832,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.dayofmonth(numeric)
 RETURNS integer AS $$
-  SELECT EXTRACT(DAY FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer
+  SELECT EXTRACT(DAY FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 ---- DAYOFWEEK()
@@ -848,7 +848,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.dayofweek(numeric)
 RETURNS integer AS $$
-  SELECT EXTRACT(DOW FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer + 1
+  SELECT EXTRACT(DOW FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer + 1
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.dayofyear(timestamp)
@@ -863,7 +863,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.dayofyear(numeric)
 RETURNS integer AS $$
-  SELECT EXTRACT(DOY FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer
+  SELECT EXTRACT(DOY FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.last_day(date)
@@ -1031,7 +1031,7 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.week(numeric, integer)
 RETURNS integer AS $$
-  SELECT (_calc_week(DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp), _week_mode($2)))[1];
+  SELECT (_calc_week(DATE(mysql._normalize_numeric_datetime($1::text)::timestamp), _week_mode($2)))[1];
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.week(numeric)
@@ -1094,7 +1094,7 @@ CREATE OR REPLACE FUNCTION mysql.yearweek(qdate numeric, mode integer)
 RETURNS integer AS $$
   DECLARE
     _WEEK_YEAR CONSTANT integer := 2;
-    a integer[] := _calc_week(DATE(mysql._convert_format_to_halo_for_number_datetime(qdate::text)::timestamp), _week_mode(mode | _WEEK_YEAR));
+    a integer[] := _calc_week(DATE(mysql._normalize_numeric_datetime(qdate::text)::timestamp), _week_mode(mode | _WEEK_YEAR));
     week integer := a[1];
     year integer := a[2];
   BEGIN
@@ -1132,10 +1132,10 @@ $$ IMMUTABLE STRICT LANGUAGE SQL;
 CREATE OR REPLACE FUNCTION mysql.weekday(numeric)
 RETURNS integer AS $$
     SELECT CASE
-    WHEN EXTRACT(DOW FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer = 0 THEN
+    WHEN EXTRACT(DOW FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer = 0 THEN
       6
     ELSE
-      EXTRACT(DOW FROM DATE(mysql._convert_format_to_halo_for_number_datetime($1::text)::timestamp))::integer - 1
+      EXTRACT(DOW FROM DATE(mysql._normalize_numeric_datetime($1::text)::timestamp))::integer - 1
     END
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -1280,7 +1280,7 @@ RETURNS time AS $$
   SELECT $1 * '1 second'::pg_catalog.interval
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
--- '0000-01-01'不在halo的date类型范围内
+-- mimus 的 date 类型不接受年份 0000。
 -- XXX: Haven't done integer variant
 CREATE OR REPLACE FUNCTION mysql.to_days(date)
 RETURNS integer
@@ -1345,7 +1345,7 @@ VOLATILE STRICT
 LANGUAGE 'plpgsql';
 
 -- 传入的参数应该是用引号引用的全数字格式的date或datetime('20221010134520.123456', ...)
-CREATE OR REPLACE FUNCTION mysql._convert_format_to_halo_for_string_number_datetime(text)
+CREATE OR REPLACE FUNCTION mysql._normalize_compact_datetime_text(text)
 RETURNS text
 AS
 $$
@@ -1383,7 +1383,7 @@ $$
 VOLATILE LANGUAGE 'plpgsql';
 
 -- 传入的参数应该是用引号引用的date或datetime格式('2022-10-10 13:45:20.123456', ...)
-CREATE OR REPLACE FUNCTION mysql._convert_format_to_halo_for_string_string_datetime(text)
+CREATE OR REPLACE FUNCTION mysql._normalize_delimited_datetime_text(text)
 RETURNS text
 AS
 $$
@@ -1408,7 +1408,7 @@ $$
 VOLATILE LANGUAGE 'plpgsql';
 
 -- 传入的参数应该是引号引用的date或datetime格式，也有可能是引号引用的全数字('2022-10-10 13:45:20.123456', '20221010134520.123456', ...)
-CREATE OR REPLACE FUNCTION mysql._convert_format_to_halo_for_string_datetime(text)
+CREATE OR REPLACE FUNCTION mysql._normalize_datetime_text(text)
 RETURNS text
 AS
 $$
@@ -1420,9 +1420,9 @@ BEGIN
     ori_len := char_length(ori_str);
 
     if position('-' in ori_str) = 0 and position('/' in ori_str) = 0 and position(':' in ori_str) = 0 and position('..' in ori_str) = 0 then
-        fin_str := mysql._convert_format_to_halo_for_string_number_datetime(ori_str);
+        fin_str := mysql._normalize_compact_datetime_text(ori_str);
     else
-        fin_str := mysql._convert_format_to_halo_for_string_string_datetime(ori_str);
+        fin_str := mysql._normalize_delimited_datetime_text(ori_str);
     end if;
 
     RETURN fin_str;
@@ -1464,7 +1464,7 @@ VOLATILE STRICT
 LANGUAGE 'plpgsql';
 
 -- 传入的参数应该是全数字转换成的text('20221010134520.123456', ...)
-CREATE OR REPLACE FUNCTION mysql._convert_format_to_halo_for_number_datetime(text)
+CREATE OR REPLACE FUNCTION mysql._normalize_numeric_datetime(text)
 RETURNS text
 AS
 $$
@@ -1662,19 +1662,19 @@ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.datediff(numeric, text)
 RETURNS integer AS $$
-    SELECT mysql._convert_format_to_halo_for_number_datetime($1::text)::date - $2::date
+    SELECT mysql._normalize_numeric_datetime($1::text)::date - $2::date
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.datediff(text, numeric)
 RETURNS integer AS $$
-    SELECT $1::date - mysql._convert_format_to_halo_for_number_datetime($2::text)::date
+    SELECT $1::date - mysql._normalize_numeric_datetime($2::text)::date
 $$ IMMUTABLE STRICT LANGUAGE SQL;
 
 CREATE OR REPLACE FUNCTION mysql.quarter(numeric)
 RETURNS integer
 AS
 $$
-    select (extract(quarter from mysql._convert_format_to_halo_for_number_datetime($1::text)::date))::integer
+    select (extract(quarter from mysql._normalize_numeric_datetime($1::text)::date))::integer
 $$
 IMMUTABLE STRICT LANGUAGE SQL;
 
@@ -1772,7 +1772,7 @@ $$
 DECLARE
     dt date;
 BEGIN
-    dt = mysql._convert_format_to_halo_for_number_datetime($1::text)::date;
+    dt = mysql._normalize_numeric_datetime($1::text)::date;
     return mysql.last_day(dt);
 EXCEPTION
     WHEN others THEN
@@ -1913,7 +1913,7 @@ DECLARE
     fin_str text;
     rt decimal;
 BEGIN
-    fin_str := mysql._convert_format_to_halo_for_number_datetime($1::text);
+    fin_str := mysql._normalize_numeric_datetime($1::text);
     -- rt := extract(epoch from fin_str::timestamp(6))-28800;
     rt := extract(epoch from fin_str::timestamp(6)::timestamptz(6));
 
@@ -1930,7 +1930,7 @@ DECLARE
     fin_str text;
     rt date;
 BEGIN
-    fin_str := mysql._convert_format_to_halo_for_number_datetime($1::text);
+    fin_str := mysql._normalize_numeric_datetime($1::text);
     rt := (select fin_str::date);
 
     RETURN rt;

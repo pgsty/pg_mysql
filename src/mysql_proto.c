@@ -17,7 +17,7 @@
  *	  -> end_command hook      OK / EOF packets
  *	  -> send_message hook     ERR packets
  *
- * Packet layout and type mapping follow openHalo's adapter (GPL-3.0),
+ * Packet layout and type mapping follow the upstream adapter (GPL-3.0),
  * rewritten for the PG18 hook interface.
  *
  *
@@ -71,7 +71,7 @@
 #include "utils/timestamp.h"
 #include "utils/varlena.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_fk.h"
 #include "mys_proto.h"
 #include "adapter/mysql/adapter.h"
@@ -476,8 +476,8 @@ mys_read_packet(StringInfo buf)
 	unsigned char hdr[4];
 	int			len;
 	Size		max_pkt = handshake_done ?
-		(Size) halo_mysql_max_allowed_packet :
-		Min((Size) halo_mysql_max_allowed_packet, (Size) MYS_MAX_PREAUTH_PACKET);
+		(Size) pg_mysql_max_allowed_packet :
+		Min((Size) pg_mysql_max_allowed_packet, (Size) MYS_MAX_PREAUTH_PACKET);
 
 	resetStringInfo(buf);
 	HOLD_CANCEL_INTERRUPTS();
@@ -612,7 +612,7 @@ mys_send_err(uint16 code, const char *sqlstate, const char *msg)
 uint16
 mys_errno(int sqlerrcode)
 {
-	/* a MySQL error number of its own (halo_mysql.h) */
+	/* a MySQL error number of its own (pg_mysql.h) */
 	if (PGUNSIXBIT(sqlerrcode) == 'M')
 		return (uint16) atoi(unpack_sql_state(sqlerrcode) + 1);
 
@@ -706,7 +706,7 @@ mys_errno(int sqlerrcode)
 
 /*
  * SQLSTATE of the ERR packet: MySQL's own for the pg_mysql-only codes, 42000
- * for a MySQL error number (halo_mysql.h)
+ * for a MySQL error number (pg_mysql.h)
  */
 static const char *
 mys_sqlstate(int sqlerrcode)
@@ -726,6 +726,7 @@ mys_sqlstate(int sqlerrcode)
 		case MYS_ERRCODE_PACKET_TOO_LARGE:
 			return "08S01";
 		case MYS_ERRCODE_PS_MANY_PARAM:
+		case MYS_ERRCODE_NEED_REPREPARE:
 			return "HY000";
 		case MYS_ERRCODE_TXN_CHARACTERISTICS:
 			return "25001";
@@ -760,9 +761,9 @@ mysql_listen_init(void)
 	ListCell   *lc;
 	int			success = 0;
 
-	addrs = (halo_mysql_listen_addresses && halo_mysql_listen_addresses[0] != '\0') ?
-		halo_mysql_listen_addresses : ListenAddresses;
-	if (!halo_mysql_listener_on || halo_mysql_port == 0 || addrs == NULL || addrs[0] == '\0')
+	addrs = (pg_mysql_listen_addresses && pg_mysql_listen_addresses[0] != '\0') ?
+		pg_mysql_listen_addresses : ListenAddresses;
+	if (!pg_mysql_listener_on || pg_mysql_port == 0 || addrs == NULL || addrs[0] == '\0')
 		return;
 
 	/* RSA key pair for caching_sha2_password over non-TLS connections */
@@ -780,9 +781,9 @@ mysql_listen_init(void)
 		char	   *host = (char *) lfirst(lc);
 		int			status;
 
-		status = ListenServerPortForProtocol(halo_mysql_protocol_id, AF_UNSPEC,
+		status = ListenServerPortForProtocol(pg_mysql_protocol_id, AF_UNSPEC,
 											 strcmp(host, "*") == 0 ? NULL : host,
-											 (unsigned short) halo_mysql_port,
+											 (unsigned short) pg_mysql_port,
 											 NULL);
 		if (status == STATUS_OK)
 			success++;
@@ -795,7 +796,7 @@ mysql_listen_init(void)
 	if (success > 0)
 		ereport(LOG,
 				(errmsg("pg_mysql: MySQL protocol listening on port %d",
-						halo_mysql_port)));
+						pg_mysql_port)));
 	list_free(elemlist);
 	pfree(rawstring);
 }
@@ -840,14 +841,14 @@ mys_send_greeting(Port *port)
 
 	initStringInfo(&b);
 	put_int1(&b, 10);			/* protocol version */
-	appendStringInfoString(&b, halo_mysql_version);
+	appendStringInfoString(&b, pg_mysql_compat_version);
 	put_int1(&b, 0);
 	put_int4(&b, (uint32) MyProcPid);	/* connection id = backend pid */
 	appendBinaryStringInfo(&b, scramble, 8);
 	put_int1(&b, 0);			/* filler */
 	put_int2(&b, caps & 0xffff);
-	/* server default collation follows the reported version (openHalo b223ca4) */
-	put_int1(&b, strncmp(halo_mysql_version, "8.0", 3) < 0 ?
+	/* The handshake uses the 5.x default collation for versions below 8.0. */
+	put_int1(&b, pg_mysql_compat_version_id < 80000 ?
 			 MYS_CHARSET_UTF8MB4_GENERAL : MYS_CHARSET_UTF8MB4);
 	put_int2(&b, SERVER_STATUS_AUTOCOMMIT);
 	put_int2(&b, (caps >> 16) & 0xffff);
@@ -855,7 +856,7 @@ mys_send_greeting(Port *port)
 	appendBinaryStringInfo(&b, "\0\0\0\0\0\0\0\0\0\0", 10);
 	appendBinaryStringInfo(&b, scramble + 8, MYS_SCRAMBLE_LEN - 8);
 	put_int1(&b, 0);
-	appendStringInfoString(&b, halo_mysql_auth_plugin == MYS_AUTH_CACHING_SHA2 ?
+	appendStringInfoString(&b, pg_mysql_auth_plugin == MYS_AUTH_CACHING_SHA2 ?
 						   AUTH_SHA2 : AUTH_NATIVE);
 	put_int1(&b, 0);
 
@@ -1029,7 +1030,7 @@ mys_start(Port *port)
 	free_auth_packet(&pkt);
 
 	port->user_name = user;
-	port->database_name = pstrdup(halo_mysql_database);
+	port->database_name = pstrdup(pg_mysql_database);
 	port->guc_options = list_make4(pstrdup("client_encoding"), pstrdup("UTF8"),
 								   pstrdup("DateStyle"), pstrdup("ISO, YMD"));
 	if (port->application_name)
@@ -1215,7 +1216,7 @@ mys_password_auth(Port *port)
 		shadow_pass = NULL;
 	}
 
-	if (halo_mysql_auth_plugin == MYS_AUTH_CLEARTEXT ||
+	if (pg_mysql_auth_plugin == MYS_AUTH_CLEARTEXT ||
 		(port->ssl_in_use && client_plugin && strcmp(client_plugin, AUTH_CLEAR) == 0))
 	{
 		/*
@@ -1524,8 +1525,7 @@ mys_select_database_impl(const char *db, bool raise, int *err_code, char **err_m
 	}
 
 	/*
-	 * Same order as openHalo: MySQL-semantics functions and operators in
-	 * schema "mysql" must win over the pg_catalog built-ins.
+	 * Resolve functions and operators in schema "mysql" before pg_catalog.
 	 */
 	mys_set_selected_db_name(db);
 	mys_apply_selected_search_path();
@@ -1578,7 +1578,7 @@ leave_prepared_database(void)
 void
 mys_sync_selected_database(void)
 {
-	if (halo_mysql_parser != MYS_PARSER_MYSQL || IsAbortedTransactionBlockState())
+	if (pg_mysql_parser != MYS_PARSER_MYSQL || IsAbortedTransactionBlockState())
 		return;
 	if (selected_db != NULL)
 	{
@@ -1632,7 +1632,7 @@ clear_pending_err(void)
 static bool
 mys_allow_dialect_cast(Oid source, Oid target, CoercionContext context)
 {
-	if (halo_mysql_parser == MYS_PARSER_MYSQL &&
+	if (pg_mysql_parser == MYS_PARSER_MYSQL &&
 		((source == INT4OID && target == BOOLOID) ||
 		 (source == BOOLOID && target == INT4OID && context >= COERCION_ASSIGNMENT)))
 		return true;
@@ -1648,7 +1648,7 @@ mys_send_ready_for_query(CommandDest dest)
 		/* An installation error must close the connection, never send OK. */
 		PG_TRY();
 		{
-			halo_mysql_ensure_extension();
+			pg_mysql_ensure_extension();
 			previous_dialect_cast_hook = allow_dialect_cast_hook;
 			allow_dialect_cast_hook = mys_allow_dialect_cast;
 			mys_sync_deadlock_timeout();
@@ -2028,7 +2028,7 @@ mys_parse_query(const char *query_string)
 		mys_binary_session_init();
 	}
 
-	if (halo_mysql_parser == MYS_PARSER_POSTGRES)
+	if (pg_mysql_parser == MYS_PARSER_POSTGRES)
 	{
 		stmts = raw_parser(query_string, RAW_PARSE_DEFAULT);
 		check_multi_statement_allowed(stmts);
@@ -2041,7 +2041,7 @@ mys_parse_query(const char *query_string)
 	{
 		List	   *raw = NIL;
 
-		if (halo_mysql_statement_rollback && IsTransactionBlock() &&
+		if (pg_mysql_statement_rollback && IsTransactionBlock() &&
 			!IsAbortedTransactionBlockState())
 		{
 			/*
@@ -3065,5 +3065,5 @@ const ProtocolExtensionConfig mysql_protocol_config = {
 bool
 mys_is_mysql_session(void)
 {
-	return MyProtocolExtension == &mysql_protocol_config && !halo_mysql_installing_extension;
+	return MyProtocolExtension == &mysql_protocol_config && !pg_mysql_installing_extension;
 }

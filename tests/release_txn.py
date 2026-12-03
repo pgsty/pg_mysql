@@ -3,7 +3,7 @@
 """Release transaction regressions (PyMySQL; no installation or restart).
 
 Run session-only checks on a reference or integrated server:
-  docker exec -i ohdev python3 - --ports 3771,3790,3791 < tests/release_txn.py
+  docker exec -i mimus-dev python3 - --ports 3771,3790,3791 < tests/release_txn.py
 
 Only the integrator should opt into GLOBAL tests, on an isolated instance:
   python3 tests/release_txn.py --ports 3792 --pg-port 5792 --allow-global-read-only

@@ -1482,7 +1482,7 @@ RETURNS pg_catalog.text
 AS '$libdir/pg_mysql', 'mys_show_create_view'
 LANGUAGE C STABLE STRICT;
 
--- ==== pg_mysql additions (hand-written, not part of openHalo) ====
+-- ==== PG_MySQL SHOW helpers ====
 
 CREATE FUNCTION mysql.show_diagnostics(boolean)
     RETURNS TABLE ("Level" text, "Code" integer, "Message" text)

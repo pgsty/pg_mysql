@@ -50,7 +50,7 @@
 #include "utils/resowner.h"
 #include "utils/varbit.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 
 /* locktag_field4 of pg_mysql's user-level locks ("MY") */
 #define MYS_USER_LOCK_SPACE		0x4D59

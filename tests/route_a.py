@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Route A release regressions; run inside ohdev against disposable instances.
+"""Route A release regressions; run inside mimus-dev against disposable instances.
 
 python3 tests/route_a.py --port 3804 --reference-port 3771 --wp text
 Each assertion compares values (including string/binary wire types), HEX and
@@ -54,16 +54,16 @@ class Session:
 
 class Checks:
     def __init__(self, port, reference):
-        self.oh, self.my = Session(port), Session(reference)
+        self.target, self.my = Session(port), Session(reference)
         self.schema = 'route_a_' + uuid.uuid4().hex[:12]
         self.count = 0
-        for s in (self.oh, self.my):
+        for s in (self.target, self.my):
             s.q('CREATE DATABASE ' + self.schema + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci')
             s.q('USE ' + self.schema)
             s.q("SET sql_mode=''")
 
     def both(self, sql):
-        actual, expected = self.oh.result(sql), self.my.result(sql)
+        actual, expected = self.target.result(sql), self.my.result(sql)
         if 's+0' in sql and actual[0] != 'error' and expected[0] != 'error':
             # MySQL 5.7.32 emits 1292 for literals, but this reference omits
             # it for table-column arithmetic. Retain the requested warning.
@@ -77,7 +77,7 @@ class Checks:
         return actual
 
     def close(self):
-        for s in (self.oh, self.my):
+        for s in (self.target, self.my):
             try:
                 s.q('DROP DATABASE IF EXISTS ' + self.schema)
             finally:
@@ -112,26 +112,26 @@ class Checks:
         for typ in ('CHAR(10)', 'VARCHAR(10)', 'TINYTEXT', 'TEXT', 'MEDIUMTEXT', 'LONGTEXT'):
             self.both('CREATE TABLE nul(c '+typ+')')
             for mode in ('', 'STRICT_TRANS_TABLES', 'STRICT_ALL_TABLES'):
-                for session in (self.oh, self.my):
+                for session in (self.target, self.my):
                     session.q("SET sql_mode='"+mode+"'")
                 for ignore in ('', 'IGNORE '):
                     sql = 'INSERT '+ignore+'INTO nul VALUES(0x410042)'
-                    assert self.oh.result(sql) == ('error',1366), sql
+                    assert self.target.result(sql) == ('error',1366), sql
                     assert self.my.result(sql) == ((),()), sql
                     self.count += 1
-            assert self.oh.q('SELECT count(*) FROM nul') == ((0,),)
+            assert self.target.q('SELECT count(*) FROM nul') == ((0,),)
             self.both('DROP TABLE nul')
         self.both('CREATE TABLE bytes(b BLOB)')
         self.both('INSERT INTO bytes VALUES(0x41004200ff)')
         self.both('SELECT b,HEX(b) FROM bytes')
         for typ in ('TINYTEXT','TEXT','MEDIUMTEXT','LONGTEXT'):
-            self.oh.q('CREATE TABLE names(s '+typ+')')
-            ddl = self.oh.q('SHOW CREATE TABLE names')[0][1]
-            meta = self.oh.q("SELECT DATA_TYPE,COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+self.schema+"' AND TABLE_NAME='names'")
+            self.target.q('CREATE TABLE names(s '+typ+')')
+            ddl = self.target.q('SHOW CREATE TABLE names')[0][1]
+            meta = self.target.q("SELECT DATA_TYPE,COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+self.schema+"' AND TABLE_NAME='names'")
             assert meta == (('text','text'),), meta
             assert '`s` text' in ddl, ddl
             print(typ, 'metadata:', meta, 'SHOW:', ddl)
-            self.oh.q('DROP TABLE names')
+            self.target.q('DROP TABLE names')
 
 
     def binary(self):
@@ -157,9 +157,9 @@ class Checks:
             self.both('SELECT HEX(@bytes)')
             self.both("PREPARE p FROM 'SELECT HEX(?)'")
             self.both('EXECUTE p USING @bytes')
-            # EXECUTE expressions are an OpenHalo extension; the result must
+            # EXECUTE expressions are supported by PG_MySQL; the result must
             # equal the standard MySQL variable-bound execution above.
-            assert self.oh.q("EXECUTE p USING CAST('Hello' AS BINARY(5))") == (('48656C6C6F',),)
+            assert self.target.q("EXECUTE p USING CAST('Hello' AS BINARY(5))") == (('48656C6C6F',),)
             self.both('DEALLOCATE PREPARE p')
             self.both('ALTER TABLE src MODIFY s VARCHAR(10)')
             self.both('SELECT s,HEX(s) FROM src ORDER BY id')
@@ -179,22 +179,22 @@ class Checks:
         self.both('UPDATE chars SET v=c,b=c WHERE c IS NOT NULL')
         self.both('SELECT HEX(v),HEX(b) FROM chars ORDER BY v')
         for typ in ('VARBINARY(4)', 'BINARY(4)'):
-            self.oh.q('CREATE TABLE bad(s '+typ+',v VARCHAR(10),c CHAR(10),t TEXT)')
+            self.target.q('CREATE TABLE bad(s '+typ+',v VARCHAR(10),c CHAR(10),t TEXT)')
             for value in ('0x410042ff', '0x41ff4243'):
                 for mode in ('','STRICT_TRANS_TABLES'):
-                    self.oh.q("SET sql_mode='"+mode+"'")
-                    self.oh.q('DELETE FROM bad')
-                    self.oh.q('INSERT INTO bad(s) VALUES('+value+')')
+                    self.target.q("SET sql_mode='"+mode+"'")
+                    self.target.q('DELETE FROM bad')
+                    self.target.q('INSERT INTO bad(s) VALUES('+value+')')
                     for statement in ['SELECT CAST(s AS CHAR) FROM bad',
                             'UPDATE bad SET v=s', 'UPDATE bad SET c=s', 'UPDATE bad SET t=s',
                             'INSERT IGNORE INTO bad(v) SELECT s FROM bad',
                             'ALTER TABLE bad MODIFY s VARCHAR(10)']:
-                        assert self.oh.result(statement) == ('error',1366), statement
+                        assert self.target.result(statement) == ('error',1366), statement
                         self.count += 1
-            self.oh.q('DROP TABLE bad')
-        self.oh.q('CREATE TABLE padded(s BINARY(4))')
-        self.oh.q("INSERT INTO padded VALUES('x')")
-        assert self.oh.result('SELECT CAST(s AS CHAR) FROM padded') == ('error',1366)
+            self.target.q('DROP TABLE bad')
+        self.target.q('CREATE TABLE padded(s BINARY(4))')
+        self.target.q("INSERT INTO padded VALUES('x')")
+        assert self.target.result('SELECT CAST(s AS CHAR) FROM padded') == ('error',1366)
         self.count += 1
 
 
@@ -238,10 +238,10 @@ class Checks:
                         "INSERT INTO prefix_nul VALUES(2,UNHEX('610042'))",
                         "INSERT INTO prefix_nul VALUES(3,UNHEX('610041')) ON DUPLICATE KEY UPDATE id=3",
                         "REPLACE INTO prefix_nul VALUES(4,UNHEX('610042'))"):
-                assert self.oh.result(sql) == ('error',1366), sql
+                assert self.target.result(sql) == ('error',1366), sql
                 assert self.my.result(sql) == ((),()), sql
                 self.count += 1
-            assert self.oh.q('SELECT count(*) FROM prefix_nul') == ((0,),)
+            assert self.target.q('SELECT count(*) FROM prefix_nul') == ((0,),)
             assert self.my.q('SELECT id,HEX(s) FROM prefix_nul ORDER BY id') == ((3,'610041'),(4,'610042'))
             self.count += 1
             self.both('DROP TABLE prefix_nul')
@@ -254,7 +254,7 @@ class Checks:
     def uint64(self):
         self.both('CREATE TABLE u64(id INT PRIMARY KEY,u BIGINT UNSIGNED UNIQUE)')
         for mode in ('','STRICT_TRANS_TABLES','STRICT_ALL_TABLES'):
-            for session in (self.oh,self.my):
+            for session in (self.target,self.my):
                 session.q("SET sql_mode='"+mode+"'")
             for value in (9223372036854775808,18446744073709551615):
                 for statement in (
@@ -269,38 +269,38 @@ class Checks:
                     'INSERT INTO u64 VALUES(1,7) ON DUPLICATE KEY UPDATE u={v}',
                     'INSERT IGNORE INTO u64 VALUES(1,7) ON DUPLICATE KEY UPDATE u={v}',
                     'INSERT INTO u64 VALUES(1,{v}) ON DUPLICATE KEY UPDATE u=VALUES(u)'):
-                    for s in (self.oh,self.my):
+                    for s in (self.target,self.my):
                         s.q('TRUNCATE u64');s.q('INSERT INTO u64 VALUES(1,7)')
                     sql = statement.format(v=value)
-                    actual = self.oh.result(sql)
-                    assert actual == ('error',1264), (mode,sql,actual,self.oh.q('SELECT * FROM u64'))
+                    actual = self.target.result(sql)
+                    assert actual == ('error',1264), (mode,sql,actual,self.target.q('SELECT * FROM u64'))
                     assert self.my.result(sql) == ((),()), (mode,sql)
-                    assert self.oh.q('SELECT * FROM u64') == ((1,7),), (mode,sql)
+                    assert self.target.q('SELECT * FROM u64') == ((1,7),), (mode,sql)
                     self.count += 1
                 for statement in ('INSERT INTO u64 VALUES(2,?)',
                                   'INSERT IGNORE INTO u64 VALUES(2,?)',
                                   'UPDATE u64 SET u=? WHERE id=1',
                                   'REPLACE INTO u64 VALUES(1,?)',
                                   'INSERT INTO u64 VALUES(1,7) ON DUPLICATE KEY UPDATE u=?'):
-                    for s in (self.oh,self.my):
+                    for s in (self.target,self.my):
                         s.q('TRUNCATE u64');s.q('INSERT INTO u64 VALUES(1,7)')
-                    assert self.oh.execute_u64(statement,value) == ('error',1264), (mode,statement,value)
+                    assert self.target.execute_u64(statement,value) == ('error',1264), (mode,statement,value)
                     assert self.my.execute_u64(statement,value) == ((),()), (mode,statement,value)
-                    assert self.oh.q('SELECT * FROM u64') == ((1,7),)
+                    assert self.target.q('SELECT * FROM u64') == ((1,7),)
                     self.count += 1
-            for s in (self.oh,self.my):
+            for s in (self.target,self.my):
                 s.q('TRUNCATE u64')
             self.both('INSERT INTO u64 VALUES(1,9223372036854775807),(2,0)')
             self.both('SELECT u,HEX(u) FROM u64 ORDER BY id')
-        for s in (self.oh,self.my):
+        for s in (self.target,self.my):
             s.q("SET sql_mode=''")
         for value in (-1,):
             for ignore in ('','IGNORE '):
-                for s in (self.oh,self.my):
+                for s in (self.target,self.my):
                     s.q('TRUNCATE u64')
                 sql = 'INSERT '+ignore+'INTO u64 VALUES(1,'+str(value)+')'
-                assert self.oh.result(sql) == self.my.result(sql) == ((),(1264,))
-                assert self.oh.q('SELECT u FROM u64') == ((0,),)
+                assert self.target.result(sql) == self.my.result(sql) == ((),(1264,))
+                assert self.target.q('SELECT u FROM u64') == ((0,),)
                 assert self.my.q('SELECT u FROM u64') == ((0,),)
                 self.count += 1
         # MySQL clips positive overflow to UINT64_MAX, which also cannot fit
@@ -319,12 +319,12 @@ class Checks:
                     'INSERT IGNORE INTO u64 VALUES(2,{v}) ON DUPLICATE KEY UPDATE id=VALUES(id)',
                     'INSERT INTO u64 VALUES(3,123),(2,{v})'):
                     sql = statement.format(v=value)
-                    for s in (self.oh,self.my):
+                    for s in (self.target,self.my):
                         s.q("SET sql_mode='"+mode+"'")
                         s.q('TRUNCATE u64')
                         s.q('INSERT INTO u64 VALUES(1,9223372036854775807),(10,10)')
-                    assert self.oh.result(sql) == ('error',1264), (mode,sql)
-                    assert self.oh.q('SELECT id,u,HEX(u) FROM u64 ORDER BY id') == initial, (mode,sql)
+                    assert self.target.result(sql) == ('error',1264), (mode,sql)
+                    assert self.target.q('SELECT id,u,HEX(u) FROM u64 ORDER BY id') == initial, (mode,sql)
                     expected = ('error',1264) if mode and 'IGNORE' not in sql else ((),(1264,))
                     assert self.my.result(sql) == expected, (mode,sql)
                     myrows = self.my.q('SELECT id,u,HEX(u) FROM u64 ORDER BY id')
@@ -334,9 +334,9 @@ class Checks:
                     else:
                         assert any(row[1:] == (18446744073709551615,'FFFFFFFFFFFFFFFF') for row in myrows), (mode,sql,myrows)
                     self.count += 1
-        for s in (self.oh,self.my):
+        for s in (self.target,self.my):
             s.q("SET sql_mode=''")
-        for s in (self.oh,self.my):
+        for s in (self.target,self.my):
             s.q('TRUNCATE u64');s.q('INSERT INTO u64 VALUES(1,7)')
         for form in ('INTO u64 VALUES(1,8)','u64 VALUES(1,8)',
                      'INTO u64 SET id=1,u=8','u64 SET id=1,u=8'):
@@ -345,7 +345,7 @@ class Checks:
 
     def numeric_cast(self):
         for mode in ('','STRICT_TRANS_TABLES'):
-            for session in (self.oh,self.my):
+            for session in (self.target,self.my):
                 session.q("SET sql_mode='"+mode+"'")
             for b in (b'42',b' \t+42',b'-12',b'12.9foo',b'1e2',b'.5',
                       b'abc',b'',b'42\x00',b'\xff42',b'12.34',b'42 '):
@@ -357,7 +357,7 @@ class Checks:
                         if b.startswith(b'-') and dest == 'UNSIGNED':
                             continue  # full uint64 expressions are out of scope
                         sql = 'SELECT CAST('+src+' AS '+dest+') FROM cast_t'
-                        a, e = self.oh.result(sql), self.my.result(sql)
+                        a, e = self.target.result(sql), self.my.result(sql)
                         assert a[0] == e[0] and a[0] != 'error', (sql,b,a,e)
                         if dest.startswith('DECIMAL'):
                             # Explicit release policy uses 1292 for malformed
@@ -383,7 +383,7 @@ class Checks:
             for target in ('DECIMAL','DECIMAL(5,2)','DECIMAL(3,3)'):
                 self.both("SELECT CAST(UNHEX('"+value.hex()+"') AS "+target+")")
         pg = subprocess.check_output([os.getenv('PSQL', os.path.join(os.getenv('PGBIN', ''), 'psql')),
-             '-h', os.getenv('PGHOST', '/tmp'), '-p', os.getenv('PGPORT', str(self.oh.conn.port+2000)),
+             '-h', os.getenv('PGHOST', '/tmp'), '-p', os.getenv('PGPORT', str(self.target.conn.port+2000)),
              '-U', os.getenv('PGUSER', 'postgres'), '-AtX', '-c',
              "SELECT decode('3432','hex')::int8"],text=True).strip()
         assert pg == '13362', pg
@@ -395,7 +395,7 @@ class Checks:
             charset = 'utf8' if coll.startswith('utf8_') else 'utf8mb4'
             for typ in ('VARCHAR(30)','CHAR(30)','TEXT'):
                 sql = 'CREATE TABLE search_t(id INT,s '+typ+' CHARACTER SET '+charset+' COLLATE '+coll+')'
-                actual, expected = self.oh.result(sql), self.my.result(sql)
+                actual, expected = self.target.result(sql), self.my.result(sql)
                 assert actual[0] == expected[0] == (), (sql,actual,expected)
                 assert actual[1] == ((1105,) if 'unicode_ci' in coll else ()), (sql,actual)
                 assert expected[1] == (), (sql,expected)
@@ -417,19 +417,19 @@ class Checks:
                                 ('case_sensitive',(0,0,0)),
                                 ('ignore_accents',(0,0,0))]:
             for typ in ('VARCHAR(30)','CHAR(30)','TEXT'):
-                self.oh.q('CREATE TABLE aliases(s '+typ+' COLLATE '+alias+')')
-                self.oh.q("INSERT INTO aliases VALUES('Hello')")
-                actual = self.oh.result("SELECT LOCATE('L',s),POSITION('L' IN s),s LIKE '%L%' FROM aliases")
+                self.target.q('CREATE TABLE aliases(s '+typ+' COLLATE '+alias+')')
+                self.target.q("INSERT INTO aliases VALUES('Hello')")
+                actual = self.target.result("SELECT LOCATE('L',s),POSITION('L' IN s),s LIKE '%L%' FROM aliases")
                 assert actual == ((expected,),()), (alias,typ,actual)
                 self.count += 1
                 for e, value in [("INSTR(s,'l')",3),("LOCATE('l',s,4)",4),
                                  ("REPLACE(s,'h','X')",'Hello'),
                                  ("SUBSTRING_INDEX(s,'L',1)",'Hello'),
                                  ("FIND_IN_SET(s,'abc,Hello')",2)]:
-                    actual = self.oh.result('SELECT '+e+' FROM aliases')
+                    actual = self.target.result('SELECT '+e+' FROM aliases')
                     assert actual == (((value,),),()), (alias,typ,e,actual)
                     self.count += 1
-                self.oh.q('DROP TABLE aliases')
+                self.target.q('DROP TABLE aliases')
 
     def collation_all(self):
         # Enumerate the actual 5.7 server, including non-UTF8 and language-
@@ -457,8 +457,8 @@ class Checks:
                 ddl = 'CREATE TABLE all_coll(id INT,s '+typ+' CHARACTER SET '+charset+' COLLATE '+coll+')'
                 # PG stores UTF8; only the reference needs its native charset
                 # declaration to admit the requested collation name.
-                oh_ddl = 'CREATE TABLE all_coll(id INT,s '+typ+' COLLATE '+coll+')'
-                a, e = self.oh.result(oh_ddl), self.my.result(ddl)
+                target_ddl = 'CREATE TABLE all_coll(id INT,s '+typ+' COLLATE '+coll+')'
+                a, e = self.target.result(target_ddl), self.my.result(ddl)
                 assert a == ((), () if coll in exact else (1105,)), (ddl,a)
                 assert e == ((),()), (ddl,e)
                 self.count += 1
@@ -467,7 +467,7 @@ class Checks:
                     # Compare logical strings and their UTF8 bytes. MySQL's
                     # UTF16/UCS2/etc storage bytes differ from PG's UTF8 store.
                     query = select(expr,'all_coll')
-                    a, e = self.oh.result(query), self.my.result(query)
+                    a, e = self.target.result(query), self.my.result(query)
                     # Unknown names explicitly warn and map to general_ci/bin.
                     # Verify that precise contract against live MySQL too, and
                     # report every difference from the requested locale.
@@ -487,7 +487,7 @@ class Checks:
         self.both('CREATE TABLE padding(c CHAR(5),v VARBINARY(20),b BINARY(5))')
         self.both("INSERT INTO padding(c) VALUES('x'),('é'),('xy ')")
         for mode in ('', 'PAD_CHAR_TO_FULL_LENGTH'):
-            for s in (self.oh, self.my):
+            for s in (self.target, self.my):
                 s.q("SET sql_mode='"+mode+"'")
             for expr in ["CONCAT_WS(',',c,'!')", 'CAST(c AS BINARY)',
                          "CONCAT(c,'!')", 'CAST(c AS CHAR)', 'HEX(c)',
@@ -500,7 +500,7 @@ class Checks:
             self.both("SET @c=(SELECT c FROM padding WHERE c='x')")
             self.both('SELECT HEX(@c)')
         self.both("SET sql_mode=''")
-        assert self.oh.q("SELECT HEX(CONCAT_WS(',',c,'!')),HEX(CAST(c AS BINARY)) FROM padding WHERE c='x'") == (('782C21','78'),)
+        assert self.target.q("SELECT HEX(CONCAT_WS(',',c,'!')),HEX(CAST(c AS BINARY)) FROM padding WHERE c='x'") == (('782C21','78'),)
         self.count += 1
 
 

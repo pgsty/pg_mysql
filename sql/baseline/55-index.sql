@@ -2,10 +2,8 @@
 
 SET LOCAL search_path = pg_catalog, mysql, public;
 
--- pg_mysql 1.9 integration fragment. Append after the generated SQL and the
--- binary type definitions. Compile src/mys_prefix.c and call mys_prefix_init()
--- from _PG_init. Do not change existing collations in place: old indexes must
--- continue using their original comparison rules until explicitly migrated.
+-- The prefix index access method depends on the binary types and the hooks in
+-- src/mys_prefix.c. Existing indexes retain their original comparison rules.
 CREATE COLLATION mysql.utf8mb4_general_ci
     (provider = icu, locale = 'und-u-ks-level1', deterministic = false, version = 'pg_mysql-general-ci-1');
 COMMENT ON COLLATION mysql.utf8mb4_general_ci IS

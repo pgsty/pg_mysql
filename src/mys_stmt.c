@@ -79,7 +79,7 @@
 #include "utils/timeout.h"
 #include "utils/timestamp.h"
 
-#include "halo_mysql.h"
+#include "pg_mysql.h"
 #include "mys_proto.h"
 #include "mys_gramparse.h"
 #include "mys_parsenodes.h"
@@ -101,7 +101,8 @@ typedef struct MysPrepStmt
 	int		   *param_loc;		/* byte offset of each marker */
 	char       *database;           /* logical database at PREPARE, including NULL */
 	uint64		prepare_lex_mode;	/* NO_BACKSLASH_ESCAPES bit at PREPARE */
-	int			prepare_parser; /* halo_mysql_parser at PREPARE */
+	int			prepare_parser; /* pg_mysql_parser at PREPARE */
+	int			marker_version; /* last version checked with the PREPARE lexer */
 	bool		has_pg_param;	/* query contained $N token in MySQL mode */
 	uint16	   *param_types;	/* type | flags << 8, from the last bind */
 	bool		types_bound;
@@ -402,27 +403,36 @@ find_markers(const char *query, int **locs, int parser_mode, bool *has_pg_param)
 }
 
 /*
- * Verify that lexical state changes (NO_BACKSLASH_ESCAPES or mysql.parser)
- * since PREPARE have not shifted parameter marker boundaries.
+ * EXECUTE must bind exactly the markers advertised at PREPARE. A version
+ * change can expose or hide markers inside MySQL executable comments.
  */
 static void
 verify_markers_for_exec(const char *query, int nparams, const int *param_loc,
-						uint64 prepare_lex_mode, int prepare_parser)
+						uint64 prepare_lex_mode, int prepare_parser,
+						int *marker_version, bool *has_pg_param)
 {
-	uint64		cur_lex_mode = mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES;
-	int		   *cur_locs = NULL;
+	bool		same_lexer = (mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES) == prepare_lex_mode &&
+		pg_mysql_parser == prepare_parser;
+	bool		cur_has_pg_param;
+	int		   *cur_locs;
 	int			cur_n;
 
-	if (cur_lex_mode == prepare_lex_mode && halo_mysql_parser == prepare_parser)
+	if (same_lexer && *marker_version == pg_mysql_compat_version_id)
 		return;
 
-	cur_n = find_markers(query, &cur_locs, halo_mysql_parser, NULL);
+	cur_n = find_markers(query, &cur_locs, pg_mysql_parser, &cur_has_pg_param);
 	if (cur_n != nparams ||
 		(nparams > 0 && memcmp(cur_locs, param_loc, sizeof(int) * nparams) != 0))
 		ereport(ERROR,
-				(errcode(ERRCODE_SYNTAX_ERROR),
-				 errmsg("Prepared statement needs to be re-prepared after SQL mode or parser change")));
+				(errcode(MYS_ERRCODE_NEED_REPREPARE),
+				 errmsg("Prepared statement needs to be re-prepared because its parameter markers changed")));
 	pfree(cur_locs);
+	if (same_lexer)
+	{
+		*marker_version = pg_mysql_compat_version_id;
+		if (has_pg_param)
+			*has_pg_param = cur_has_pg_param;
+	}
 }
 
 /* ----------------------------------------------------------------
@@ -439,7 +449,7 @@ append_hex_literal(StringInfo buf, const char *s, int len)
 				(errcode(ERRCODE_PROGRAM_LIMIT_EXCEEDED),
 				 errmsg("binary parameter too large")));
 
-	if (halo_mysql_parser == MYS_PARSER_POSTGRES)
+	if (pg_mysql_parser == MYS_PARSER_POSTGRES)
 		appendStringInfoString(buf, "('\\x");
 	else
 		appendStringInfoString(buf, "(_binary X'");
@@ -449,7 +459,7 @@ append_hex_literal(StringInfo buf, const char *s, int len)
 		appendStringInfoChar(buf, hex[((uint8) s[i]) >> 4]);
 		appendStringInfoChar(buf, hex[((uint8) s[i]) & 0x0f]);
 	}
-	if (halo_mysql_parser == MYS_PARSER_POSTGRES)
+	if (pg_mysql_parser == MYS_PARSER_POSTGRES)
 		appendStringInfoString(buf, "'::bytea)");
 	else
 		appendStringInfoString(buf, "')");
@@ -468,7 +478,7 @@ append_string_literal(StringInfo buf, const char *s, int len, bool binary)
 	}
 
 	/* PG19 always uses standard_conforming_strings; never escape '\' there. */
-	escape_backslash = (halo_mysql_parser != MYS_PARSER_POSTGRES) &&
+	escape_backslash = (pg_mysql_parser != MYS_PARSER_POSTGRES) &&
 		!(mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES);
 
 	appendStringInfoString(buf, "('");
@@ -748,7 +758,7 @@ describe_statement(const char *query, int nparams, const int *locs,
 				   *lc2;
 
 		mys_text_map = &map;
-		if (halo_mysql_parser == MYS_PARSER_POSTGRES)
+		if (pg_mysql_parser == MYS_PARSER_POSTGRES)
 		{
 			raw = raw_parser(text.data, RAW_PARSE_DEFAULT);
 			infos = NIL;
@@ -960,7 +970,7 @@ mys_stmt_prepare(StringInfo pkt)
 			pfree(normalized);
 		debug_query_string = query;
 		pgstat_report_activity(STATE_RUNNING, query);
-		nparams = find_markers(query, &found_locs, halo_mysql_parser, &pg_param);
+		nparams = find_markers(query, &found_locs, pg_mysql_parser, &pg_param);
 		locs = found_locs;
 		has_pg_param = pg_param;
 	}
@@ -1021,7 +1031,8 @@ mys_stmt_prepare(StringInfo pkt)
 	stmt->nparams = nparams;
 	stmt->param_loc = stmt_param_loc;
 	stmt->prepare_lex_mode = mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES;
-	stmt->prepare_parser = halo_mysql_parser;
+	stmt->prepare_parser = pg_mysql_parser;
+	stmt->marker_version = pg_mysql_compat_version_id;
 	stmt->database = mys_selected_database() ? MemoryContextStrdup(cxt, mys_selected_database()) : NULL;
 	stmt->has_pg_param = has_pg_param;
 	stmt->param_types = stmt_param_types;
@@ -1369,9 +1380,6 @@ render_decoded_execute_query(StringInfo inBuf, MysPrepStmt *stmt,
 	char	   *wire;
 	int			wire_len;
 
-	verify_markers_for_exec(stmt->query, stmt->nparams, stmt->param_loc,
-							stmt->prepare_lex_mode, stmt->prepare_parser);
-
 	initStringInfo(&q);
 	for (int i = 0; i < stmt->nparams; i++)
 	{
@@ -1645,7 +1653,7 @@ fastpath_env_matches(const MysPrepStmt *stmt, const Oid *sig_oids)
 		stmt->cached_row_security != row_security)
 		return false;
 	if (stmt->cached_version == NULL ||
-		strcmp(stmt->cached_version, halo_mysql_version) != 0)
+		strcmp(stmt->cached_version, pg_mysql_compat_version) != 0)
 		return false;
 	if ((stmt->cached_db == NULL) != (cur_db == NULL) ||
 		(cur_db != NULL && strcmp(stmt->cached_db, cur_db) != 0))
@@ -1861,7 +1869,7 @@ build_fastpath_plansource(MysPrepStmt *stmt, const Oid *sig_oids)
 										stmt->cached_session_role = GetSessionUserId();
 										stmt->cached_row_security = row_security;
 										stmt->cached_db = cur_db ? pstrdup(cur_db) : NULL;
-										stmt->cached_version = pstrdup(halo_mysql_version);
+										stmt->cached_version = pstrdup(pg_mysql_compat_version);
 										stmt->cached_info = *info;
 										stmt->cached_info.rewrite_warnings = NIL;
 										stmt->cached_info.update_cols = NIL;
@@ -2086,6 +2094,9 @@ mys_stmt_try_execute(StringInfo inBuf)
 	PG_TRY();
 	{
 		decode_execute_packet(inBuf, &stmt, &dparams);
+		verify_markers_for_exec(stmt->query, stmt->nparams, stmt->param_loc,
+								stmt->prepare_lex_mode, stmt->prepare_parser,
+								&stmt->marker_version, &stmt->has_pg_param);
 	}
 	PG_CATCH();
 	{
@@ -2106,7 +2117,7 @@ mys_stmt_try_execute(StringInfo inBuf)
 
 	mys_enter_prepared_database(stmt->database);
 	sig_oids = palloc0(sizeof(Oid) * Max(stmt->nparams, 1));
-	if (halo_mysql_parser != MYS_PARSER_MYSQL ||
+	if (pg_mysql_parser != MYS_PARSER_MYSQL ||
 		stmt->prepare_parser != MYS_PARSER_MYSQL ||
 		stmt->prepare_lex_mode != (mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES) ||
 		stmt->has_pg_param ||
@@ -2126,7 +2137,7 @@ mys_stmt_try_execute(StringInfo inBuf)
 	if (save_log_statement_stats)
 		ResetUsage();
 
-	wrap_savepoint = mys_transaction_active() && halo_mysql_statement_rollback;
+	wrap_savepoint = mys_transaction_active() && pg_mysql_statement_rollback;
 	if (wrap_savepoint)
 		mys_txn_enter_stmt_savepoint();
 
@@ -2397,7 +2408,7 @@ mys_stmt_send_long_data(StringInfo pkt)
 		return;
 
 	chunk_len = pkt->len - pkt->cursor;
-	stmt_limit = Min((Size) halo_mysql_max_allowed_packet, MaxAllocSize - 1);
+	stmt_limit = Min((Size) pg_mysql_max_allowed_packet, MaxAllocSize - 1);
 	session_limit = Max(stmt_limit * 4, (Size) 256 * 1024 * 1024);
 	oldspace = stmt->long_data_cxt ? MemoryContextMemAllocated(stmt->long_data_cxt, false) : 0;
 	other = total_long_data_space - oldspace;
@@ -2466,6 +2477,7 @@ typedef struct MysSqlStmt
 	char       *database;           /* logical database at PREPARE, including NULL */
 	uint64		prepare_lex_mode;
 	int			prepare_parser;
+	int			marker_version;
 } MysSqlStmt;
 
 /* statement names are case-insensitive in MySQL */
@@ -2559,7 +2571,8 @@ sql_stmt_store(const char *name, const char *query, int nparams, const int *locs
 	stmt->nparams = nparams;
 	stmt->param_loc = loc;
 	stmt->prepare_lex_mode = mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES;
-	stmt->prepare_parser = halo_mysql_parser;
+	stmt->prepare_parser = pg_mysql_parser;
+	stmt->marker_version = pg_mysql_compat_version_id;
 	stmt->database = mys_selected_database() ? MemoryContextStrdup(cxt, mys_selected_database()) : NULL;
 }
 
@@ -2673,7 +2686,7 @@ sql_prepare(DoStmt *d)
 						MYS_MAX_PREPARED_STMTS)));
 
 	query = mys_normalize_query(text, len, GetDatabaseEncoding());
-	nparams = find_markers(query, &locs, halo_mysql_parser, NULL);
+	nparams = find_markers(query, &locs, pg_mysql_parser, NULL);
 	(void) describe_statement(query, nparams, locs, &tupdesc, &tlist, &error);
 	if (error)
 		ReThrowError(error);
@@ -2799,13 +2812,13 @@ sql_execute(DoStmt *d, const char *queryString)
 		ereport(ERROR,
 				(errcode(ERRCODE_UNDEFINED_PSTATEMENT),
 				 errmsg("Unknown prepared statement handler (%s) given to EXECUTE", name)));
+	verify_markers_for_exec(stmt->query, stmt->nparams, stmt->param_loc,
+							stmt->prepare_lex_mode, stmt->prepare_parser,
+							&stmt->marker_version, NULL);
 	if (list_length(args) != stmt->nparams)
 		ereport(ERROR,
 				(errcode(ERRCODE_UNDEFINED_PARAMETER),
 				 errmsg("Incorrect arguments to EXECUTE")));
-
-	verify_markers_for_exec(stmt->query, stmt->nparams, stmt->param_loc,
-							stmt->prepare_lex_mode, stmt->prepare_parser);
 
 	pstate = make_parsestate(NULL);
 	pstate->p_sourcetext = queryString;

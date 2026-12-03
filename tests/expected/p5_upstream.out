@@ -2,7 +2,7 @@
 show engine innodb status
 --------------
 
-ERROR 1235 (0A000) at line 15: Halo does not support 'show engine ** status'.
+ERROR 1235 (0A000) at line 15: PG_MySQL does not support SHOW ENGINE innodb STATUS
 +---------+---------------+--------------------+--------+
 | charset | description   | default collation  | maxlen |
 +---------+---------------+--------------------+--------+

@@ -5,9 +5,9 @@
 This is an integration test for the MySQL wire endpoint after the parent
 task installs the collation fallback change.  It deliberately does not test
 the reference MySQL server: the reference keeps the requested collation
-names, while this suite checks OpenHalo's explicit closest replacement.
+names, while this suite checks the explicit closest replacement.
 
-Examples (run from inside ohdev, with the integrated server already running):
+Examples (run from inside mimus-dev, with the integrated server already running):
 
     python3 tests/review_fix_collation_mapping.py
     python3 tests/review_fix_collation_mapping.py --mysql-port 3791 \

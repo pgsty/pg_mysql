@@ -3,7 +3,7 @@
 """Generated policy and execution-time assignment checks; unique disposable schemas.
 MYSQL_PWD=... python3 review_fix_generated_policy.py --ports 3792 3793 --password ...
 Native legacy fixtures use port+2000 (override with --pg-ports). Port 3771 is the
-MySQL 5.7 reference and skips native fixtures and explicitly accepted OH extras.
+MySQL 5.7 reference and skips the fixtures that require PG_MySQL.
 No global settings, library installs, server restarts or catalog writes.
 """
 import argparse

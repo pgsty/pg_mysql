@@ -1,9 +1,9 @@
 /*-------------------------------------------------------------------------
  *
- * halo_mysql.h
- *	  MySQL compatibility extension for (patched) PostgreSQL 18.
+ * pg_mysql.h
+ *	  MySQL compatibility extension for mimus.
  *
- * The wire protocol and SQL dialect support are derived from openHalo
+ * The wire protocol and SQL dialect support are derived from the upstream adapter
  * (https://github.com/pgsty/openhalo), GPL-3.0.
  *
  *
@@ -12,8 +12,8 @@
  *
  *-------------------------------------------------------------------------
  */
-#ifndef HALO_MYSQL_H
-#define HALO_MYSQL_H
+#ifndef PG_MYSQL_H
+#define PG_MYSQL_H
 
 #include "fmgr.h"
 #include "nodes/pg_list.h"
@@ -31,14 +31,15 @@ mys_trigger_depth(void)
 }
 
 /* GUC variables */
-extern int	halo_mysql_port;
-extern int	halo_mysql_max_allowed_packet;
-extern char *halo_mysql_listen_addresses;
-extern char *halo_mysql_database;
-extern bool halo_mysql_listener_on;
-extern char *halo_mysql_version;	/* mysql.halo_mysql_version (mys_compat.c) */
-extern int	halo_mysql_parser;
-extern int	halo_mysql_deadlock_timeout;
+extern int	pg_mysql_port;
+extern int	pg_mysql_max_allowed_packet;
+extern char *pg_mysql_listen_addresses;
+extern char *pg_mysql_database;
+extern bool pg_mysql_listener_on;
+extern char *pg_mysql_compat_version;
+extern int	pg_mysql_compat_version_id;
+extern int	pg_mysql_parser;
+extern int	pg_mysql_deadlock_timeout;
 
 typedef enum
 {
@@ -47,7 +48,7 @@ typedef enum
 } MysParserMode;
 
 /* protocol id assigned by RegisterProtocolExtension() */
-extern int	halo_mysql_protocol_id;
+extern int	pg_mysql_protocol_id;
 
 /* mysql_proto.c */
 extern const ProtocolExtensionConfig mysql_protocol_config;
@@ -58,9 +59,9 @@ extern const char *mys_selected_database(void);
 extern const char *mys_catalog_schema_name(const char *db);
 extern void mys_clear_selected_database_if_matches(const char *db);
 extern void mys_sync_selected_database(void);
-extern void halo_mysql_ensure_extension(void);
-extern bool halo_mysql_installing_extension;
-extern void halo_mysql_lock_setup(void);
+extern void pg_mysql_ensure_extension(void);
+extern bool pg_mysql_installing_extension;
+extern void pg_mysql_lock_setup(void);
 extern void mys_sync_deadlock_timeout(void);
 extern bool mys_foreign_key_checks(void);
 extern void mys_sync_foreign_key_checks(void);
@@ -103,6 +104,7 @@ extern Node *mys_name_keys(Node *stmt);
 #define MYS_ERRCODE_WRONG_NAME_FOR_INDEX	MAKE_SQLSTATE('M','1','2','8','0')
 #define MYS_ERRCODE_PS_MANY_PARAM		MAKE_SQLSTATE('M','1','3','9','0')
 #define MYS_ERRCODE_TXN_CHARACTERISTICS	MAKE_SQLSTATE('M','1','5','6','8')
+#define MYS_ERRCODE_NEED_REPREPARE		MAKE_SQLSTATE('M','1','6','1','5')
 
 /* how a MySQL statement interacts with transactions (mys_txn.c) */
 typedef enum MysTxnKind
@@ -242,7 +244,9 @@ extern void mys_rectify_column_collation(struct ColumnDef *col, const char *coll
 extern const char *mys_table_default_collation(Oid relid);
 
 /* mys_utility.c: per-table setup after MySQL DDL (triggers) */
-#define MYS_TABLE_SETUP_MARKER	"halo_mysql_table_setup"
+#define MYS_TABLE_SETUP_MARKER	"pg_mysql_table_setup"
+/* mys_gram.y: SET NAMES DEFAULT and SET variable = DEFAULT */
+#define MYS_SYSVAR_DEFAULT_MARKER	"pg_mysql_system_var_default"
 /* pg_mysql security label of a generated column declared VIRTUAL (stored) */
 #define MYS_GENERATED_VIRTUAL	"virtual"
 /* IMMUTABLE SQL function computing a generated column PostgreSQL finds mutable */
@@ -255,10 +259,10 @@ extern Node *mys_unwrap_generator(Node *expr);
 /* mysql.generated_column(name, expr): a generated column read by another */
 #define MYS_GENERATED_REF		"generated_column"
 extern bool mys_generated_virtual(Oid relid, AttrNumber attnum);
-extern char *halo_mysql_default_collation;
+extern char *pg_mysql_default_collation;
 
 /* mys_txn.c */
-extern bool halo_mysql_statement_rollback;
+extern bool pg_mysql_statement_rollback;
 extern void mys_txn_classify(Node *stmt, MysStmtInfo *info);
 extern List *mys_txn_apply(List *stmts, List **infos);
 extern void mys_txn_stmt_done(MysStmtInfo *info, const MysStmtInfo *following);
@@ -281,9 +285,9 @@ typedef enum
 	MYS_AUTH_CLEARTEXT			/* legacy: AuthSwitch to mysql_clear_password */
 } MysAuthPlugin;
 
-extern int	halo_mysql_auth_plugin;
-extern int	halo_mysql_auth_cache_size;
-extern char *halo_mysql_rsa_private_key_file;
+extern int	pg_mysql_auth_plugin;
+extern int	pg_mysql_auth_cache_size;
+extern char *pg_mysql_rsa_private_key_file;
 
 /* mys_auth.c */
 extern Size mys_auth_shmem_size(void);
@@ -338,4 +342,4 @@ extern void mysql_utility_init(void);
 extern List *mysql_raw_parser(const char *str);
 extern char *mys_normalize_query(const char *query, int len, int encoding);
 
-#endif							/* HALO_MYSQL_H */
+#endif							/* PG_MYSQL_H */

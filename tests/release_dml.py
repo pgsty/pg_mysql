@@ -2,7 +2,7 @@
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 """DML/FK release regressions; disposable schemas, no global setting changes.
 
-MYSQL_PORT/PGPORT select OpenHalo. MYSQL_REFERENCE_PORT optionally repeats the
+MYSQL_PORT/PGPORT select the mimus instance. MYSQL_REFERENCE_PORT optionally repeats the
 SQL cases against MySQL 5.7. PG* and MYSQL_* credentials follow ab_regress.py.
 """
 import concurrent.futures
@@ -147,7 +147,7 @@ def trigger_cases(c, pg):
             raise AssertionError("native PostgreSQL cardinality check changed")
 
 
-def concurrent_case(c, port, openhalo=True):
+def concurrent_case(c, port, use_pg_lock_timeout=True):
     # A known duplicate must be skipped before waiting on an irrelevant FK.
     query(c, "CREATE TABLE lock_parent(id INT PRIMARY KEY)")
     query(c, "CREATE TABLE lock_child(id INT PRIMARY KEY,pid INT,FOREIGN KEY(pid) REFERENCES lock_parent(id))")
@@ -158,12 +158,12 @@ def concurrent_case(c, port, openhalo=True):
         query(owner, f"USE {SCHEMA}")
         query(owner, "BEGIN")
         query(owner, "DELETE FROM lock_parent WHERE id=2")
-        if openhalo:
+        if use_pg_lock_timeout:
             query(c, "SELECT pg_catalog.set_config('lock_timeout','1s',false)")
         equal(query(c, "INSERT IGNORE INTO lock_child VALUES(1,2)"), 0)
         equal([(r[0], r[1]) for r in query(c, "SHOW WARNINGS")], [("Warning", 1062)])
     finally:
-        if openhalo:
+        if use_pg_lock_timeout:
             query(c, "SELECT pg_catalog.set_config('lock_timeout','0',false)")
         query(owner, "ROLLBACK")
         owner.close()
@@ -283,7 +283,7 @@ def main():
                 query(c, f"CREATE DATABASE {SCHEMA}")
                 query(c, f"USE {SCHEMA}")
                 sql_cases(c)
-                concurrent_case(c, target, target == port)
+                concurrent_case(c, target, use_pg_lock_timeout=(target == port))
                 if target == port:
                     trigger_cases(c, pg)
                     permission_cases(c, pg, target)
