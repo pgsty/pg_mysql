@@ -9,11 +9,45 @@
  * This is not built into pg_mysql. */
 #include "postgres.h"
 #include "fmgr.h"
+#include "access/htup_details.h"
+#include "catalog/namespace.h"
+#include "catalog/pg_collation.h"
+#include "utils/pg_locale.h"
+#include "utils/syscache.h"
 #include "nodes/makefuncs.h"
 #include "parser/parser.h"
 #include "tcop/utility.h"
 #include "utils/builtins.h"
 #include "mys_prefix.h"
+
+#ifndef PG_LOCALE_CREATE_HOOK
+int mys_test_collation_kind(Oid collid);
+
+int
+mys_test_collation_kind(Oid collid)
+{
+	Oid nsp = get_namespace_oid("mysql", true);
+	HeapTuple tuple;
+	Form_pg_collation coll;
+	int kind = 0;
+
+	if (!OidIsValid(nsp) || !OidIsValid(collid))
+		return 0;
+	tuple = SearchSysCache1(COLLOID, ObjectIdGetDatum(collid));
+	if (!HeapTupleIsValid(tuple))
+		return 0;
+	coll = (Form_pg_collation) GETSTRUCT(tuple);
+	if (coll->collnamespace == nsp)
+	{
+		if (strcmp(NameStr(coll->collname), "utf8mb4_general_ci") == 0)
+			kind = 1;
+		else if (strcmp(NameStr(coll->collname), "utf8mb4_bin") == 0)
+			kind = 2;
+	}
+	ReleaseSysCache(tuple);
+	return kind;
+}
+#endif
 
 /* Deliberately bypass text input validation in this private test module.
  * Production character input rejects NUL; the AM must still be defensive. */

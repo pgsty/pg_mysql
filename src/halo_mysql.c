@@ -15,6 +15,7 @@
  *-------------------------------------------------------------------------
  */
 #include "postgres.h"
+#include "commands/trigger.h"
 
 #ifndef USE_ICU
 #error "pg_mysql requires a PostgreSQL build with ICU support"
@@ -358,6 +359,7 @@ _PG_init(void)
 
 	mysql_utility_init();
 	mys_prefix_init();
+	mysql_fk_owner_warning_hook = mys_fk_owner_warning;
 
 	halo_mysql_protocol_id = RegisterProtocolExtension(&mysql_protocol_config);
 }

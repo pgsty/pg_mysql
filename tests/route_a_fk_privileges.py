@@ -117,7 +117,13 @@ def run():
         # Revoked column grants and a rebuilt parent never inherit old authority.
         sql(pg, f'REVOKE REFERENCES(a,b) ON {parent}.p FROM {child}')
         sql(p, 'SET FOREIGN_KEY_CHECKS=0')
+        # SPEC-021: dropping a parent can detach only the referencing tables
+        # owned by this actor. Preserve the existing restore test below.
+        rejects(p, f'DROP TABLE {parent}.p', 1105)
+        state(True)
+        sql(pg, f'GRANT {child} TO {parent}')
         ddl(p, f'DROP TABLE {parent}.p')
+        sql(pg, f'REVOKE {child} FROM {parent}')
         ddl(p, f'CREATE TABLE {parent}.p(a INT,b INT,PRIMARY KEY(a,b))', 2)
         sql(p, 'SET FOREIGN_KEY_CHECKS=1')
         state(False)

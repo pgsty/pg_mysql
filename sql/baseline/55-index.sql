@@ -7,11 +7,11 @@ SET LOCAL search_path = pg_catalog, mysql, public;
 -- from _PG_init. Do not change existing collations in place: old indexes must
 -- continue using their original comparison rules until explicitly migrated.
 CREATE COLLATION mysql.utf8mb4_general_ci
-    (provider = icu, locale = 'und-u-ks-level1', deterministic = false);
+    (provider = icu, locale = 'und-u-ks-level1', deterministic = false, version = 'pg_mysql-general-ci-1');
 COMMENT ON COLLATION mysql.utf8mb4_general_ci IS
     'MySQL 5.7 simple general_ci weights and PAD SPACE; pg_mysql comparison methods';
 CREATE COLLATION mysql.utf8mb4_bin
-    (provider = icu, locale = 'und', deterministic = false);
+    (provider = icu, locale = 'und', deterministic = false, version = 'pg_mysql-bin-1');
 COMMENT ON COLLATION mysql.utf8mb4_bin IS
     'MySQL UTF-8 codepoint order and PAD SPACE; pg_mysql comparison methods';
 

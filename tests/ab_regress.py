@@ -564,7 +564,7 @@ def _():
   q(g,'insert into fkx_c values (11, 999)');g.close()
  finally:
   q(c,'set global foreign_key_checks=1')
- # TRUNCATE needs only the TRUNCATE privilege and empties the whole table, RLS or not
+ # SPEC-021: parent TRUNCATE permission and child ownership are separate.
  user=SCHEMA+'_tr'
  q(c,'create table fkx_rp (id int primary key)');q(c,'create table fkx_rc (id int primary key, pid int, foreign key (pid) references fkx_rp (id))')
  q(c,'insert into fkx_rp values (1),(2)');q(c,'insert into fkx_rc values (1, 1)')
@@ -572,7 +572,11 @@ def _():
  q(p,'grant truncate on abfix.fkx_rp to %s'%user)
  q(p,'alter table abfix.fkx_rp enable row level security');q(p,'alter table abfix.fkx_rp force row level security')
  t=pymysql.connect(host=HOST,port=MP,user=user,password='Tr.12345',autocommit=True,database=SCHEMA)
- q(t,'set foreign_key_checks=0');q(t,'truncate table fkx_rp');t.close()
+ q(t,'set foreign_key_checks=0')
+ rejects(t,'truncate table fkx_rp','foreign key')
+ eq(val(c,'select count(*) from fkx_rp'),2)
+ q(p,'alter table abfix.fkx_rc owner to %s'%user)
+ q(t,'truncate table fkx_rp');t.close()
  q(p,'alter table abfix.fkx_rp no force row level security');q(p,'alter table abfix.fkx_rp disable row level security')
  eq(val(c,'select count(*) from fkx_rp'),0);eq(val(c,'select count(*) from fkx_rc'),1)
  q(p,'drop owned by %s'%user);q(p,'drop role %s'%user)

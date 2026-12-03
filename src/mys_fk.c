@@ -560,10 +560,12 @@ check_pending_tuple(Relation rel, HeapTuple new, HeapTuple old, bool warn_only)
 	Oid relid = RelationGetRelid(rel);
 	TupleDesc desc = RelationGetDescr(rel);
 
-	if (mys_is_mysql_session() && !mys_foreign_key_checks()) return true;
 	foreach_node(Constraint, c, pending_keys(relid))
 	{
 		int nulls = 0;
+
+		if (RI_FKey_can_skip(InvalidOid, relid))
+			return true;
 
 		foreach_node(String, name, c->fk_attrs)
 		{
@@ -733,7 +735,8 @@ extract_missing(List *nodes, const char *column, RangeVar *child, Oid relid,
 	{
 		Constraint *c;
 
-		if (!IsA(node, Constraint) || ((Constraint *) node)->contype != CONSTR_FOREIGN)
+		if (!IsA(node, Constraint) || ((Constraint *) node)->contype != CONSTR_FOREIGN ||
+			(OidIsValid(relid) && !RI_FKey_can_skip(InvalidOid, relid)))
 		{
 			result = lappend(result, node);
 			continue;
@@ -941,6 +944,8 @@ detach_incoming(List *dropping)
 		name = pstrdup(NameStr(row->conname));
 		ReleaseSysCache(ct);
 		LockRelationOid(child, AccessExclusiveLock);
+		if (!RI_FKey_can_skip(conoid, child))
+			continue;
 		definition = TextDatumGetCString(DirectFunctionCall2(pg_get_constraintdef_ext,
 			ObjectIdGetDatum(conoid), BoolGetDatum(false)));
 		sql = psprintf("ALTER TABLE dummy ADD CONSTRAINT %s %s", quote_identifier(name), definition);

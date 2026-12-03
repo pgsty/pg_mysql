@@ -2881,7 +2881,7 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 				if (cmd->subtype == AT_AddConstraint && cmd->def &&
 					IsA(cmd->def, Constraint) &&
 					((Constraint *) cmd->def)->contype == CONSTR_FOREIGN &&
-					!mys_foreign_key_checks())
+					RI_FKey_can_skip(InvalidOid, relid))
 				{
 					((Constraint *) cmd->def)->skip_validation = true;
 					((Constraint *) cmd->def)->initially_valid = false;

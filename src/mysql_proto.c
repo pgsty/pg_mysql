@@ -107,6 +107,7 @@ static struct
 static int	ndiagnostics = 0;
 static MemoryContext diagnostics_context = NULL;
 static bool diagnostics_pending = false;
+static List *fk_warning_relations = NIL;
 static bool fastpath_probe_active = false;
 static bool fastpath_probe_saw_warning = false;
 
@@ -115,6 +116,7 @@ mys_clear_diagnostics(void)
 {
 	if (diagnostics_context)
 		MemoryContextReset(diagnostics_context);
+	fk_warning_relations = NIL;
 	ndiagnostics = 0;
 	mys_warning_count = 0;
 	diagnostics_pending = false;
@@ -217,6 +219,30 @@ mys_current_stmt_info(void)
 		stmt_index >= list_length(stmt_infos))
 		return NULL;
 	return (MysStmtInfo *) list_nth(stmt_infos, stmt_index);
+}
+
+void
+mys_fk_owner_warning(Oid relid)
+{
+	MemoryContext oldcontext;
+
+	if (!mys_is_mysql_session())
+		return;
+
+	if (diagnostics_pending)
+		mys_clear_diagnostics();
+	if (list_member_oid(fk_warning_relations, relid))
+		return;
+	mys_add_warning(1105,
+					psprintf("FOREIGN_KEY_CHECKS=0 requires ownership of referencing table %s; checking the foreign key",
+							 quote_qualified_identifier(get_namespace_name(get_rel_namespace(relid)),
+														get_rel_name(relid))));
+	/* A speculative fast-path probe discards its diagnostics. */
+	if (fastpath_probe_active)
+		return;
+	oldcontext = MemoryContextSwitchTo(diagnostics_context);
+	fk_warning_relations = lappend_oid(fk_warning_relations, relid);
+	MemoryContextSwitchTo(oldcontext);
 }
 
 /* a warning that is counted in the OK / EOF packet, without a log line */

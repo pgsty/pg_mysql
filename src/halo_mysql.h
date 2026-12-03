@@ -193,6 +193,7 @@ typedef struct MysStmtInfo
 
 /* mysql_proto.c */
 extern MysStmtInfo *mys_current_stmt_info(void);
+extern void mys_fk_owner_warning(Oid relid);
 extern void mys_add_warning(uint16 code, const char *message);
 extern uint64 mys_upsert_row(struct TupleTableSlot *oldslot,
 							 struct TupleTableSlot *newslot, uint64 deleted);

@@ -66,6 +66,12 @@
 #include "mys_prefix.h"
 #include "mys_general_ci_weights.h"
 
+#if defined(MYS_PREFIX_STANDALONE) && !defined(PG_LOCALE_CREATE_HOOK)
+/* The PG18 standalone fixture has no extension catalog entry. */
+extern int mys_test_collation_kind(Oid collid);
+#define get_mysql_collation_kind mys_test_collation_kind
+#endif
+
 #ifdef MYS_PREFIX_STANDALONE
 PG_MODULE_MAGIC;
 void _PG_init(void);
@@ -136,7 +142,7 @@ mys_prefix_collation_name(bool binary)
 	const char *name = binary ? "utf8mb4_bin" : "utf8mb4_general_ci";
 	Oid collation = get_collation_oid(list_make2(makeString("mysql"),
 									 makeString(pstrdup(name))), true);
-	return OidIsValid(collation) ? name : binary ? "case_sensitive" : "case_insensitive";
+	return get_mysql_collation_kind(collation) ? name : binary ? "case_sensitive" : "case_insensitive";
 }
 
 #define PREFIX_LIKE_STRATEGY 6
@@ -443,35 +449,15 @@ static const struct collate_methods general_methods = {
 	.strxfrm_is_safe = true
 };
 
-static int
-mysql_collation_kind(Oid collid)
-{
-	HeapTuple tuple;
-	Form_pg_collation coll;
-	int result = 0;
-	if (!OidIsValid(collid))
-		return false;
-	tuple = SearchSysCache1(COLLOID, ObjectIdGetDatum(collid));
-	if (!HeapTupleIsValid(tuple)) return false;
-	coll = (Form_pg_collation) GETSTRUCT(tuple);
-	if (coll->collnamespace == get_namespace_oid("mysql", true))
-	{
-		if (strcmp(NameStr(coll->collname), "utf8mb4_general_ci") == 0) result = 1;
-		if (strcmp(NameStr(coll->collname), "utf8mb4_bin") == 0) result = 2;
-	}
-	ReleaseSysCache(tuple);
-	return result;
-}
-
-static bool is_general(Oid collid) { return mysql_collation_kind(collid) == 1; }
-static bool is_mysql_bin(Oid collid) { return mysql_collation_kind(collid) == 2; }
+static bool is_general(Oid collid) { return get_mysql_collation_kind(collid) == 1; }
+static bool is_mysql_bin(Oid collid) { return get_mysql_collation_kind(collid) == 2; }
 
 MysSimpleCollation
 mys_simple_collation(Oid collid)
 {
 	if (GetDatabaseEncoding() != PG_UTF8)
 		return MYS_SIMPLE_UNSUPPORTED;
-	return (MysSimpleCollation) mysql_collation_kind(collid);
+	return (MysSimpleCollation) get_mysql_collation_kind(collid);
 }
 
 bool
@@ -583,14 +569,26 @@ static const struct collate_methods binary_methods = {
 };
 
 #ifdef PG_LOCALE_CREATE_HOOK
+/* Bump the version if weights, padding or the persisted hash format changes. */
+static const char *
+prefix_collation_version(MySQLCollationKind kind, pg_locale_t locale)
+{
+	const struct collate_methods *methods = kind == MYSQL_COLLATION_GENERAL_CI ?
+		&general_methods : &binary_methods;
+
+	if (locale && (locale->collate != methods || locale->collate_is_c || locale->deterministic))
+		return NULL;
+	return kind == MYSQL_COLLATION_GENERAL_CI ? "pg_mysql-general-ci-1" : "pg_mysql-bin-1";
+}
+
 static void
 prefix_locale_create(Oid collid, pg_locale_t locale)
 {
 	int kind;
 	if (previous_locale_create) previous_locale_create(collid, locale);
-	kind = mysql_collation_kind(collid);
+	kind = get_mysql_collation_kind(collid);
 	if (!kind) return;
-	locale->collate = kind == 1 ? &general_methods : &binary_methods;
+	locale->collate = kind == MYSQL_COLLATION_GENERAL_CI ? &general_methods : &binary_methods;
 	locale->deterministic = false;
 	locale->collate_is_c = false;
 }
@@ -778,7 +776,7 @@ string_key(Relation index, int col, Datum value, bool physical, bool pattern)
 		/* Leave room for headers, null bitmap, alignment and fixed columns.
 		 * Every string part gets the same safe share; no parts are dropped. */
 		int limit = 1536 / IndexRelationGetNumberOfKeyAttributes(index);
-		int kind = mysql_collation_kind(collid);
+		int kind = get_mysql_collation_kind(collid);
 		if (kind)
 		{
 			int unit = kind == 1 ? 2 : 4;
@@ -790,7 +788,7 @@ string_key(Relation index, int col, Datum value, bool physical, bool pattern)
 		 * prefix boundary. They have no safe finite prefix interval. Use a
 		 * broad candidate bucket, preserving exact equality and rechecking
 		 * the original query, rather than losing matches. */
-		if (OidIsValid(collid) && !mysql_collation_kind(collid) &&
+		if (OidIsValid(collid) && !get_mysql_collation_kind(collid) &&
 			!pg_newlocale_from_collation(collid)->collate_is_c)
 			limit = 0;
 		if ((int) VARSIZE_ANY_EXHDR(key) > limit)
@@ -921,7 +919,7 @@ prefix_rescan(IndexScanDesc scan, ScanKey keys, int nkeys, ScanKey orderbys, int
 			/* Only simple character weights admit a safe prefix interval.
 			 * Other collations retain their original LIKE filter. */
 			if (!VARSIZE_ANY_EXHDR(prefix) ||
-				(OidIsValid(collid) && !mysql_collation_kind(collid) &&
+				(OidIsValid(collid) && !get_mysql_collation_kind(collid) &&
 				 !pg_newlocale_from_collation(collid)->collate_is_c))
 			{
 				count--;
@@ -1477,7 +1475,7 @@ rewrite_like(Node *node, void *context)
 	if (IsA(node, OpExpr))
 	{
 		OpExpr *op = (OpExpr *) node;
-		if (list_length(op->args) == 2 && mysql_collation_kind(op->inputcollid))
+		if (list_length(op->args) == 2 && get_mysql_collation_kind(op->inputcollid))
 		{
 			HeapTuple optup = SearchSysCache1(OPEROID, ObjectIdGetDatum(op->opno));
 			Oid opnsp = HeapTupleIsValid(optup) ?
@@ -1634,6 +1632,7 @@ mys_prefix_init(void)
 #ifdef PG_LOCALE_CREATE_HOOK
 	previous_locale_create = pg_locale_create_hook;
 	pg_locale_create_hook = prefix_locale_create;
+	mysql_collation_version_hook = prefix_collation_version;
 #else
 	previous_executor_start = ExecutorStart_hook;
 	ExecutorStart_hook = prefix_executor_start;
