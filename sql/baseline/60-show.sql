@@ -588,6 +588,30 @@ END
 $$
 strict language 'plpgsql';
 
+-- SHOW uses the session temporary table only for an unqualified name.
+CREATE FUNCTION mysql.show_relation_oid(schema_name text, table_name text, use_temp boolean)
+RETURNS oid LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
+DECLARE
+    target oid;
+    persistence "char";
+BEGIN
+    SELECT c.oid, c.relpersistence INTO target, persistence
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relname = table_name
+       AND (n.nspname = schema_name OR (use_temp AND n.oid = pg_catalog.pg_my_temp_schema()))
+     ORDER BY (n.oid = pg_catalog.pg_my_temp_schema()) DESC
+     LIMIT 1;
+    IF persistence = 't' AND EXISTS
+        (SELECT FROM pg_catalog.pg_seclabel s WHERE s.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
+           AND s.objoid = target AND s.objsubid = 0 AND s.provider = 'pg_mysql_temp_db'
+           AND s.label <> coalesce(schema_name, '')) THEN
+        RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'temporary table belongs to another logical database';
+    END IF;
+    RETURN target;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION mysql.show_table_columns(pg_catalog.text, pg_catalog.text)
 RETURNS setof RECORD
 AS
@@ -595,10 +619,7 @@ $$
 DECLARE
     schemaName pg_catalog.varchar(128);
     tableName pg_catalog.varchar(128);
-    schOid pg_catalog.Oid;
     tabOid pg_catalog.Oid;
-    sch RECORD;
-    tab RECORD;
     columns RECORD;
 BEGIN
     if ($1 is not null) then
@@ -620,24 +641,11 @@ BEGIN
         raise EXCEPTION 'invalid table name';
     end if;
 
-    schOid := 0;
-    tabOid := 0;
-
-    FOR sch IN
-        select oid from pg_namespace where nspname = schemaName
-    LOOP
-        schOid := sch.oid;
-    END LOOP;
-    if (schOid = 0) then
-        raise EXCEPTION 'invalid schema name';
-    end if;
-
-    FOR tab IN
-        select oid from pg_class where (16384 <= oid) and (relname = tableName) and (relnamespace = schOid)
-    LOOP
-        tabOid := tab.oid;
-    END LOOP;
-    if (tabOid = 0) then
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n WHERE n.nspname = schemaName) THEN
+        RAISE EXCEPTION 'invalid schema name';
+    END IF;
+    tabOid := mysql.show_relation_oid(schemaName, tableName, $1 IS NULL);
+    IF tabOid IS NULL OR tabOid < 16384 THEN
         raise EXCEPTION 'invalid table name';
     end if;
 
@@ -670,10 +678,7 @@ $$
 DECLARE
     schemaName pg_catalog.varchar(128);
     tableName pg_catalog.varchar(128);
-    schOid pg_catalog.Oid;
     tabOid pg_catalog.Oid;
-    sch RECORD;
-    tab RECORD;
     columns RECORD;
 BEGIN
     if ($1 is not null) then
@@ -695,24 +700,11 @@ BEGIN
         raise EXCEPTION 'invalid table name';
     end if;
 
-    schOid := 0;
-    tabOid := 0;
-
-    FOR sch IN
-        select oid from pg_namespace where nspname = schemaName
-    LOOP
-        schOid := sch.oid;
-    END LOOP;
-    if (schOid = 0) then
-        raise EXCEPTION 'invalid schema name';
-    end if;
-
-    FOR tab IN
-        select oid from pg_class where (16384 <= oid) and (relname = tableName) and (relnamespace = schOid)
-    LOOP
-        tabOid := tab.oid;
-    END LOOP;
-    if (tabOid = 0) then
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n WHERE n.nspname = schemaName) THEN
+        RAISE EXCEPTION 'invalid schema name';
+    END IF;
+    tabOid := mysql.show_relation_oid(schemaName, tableName, $1 IS NULL);
+    IF tabOid IS NULL OR tabOid < 16384 THEN
         raise EXCEPTION 'invalid table name';
     end if;
 
@@ -764,22 +756,12 @@ BEGIN
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
       LEFT JOIN pg_catalog.pg_am a ON a.oid = c.relam
-     WHERE c.relname = $2
-       AND (n.nspname = schema_name OR
-            ($1 IS NULL AND n.oid = pg_catalog.pg_my_temp_schema()))
-     ORDER BY (n.oid = pg_catalog.pg_my_temp_schema()) DESC
-     LIMIT 1;
+     WHERE c.oid = mysql.show_relation_oid(schema_name, $2, $1 IS NULL);
     IF NOT FOUND THEN
         IF schema_name IS NULL THEN
             RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
         END IF;
         RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schema_name, $2;
-    END IF;
-    IF rel.relpersistence = 't' AND EXISTS
-        (SELECT FROM pg_catalog.pg_seclabel s WHERE s.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
-           AND s.objoid = rel.oid AND s.objsubid = 0 AND s.provider = 'pg_mysql_temp_db'
-           AND s.label <> coalesce(schema_name, '')) THEN
-        RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'temporary table belongs to another logical database';
     END IF;
     IF rel.relkind = 'p' OR rel.relispartition OR EXISTS
         (SELECT FROM pg_catalog.pg_inherits WHERE inhparent = rel.oid OR inhrelid = rel.oid) THEN
