@@ -3,20 +3,16 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
-CREATE OR REPLACE FUNCTION mysql.bpcharlike(character, text)
-returns pg_catalog.bool
-AS '$libdir/pg_mysql', 'bpcharlike'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.bpcharlike(character, text) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'bpcharlike';
 CREATE OPERATOR mysql.~~ (
     FUNCTION = mysql.bpcharlike,
     LEFTARG = character,
     RIGHTARG = text
 );
 
-CREATE OR REPLACE FUNCTION mysql.bpcharnlike(character, text)
-returns pg_catalog.bool
-AS '$libdir/pg_mysql', 'bpcharnlike'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.bpcharnlike(character, text) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'bpcharnlike';
 CREATE OPERATOR mysql.!~~ (
     FUNCTION = mysql.bpcharnlike,
     LEFTARG = character,
@@ -24,12 +20,9 @@ CREATE OPERATOR mysql.!~~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.json_object_field(from_json json, field_name text)
-RETURNS json
-LANGUAGE sql
-IMMUTABLE PARALLEL SAFE STRICT
-AS $function$
-    select pg_catalog.json_object_field($1, ltrim($2, '$.'));
-$function$;
+    RETURNS json LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT pg_catalog.json_object_field($1, ltrim($2, '$.'));
+$$;
 
 CREATE OPERATOR mysql.-> (
     FUNCTION = mysql.json_object_field,
@@ -37,191 +30,166 @@ CREATE OPERATOR mysql.-> (
     RIGHTARG = text
 );
 
-create or replace function mysql.byteaRegexpBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaRegexpByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytearegexpbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaRegexpByteaCImp';
 
-create operator mysql.~* (
-    function = mysql.byteaRegexpBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.~* (
+    FUNCTION = mysql.bytearegexpbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaNregexpBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaNregexpByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteanregexpbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaNregexpByteaCImp';
 
-create operator mysql.!~* (
-    function = mysql.byteaNregexpBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.!~* (
+    FUNCTION = mysql.byteanregexpbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaRegexpbinBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaRegexpbinByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytearegexpbinbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaRegexpbinByteaCImp';
 
-create operator mysql.~ (
-    function = mysql.byteaRegexpbinBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.~ (
+    FUNCTION = mysql.bytearegexpbinbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaNregexpbinBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaNregexpbinByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteanregexpbinbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaNregexpbinByteaCImp';
 
-create operator mysql.!~ (
-    function = mysql.byteaNregexpbinBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.!~ (
+    FUNCTION = mysql.byteanregexpbinbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.anycompatibleLikeBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleLikeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblelikebytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleLikeByteaCImp';
 
-create operator mysql.~~ (
-    function = mysql.anycompatibleLikeBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.~~ (
+    FUNCTION = mysql.anycompatiblelikebytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaLikeAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaLikeAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytealikeanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaLikeAnycompatibleCImp';
 
-create operator mysql.~~ (
-    function = mysql.byteaLikeAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.~~ (
+    FUNCTION = mysql.bytealikeanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleNlikeBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleNlikeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblenlikebytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'anycompatibleNlikeByteaCImp';
 
-create operator mysql.!~~ (
-    function = mysql.anycompatibleNlikeBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.!~~ (
+    FUNCTION = mysql.anycompatiblenlikebytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaNlikeAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaNlikeAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteanlikeanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'byteaNlikeAnycompatibleCImp';
 
-create operator mysql.!~~ (
-    function = mysql.byteaNlikeAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.!~~ (
+    FUNCTION = mysql.byteanlikeanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleRegexpBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleRegexpByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatibleregexpbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'anycompatibleRegexpByteaCImp';
 
-create operator mysql.~* (
-    function = mysql.anycompatibleRegexpBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.~* (
+    FUNCTION = mysql.anycompatibleregexpbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaRegexpAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaRegexpAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytearegexpanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'byteaRegexpAnycompatibleCImp';
 
-create operator mysql.~* (
-    function = mysql.byteaRegexpAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.~* (
+    FUNCTION = mysql.bytearegexpanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleNregexpBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleNregexpByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblenregexpbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'anycompatibleNregexpByteaCImp';
 
-create operator mysql.!~* (
-    function = mysql.anycompatibleNregexpBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.!~* (
+    FUNCTION = mysql.anycompatiblenregexpbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaNregexpAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaNregexpAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteanregexpanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'byteaNregexpAnycompatibleCImp';
 
-create operator mysql.!~* (
-    function = mysql.byteaNregexpAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.!~* (
+    FUNCTION = mysql.byteanregexpanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleRegexpbinBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleRegexpbinByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatibleregexpbinbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'anycompatibleRegexpbinByteaCImp';
 
-create operator mysql.~ (
-    function = mysql.anycompatibleRegexpbinBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.~ (
+    FUNCTION = mysql.anycompatibleregexpbinbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaRegexpbinAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaRegexpbinAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytearegexpbinanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'byteaRegexpbinAnycompatibleCImp';
 
-create operator mysql.~ (
-    function = mysql.byteaRegexpbinAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.~ (
+    FUNCTION = mysql.bytearegexpbinanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleNregexpbinBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleNregexpbinByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblenregexpbinbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'anycompatibleNregexpbinByteaCImp';
 
-create operator mysql.!~ (
-    function = mysql.anycompatibleNregexpbinBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.!~ (
+    FUNCTION = mysql.anycompatiblenregexpbinbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaNregexpbinAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaNregexpbinAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteanregexpbinanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT
+    AS '$libdir/pg_mysql', 'byteaNregexpbinAnycompatibleCImp';
 
-create operator mysql.!~ (
-    function = mysql.byteaNregexpbinAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.!~ (
+    FUNCTION = mysql.byteanregexpbinanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
 CREATE OR REPLACE FUNCTION mysql.bigint_like_text(pg_catalog.int8, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.text like $2;
+    RETURN $1::pg_catalog.text LIKE $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.~~ (
     FUNCTION = mysql.bigint_like_text,
@@ -230,14 +198,11 @@ CREATE OPERATOR mysql.~~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_like_bigint(pg_catalog.text, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 like $2::pg_catalog.text;
+    RETURN $1 LIKE $2::pg_catalog.text;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.~~ (
     FUNCTION = mysql.text_like_bigint,
@@ -246,14 +211,11 @@ CREATE OPERATOR mysql.~~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bigint_not_like_text(pg_catalog.int8, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.text not like $2;
+    RETURN $1::pg_catalog.text NOT LIKE $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!~~ (
     FUNCTION = mysql.bigint_not_like_text,
@@ -262,14 +224,11 @@ CREATE OPERATOR mysql.!~~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_not_like_bigint(pg_catalog.text, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 not like $2::pg_catalog.text;
+    RETURN $1 NOT LIKE $2::pg_catalog.text;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!~~ (
     FUNCTION = mysql.text_not_like_bigint,
@@ -278,12 +237,9 @@ CREATE OPERATOR mysql.!~~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.binary_regular_expr(bigint, text)
-returns pg_catalog.bool
-AS
-$$
-    select $1::text ~ $2;
-$$
-immutable strict language sql;
+    RETURNS pg_catalog.bool LANGUAGE sql IMMUTABLE STRICT AS $$
+    SELECT $1::text ~ $2;
+$$;
 
 CREATE OPERATOR mysql.~ (
     FUNCTION = mysql.binary_regular_expr,
@@ -292,12 +248,9 @@ CREATE OPERATOR mysql.~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.regular_expr(bigint, text)
-returns pg_catalog.bool
-AS
-$$
-    select $1::text ~* $2;
-$$
-immutable strict language sql;
+    RETURNS pg_catalog.bool LANGUAGE sql IMMUTABLE STRICT AS $$
+    SELECT $1::text ~* $2;
+$$;
 
 CREATE OPERATOR mysql.~* (
     FUNCTION = mysql.regular_expr,
@@ -306,12 +259,9 @@ CREATE OPERATOR mysql.~* (
 );
 
 CREATE OR REPLACE FUNCTION mysql.binary_regular_expr_not(bigint, text)
-returns pg_catalog.bool
-AS
-$$
-    select $1::text !~ $2;
-$$
-immutable strict language sql;
+    RETURNS pg_catalog.bool LANGUAGE sql IMMUTABLE STRICT AS $$
+    SELECT $1::text !~ $2;
+$$;
 
 CREATE OPERATOR mysql.!~ (
     FUNCTION = mysql.binary_regular_expr_not,
@@ -320,12 +270,9 @@ CREATE OPERATOR mysql.!~ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.regular_expr_not(bigint, text)
-returns pg_catalog.bool
-AS
-$$
-    select $1::text !~* $2;
-$$
-immutable strict language sql;
+    RETURNS pg_catalog.bool LANGUAGE sql IMMUTABLE STRICT AS $$
+    SELECT $1::text !~* $2;
+$$;
 
 CREATE OPERATOR mysql.!~* (
     FUNCTION = mysql.regular_expr_not,

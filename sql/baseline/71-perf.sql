@@ -11,7 +11,7 @@ CREATE TABLE performance_schema.accounts (
   --UNIQUE ACCOUNT (USER,HOST)
 );
 
-CREATE TYPE performance_schema.enum_bin_log_trans_comp_stats_log_type as enum('BINARY','RELAY');
+CREATE TYPE performance_schema.enum_bin_log_trans_comp_stats_log_type AS ENUM ('BINARY','RELAY');
 
 CREATE TABLE performance_schema.binary_log_transaction_compression_stats (
   LOG_TYPE performance_schema.enum_bin_log_trans_comp_stats_log_type NOT NULL ,
@@ -28,15 +28,15 @@ CREATE TABLE performance_schema.binary_log_transaction_compression_stats (
   LAST_TRANSACTION_ID text ,
   LAST_TRANSACTION_COMPRESSED_BYTES bigint NOT NULL ,
   LAST_TRANSACTION_UNCOMPRESSED_BYTES bigint NOT NULL ,
-  LAST_TRANSACTION_TIMESTAMP timestamp(6) NULL DEFAULT NULL 
+  LAST_TRANSACTION_TIMESTAMP timestamp(6) NULL DEFAULT NULL
 );
 
 CREATE TABLE performance_schema.cond_instances (
-  NAME varchar(128) NOT NULL,
+  name varchar(128) NOT NULL,
   OBJECT_INSTANCE_BEGIN bigint NOT NULL,
   PRIMARY KEY (OBJECT_INSTANCE_BEGIN)
 );
-CREATE INDEX name on performance_schema.cond_instances(name);
+CREATE INDEX name ON performance_schema.cond_instances(name);
 
 CREATE TABLE performance_schema.data_lock_waits (
   ENGINE varchar(32) NOT NULL,
@@ -51,12 +51,12 @@ CREATE TABLE performance_schema.data_lock_waits (
   BLOCKING_EVENT_ID bigint DEFAULT NULL,
   BLOCKING_OBJECT_INSTANCE_BEGIN bigint NOT NULL
 );
-CREATE INDEX REQUESTING_ENGINE_LOCK_ID on performance_schema.data_lock_waits(REQUESTING_ENGINE_LOCK_ID, ENGINE);
-CREATE INDEX BLOCKING_ENGINE_LOCK_ID on performance_schema.data_lock_waits(BLOCKING_ENGINE_LOCK_ID, ENGINE);
-CREATE INDEX REQUESTING_ENGINE_TRANSACTION_ID on performance_schema.data_lock_waits(REQUESTING_ENGINE_TRANSACTION_ID, ENGINE);
-CREATE INDEX BLOCKING_ENGINE_TRANSACTION_ID on performance_schema.data_lock_waits(BLOCKING_ENGINE_TRANSACTION_ID, ENGINE);
-CREATE INDEX REQUESTING_THREAD_ID on performance_schema.data_lock_waits(REQUESTING_THREAD_ID, REQUESTING_EVENT_ID);
-CREATE INDEX BLOCKING_THREAD_ID on performance_schema.data_lock_waits(BLOCKING_THREAD_ID, BLOCKING_EVENT_ID);
+CREATE INDEX REQUESTING_ENGINE_LOCK_ID ON performance_schema.data_lock_waits(REQUESTING_ENGINE_LOCK_ID, ENGINE);
+CREATE INDEX BLOCKING_ENGINE_LOCK_ID ON performance_schema.data_lock_waits(BLOCKING_ENGINE_LOCK_ID, ENGINE);
+CREATE INDEX REQUESTING_ENGINE_TRANSACTION_ID ON performance_schema.data_lock_waits(REQUESTING_ENGINE_TRANSACTION_ID, ENGINE);
+CREATE INDEX BLOCKING_ENGINE_TRANSACTION_ID ON performance_schema.data_lock_waits(BLOCKING_ENGINE_TRANSACTION_ID, ENGINE);
+CREATE INDEX REQUESTING_THREAD_ID ON performance_schema.data_lock_waits(REQUESTING_THREAD_ID, REQUESTING_EVENT_ID);
+CREATE INDEX BLOCKING_THREAD_ID ON performance_schema.data_lock_waits(BLOCKING_THREAD_ID, BLOCKING_EVENT_ID);
 
 CREATE TABLE performance_schema.data_locks (
   ENGINE varchar(32) NOT NULL,
@@ -76,11 +76,11 @@ CREATE TABLE performance_schema.data_locks (
   LOCK_DATA varchar(8192) DEFAULT NULL,
   PRIMARY KEY (ENGINE_LOCK_ID,ENGINE)
 );
-CREATE INDEX ENGINE_TRANSACTION_ID on performance_schema.data_locks(ENGINE_TRANSACTION_ID, ENGINE);
-CREATE INDEX THREAD_ID on performance_schema.data_locks(THREAD_ID, EVENT_ID);
-CREATE INDEX OBJECT_SCHEMA on performance_schema.data_locks(OBJECT_SCHEMA, OBJECT_NAME, PARTITION_NAME, SUBPARTITION_NAME);
+CREATE INDEX ENGINE_TRANSACTION_ID ON performance_schema.data_locks(ENGINE_TRANSACTION_ID, ENGINE);
+CREATE INDEX THREAD_ID ON performance_schema.data_locks(THREAD_ID, EVENT_ID);
+CREATE INDEX OBJECT_SCHEMA ON performance_schema.data_locks(OBJECT_SCHEMA, OBJECT_NAME, PARTITION_NAME, SUBPARTITION_NAME);
 
-create type performance_schema.enum_error_log_prio as enum('System','Error','Warning','Note');
+CREATE TYPE performance_schema.enum_error_log_prio AS ENUM ('System','Error','Warning','Note');
 
 CREATE TABLE performance_schema.error_log (
   LOGGED timestamp(6) NOT NULL,
@@ -92,10 +92,10 @@ CREATE TABLE performance_schema.error_log (
   DATA text NOT NULL,
   PRIMARY KEY (LOGGED)
 );
-CREATE INDEX THREAD_ID_ on performance_schema.error_log(THREAD_ID);
-CREATE INDEX PRIO on performance_schema.error_log(PRIO);
-CREATE INDEX ERROR_CODE on performance_schema.error_log(ERROR_CODE);
-CREATE INDEX SUBSYSTEM on performance_schema.error_log(SUBSYSTEM);
+CREATE INDEX THREAD_ID_ ON performance_schema.error_log(THREAD_ID);
+CREATE INDEX PRIO ON performance_schema.error_log(PRIO);
+CREATE INDEX ERROR_CODE ON performance_schema.error_log(ERROR_CODE);
+CREATE INDEX SUBSYSTEM ON performance_schema.error_log(SUBSYSTEM);
 
 CREATE TABLE performance_schema.events_errors_summary_by_account_by_error (
   "user" char(32) DEFAULT NULL,
@@ -157,7 +157,7 @@ CREATE TABLE performance_schema.events_errors_summary_global_by_error (
 );
 CREATE UNIQUE INDEX ERROR_NUMBER ON performance_schema.events_errors_summary_global_by_error(ERROR_NUMBER);
 
-create type performance_schema.enum_evs_st_cur_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_st_cur_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_stages_current (
   THREAD_ID bigint NOT NULL,
@@ -176,7 +176,7 @@ CREATE TABLE performance_schema.events_stages_current (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_st_his_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_st_his_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_stages_history (
   THREAD_ID bigint NOT NULL,
@@ -195,7 +195,7 @@ CREATE TABLE performance_schema.events_stages_history (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_st_his_long_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_st_his_long_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_stages_history_long (
   THREAD_ID bigint NOT NULL,
@@ -268,8 +268,8 @@ CREATE TABLE performance_schema.events_stages_summary_global_by_event_name (
   PRIMARY KEY (EVENT_NAME)
 );
 
-create type performance_schema.enum_evs_stmts_cur_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
-create type performance_schema.enum_evs_stmts_cur_exe_engine as enum('PRIMARY','SECONDARY');
+CREATE TYPE performance_schema.enum_evs_stmts_cur_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_stmts_cur_exe_engine AS ENUM ('PRIMARY','SECONDARY');
 
 CREATE TABLE performance_schema.events_statements_current (
   THREAD_ID bigint NOT NULL,
@@ -343,8 +343,8 @@ CREATE TABLE performance_schema.events_statements_histogram_global (
   PRIMARY KEY (BUCKET_NUMBER)
 );
 
-create type performance_schema.enum_evs_stmts_his_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
-create type performance_schema.enum_evs_stmts_his_exe_engine as enum('PRIMARY','SECONDARY');
+CREATE TYPE performance_schema.enum_evs_stmts_his_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_stmts_his_exe_engine AS ENUM ('PRIMARY','SECONDARY');
 
 CREATE TABLE performance_schema.events_statements_history (
   THREAD_ID bigint NOT NULL,
@@ -396,8 +396,8 @@ CREATE TABLE performance_schema.events_statements_history (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_stmts_his_long_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
-create type performance_schema.enum_evs_stmts_his_long_exe_engine as enum('PRIMARY','SECONDARY');
+CREATE TYPE performance_schema.enum_evs_stmts_his_long_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_stmts_his_long_exe_engine AS ENUM ('PRIMARY','SECONDARY');
 
 CREATE TABLE performance_schema.events_statements_history_long (
   THREAD_ID bigint NOT NULL,
@@ -554,7 +554,7 @@ CREATE TABLE performance_schema.events_statements_summary_by_host_by_event_name 
 );
 CREATE UNIQUE INDEX HOST_essbhben ON performance_schema.events_statements_summary_by_host_by_event_name(HOST,EVENT_NAME);
 
-create type performance_schema.enum_evs_stms_sumy_by_prg_obj_type as enum('EVENT','FUNCTION','PROCEDURE','TABLE','TRIGGER');
+CREATE TYPE performance_schema.enum_evs_stms_sumy_by_prg_obj_type AS ENUM ('EVENT','FUNCTION','PROCEDURE','TABLE','TRIGGER');
 
 CREATE TABLE performance_schema.events_statements_summary_by_program (
   OBJECT_TYPE performance_schema.enum_evs_stms_sumy_by_prg_obj_type NOT NULL,
@@ -690,10 +690,10 @@ CREATE TABLE performance_schema.events_statements_summary_global_by_event_name (
   PRIMARY KEY (EVENT_NAME)
 );
 
-create type performance_schema.enum_evs_trans_cur_state as enum('ACTIVE','COMMITTED','ROLLED BACK');
-create type performance_schema.enum_evs_trans_cur_access_mode as enum('READ ONLY','READ WRITE');
-create type performance_schema.enum_evs_trans_cur_autocommit as enum('YES','NO');
-create type performance_schema.enum_evs_trans_cur_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_trans_cur_state AS ENUM ('ACTIVE','COMMITTED','ROLLED BACK');
+CREATE TYPE performance_schema.enum_evs_trans_cur_access_mode AS ENUM ('READ ONLY','READ WRITE');
+CREATE TYPE performance_schema.enum_evs_trans_cur_autocommit AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_evs_trans_cur_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_transactions_current (
   THREAD_ID bigint NOT NULL,
@@ -727,10 +727,10 @@ CREATE TABLE performance_schema.events_transactions_current (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_trans_his_state as enum('ACTIVE','COMMITTED','ROLLED BACK');
-create type performance_schema.enum_evs_trans_his_access_mode as enum('READ ONLY','READ WRITE');
-create type performance_schema.enum_evs_trans_his_autocommit as enum('YES','NO');
-create type performance_schema.enum_evs_trans_his_nesting_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_trans_his_state AS ENUM ('ACTIVE','COMMITTED','ROLLED BACK');
+CREATE TYPE performance_schema.enum_evs_trans_his_access_mode AS ENUM ('READ ONLY','READ WRITE');
+CREATE TYPE performance_schema.enum_evs_trans_his_autocommit AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_evs_trans_his_nesting_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_transactions_history (
   THREAD_ID bigint NOT NULL,
@@ -764,10 +764,10 @@ CREATE TABLE performance_schema.events_transactions_history (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_trans_his_long_state as enum('ACTIVE','COMMITTED','ROLLED BACK');
-create type performance_schema.enum_evs_trans_his_long_access_mode as enum('READ ONLY','READ WRITE');
-create type performance_schema.enum_evs_trans_his_long_autocommit as enum('YES','NO');
-create type performance_schema.enum_evs_trans_his_long_nes_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_trans_his_long_state AS ENUM ('ACTIVE','COMMITTED','ROLLED BACK');
+CREATE TYPE performance_schema.enum_evs_trans_his_long_access_mode AS ENUM ('READ ONLY','READ WRITE');
+CREATE TYPE performance_schema.enum_evs_trans_his_long_autocommit AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_evs_trans_his_long_nes_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_transactions_history_long (
   THREAD_ID bigint NOT NULL,
@@ -905,7 +905,7 @@ CREATE TABLE performance_schema.events_transactions_summary_global_by_event_name
   PRIMARY KEY (EVENT_NAME)
 );
 
-create type performance_schema.enum_evs_waits_cur_nesting_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_waits_cur_nesting_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_waits_current (
   THREAD_ID bigint NOT NULL,
@@ -931,7 +931,7 @@ CREATE TABLE performance_schema.events_waits_current (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_waits_his_nesting_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_waits_his_nesting_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_waits_history (
   THREAD_ID bigint NOT NULL,
@@ -957,7 +957,7 @@ CREATE TABLE performance_schema.events_waits_history (
   PRIMARY KEY (THREAD_ID,EVENT_ID)
 );
 
-create type performance_schema.enum_evs_waits_his_long_nesting_event_type as enum('TRANSACTION','STATEMENT','STAGE','WAIT');
+CREATE TYPE performance_schema.enum_evs_waits_his_long_nesting_event_type AS ENUM ('TRANSACTION','STATEMENT','STAGE','WAIT');
 
 CREATE TABLE performance_schema.events_waits_history_long (
   THREAD_ID bigint NOT NULL,
@@ -1127,7 +1127,7 @@ CREATE TABLE performance_schema.global_variables (
   PRIMARY KEY (VARIABLE_NAME)
 );
 
-create type performance_schema.enum_host_cache_host_validated as enum('YES','NO');
+CREATE TYPE performance_schema.enum_host_cache_host_validated AS ENUM ('YES','NO');
 
 CREATE TABLE performance_schema.host_cache (
   IP varchar(64) NOT NULL,
@@ -1178,7 +1178,7 @@ CREATE TABLE performance_schema.innodb_redo_log_files (
   END_LSN bigint NOT NULL ,
   SIZE_IN_BYTES bigint NOT NULL ,
   IS_FULL int NOT NULL ,
-  CONSUMER_LEVEL int NOT NULL 
+  CONSUMER_LEVEL int NOT NULL
 );
 
 CREATE TABLE performance_schema.keyring_component_status (
@@ -1297,12 +1297,12 @@ CREATE INDEX OBJECT_TYPE ON performance_schema.metadata_locks(OBJECT_TYPE, OBJEC
 CREATE INDEX OWNER_THREAD_ID ON performance_schema.metadata_locks(OWNER_THREAD_ID,OWNER_EVENT_ID);
 
 CREATE TABLE performance_schema.mutex_instances (
-  NAME varchar(128) NOT NULL,
+  name varchar(128) NOT NULL,
   OBJECT_INSTANCE_BEGIN bigint NOT NULL,
   LOCKED_BY_THREAD_ID bigint DEFAULT NULL,
   PRIMARY KEY (OBJECT_INSTANCE_BEGIN)
 );
-CREATE INDEX mutex_instances_NAME ON performance_schema.mutex_instances(NAME);
+CREATE INDEX mutex_instances_NAME ON performance_schema.mutex_instances(name);
 CREATE INDEX LOCKED_BY_THREAD_ID ON performance_schema.mutex_instances(LOCKED_BY_THREAD_ID);
 
 CREATE TABLE performance_schema.objects_summary_global_by_type (
@@ -1317,7 +1317,7 @@ CREATE TABLE performance_schema.objects_summary_global_by_type (
 );
 CREATE UNIQUE INDEX OBJECT ON performance_schema.objects_summary_global_by_type(OBJECT_TYPE,OBJECT_SCHEMA,OBJECT_NAME);
 
-create type performance_schema.enum_perf_timers_timer_name as enum('CYCLE','NANOSECOND','MICROSECOND','MILLISECOND','THREAD_CPU');
+CREATE TYPE performance_schema.enum_perf_timers_timer_name AS ENUM ('CYCLE','NANOSECOND','MICROSECOND','MILLISECOND','THREAD_CPU');
 
 CREATE TABLE performance_schema.performance_timers (
   TIMER_NAME performance_schema.enum_perf_timers_timer_name NOT NULL,
@@ -1333,8 +1333,8 @@ CREATE TABLE performance_schema.persisted_variables (
   PRIMARY KEY (VARIABLE_NAME)
 );
 
-create type performance_schema.enum_pre_stmts_ins_owner_obj_type as enum('EVENT','FUNCTION','PROCEDURE','TABLE','TRIGGER');
-create type performance_schema.enum_pre_stmts_ins_exec_eng as enum('PRIMARY','SECONDARY');
+CREATE TYPE performance_schema.enum_pre_stmts_ins_owner_obj_type AS ENUM ('EVENT','FUNCTION','PROCEDURE','TABLE','TRIGGER');
+CREATE TYPE performance_schema.enum_pre_stmts_ins_exec_eng AS ENUM ('PRIMARY','SECONDARY');
 
 CREATE TABLE performance_schema.prepared_statements_instances (
   OBJECT_INSTANCE_BEGIN bigint NOT NULL,
@@ -1384,7 +1384,7 @@ CREATE INDEX STATEMENT_ID ON performance_schema.prepared_statements_instances(ST
 CREATE INDEX STATEMENT_NAME ON performance_schema.prepared_statements_instances(STATEMENT_NAME);
 CREATE INDEX OWNER_OBJECT_TYPE ON performance_schema.prepared_statements_instances(OWNER_OBJECT_TYPE, OWNER_OBJECT_SCHEMA, OWNER_OBJECT_NAME);
 
-create type performance_schema.enum_pl_exe_engine as enum('PRIMARY','SECONDARY');
+CREATE TYPE performance_schema.enum_pl_exe_engine AS ENUM ('PRIMARY','SECONDARY');
 
 CREATE TABLE performance_schema.processlist (
   ID bigint NOT NULL,
@@ -1392,7 +1392,7 @@ CREATE TABLE performance_schema.processlist (
   HOST varchar(261) DEFAULT NULL,
   DB varchar(64) DEFAULT NULL,
   COMMAND varchar(16) DEFAULT NULL,
-  TIME bigint DEFAULT NULL,
+  time bigint DEFAULT NULL,
   STATE varchar(64) DEFAULT NULL,
   INFO varchar(1024),
   EXECUTION_ENGINE performance_schema.enum_pl_exe_engine DEFAULT NULL,
@@ -1400,9 +1400,9 @@ CREATE TABLE performance_schema.processlist (
   PRIMARY KEY (ID)
 );
 
-create type performance_schema.enum_r_a_cn_re_ro_ft as enum('YES','NO');
-create type performance_schema.enum_r_a_cn_re_ta_pkc as enum('STREAM','ON','OFF');
-create type performance_schema.enum_r_a_cn_as_gt_tott as enum('OFF','LOCAL','UUID');
+CREATE TYPE performance_schema.enum_r_a_cn_re_ro_ft AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_r_a_cn_re_ta_pkc AS ENUM ('STREAM','ON','OFF');
+CREATE TYPE performance_schema.enum_r_a_cn_as_gt_tott AS ENUM ('OFF','LOCAL','UUID');
 
 CREATE TABLE performance_schema.replication_applier_configuration (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1418,7 +1418,7 @@ CREATE TABLE performance_schema.replication_applier_configuration (
   PRIMARY KEY (CHANNEL_NAME)
 );
 
-create type performance_schema.enum_r_a_f_cnf_by as enum('STARTUP_OPTIONS','CHANGE_REPLICATION_FILTER','STARTUP_OPTIONS_FOR_CHANNEL','CHANGE_REPLICATION_FILTER_FOR_CHANNEL');
+CREATE TYPE performance_schema.enum_r_a_f_cnf_by AS ENUM ('STARTUP_OPTIONS','CHANGE_REPLICATION_FILTER','STARTUP_OPTIONS_FOR_CHANNEL','CHANGE_REPLICATION_FILTER_FOR_CHANNEL');
 
 CREATE TABLE performance_schema.replication_applier_filters (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1430,7 +1430,7 @@ CREATE TABLE performance_schema.replication_applier_filters (
   COUNTER bigint NOT NULL DEFAULT '0'
 );
 
-create type performance_schema.enum_repl_app_gl_fil_cnf_by as enum('STARTUP_OPTIONS','CHANGE_REPLICATION_FILTER');
+CREATE TYPE performance_schema.enum_repl_app_gl_fil_cnf_by AS ENUM ('STARTUP_OPTIONS','CHANGE_REPLICATION_FILTER');
 
 CREATE TABLE performance_schema.replication_applier_global_filters (
   FILTER_NAME char(64) NOT NULL,
@@ -1440,7 +1440,7 @@ CREATE TABLE performance_schema.replication_applier_global_filters (
   ACTIVE_SINCE timestamp(6) NOT NULL
 );
 
-create type performance_schema.enum_repl_app_st_ser_state as enum('ON','OFF');
+CREATE TYPE performance_schema.enum_repl_app_st_ser_state AS ENUM ('ON','OFF');
 
 CREATE TABLE performance_schema.replication_applier_status (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1451,7 +1451,7 @@ CREATE TABLE performance_schema.replication_applier_status (
   PRIMARY KEY (CHANNEL_NAME)
 );
 
-create type performance_schema.enum_repl_app_st_by_co_ser_st as enum('ON','OFF');
+CREATE TYPE performance_schema.enum_repl_app_st_by_co_ser_st AS ENUM ('ON','OFF');
 
 CREATE TABLE performance_schema.replication_applier_status_by_coordinator (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1474,7 +1474,7 @@ CREATE TABLE performance_schema.replication_applier_status_by_coordinator (
 );
 CREATE INDEX replication_applier_status_by_coordinator_thread_id ON performance_schema.replication_applier_status_by_coordinator(THREAD_ID);
 
-create type performance_schema.enum_repl_al_st_by_wk_ser_state as enum('ON','OFF');
+CREATE TYPE performance_schema.enum_repl_al_st_by_wk_ser_state AS ENUM ('ON','OFF');
 
 CREATE TABLE performance_schema.replication_applier_status_by_worker (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1512,23 +1512,23 @@ CREATE TABLE performance_schema.replication_asynchronous_connection_failover (
   PORT int NOT NULL ,
   NETWORK_NAMESPACE char(64) DEFAULT NULL ,
   WEIGHT int NOT NULL ,
-  MANAGED_NAME char(64) NOT NULL DEFAULT '' 
+  MANAGED_NAME char(64) NOT NULL DEFAULT ''
 );
 
 CREATE TABLE performance_schema.replication_asynchronous_connection_failover_managed (
   CHANNEL_NAME char(64) NOT NULL ,
   MANAGED_NAME char(64) NOT NULL DEFAULT '' ,
   MANAGED_TYPE char(64) NOT NULL DEFAULT '' ,
-  CONFIGURATION varchar(1024) DEFAULT NULL 
-  --CONFIGURATION json DEFAULT NULL 
+  CONFIGURATION varchar(1024) DEFAULT NULL
+  --CONFIGURATION json DEFAULT NULL
 );
 
-create type performance_schema.enum_repl_con_conf_auto_position as enum('1','0');
-create type performance_schema.enum_repl_con_conf_ssl_allowed as enum('YES','NO','IGNORED');
-create type performance_schema.enum_repl_con_conf_ssl_verify_svr_cert as enum('YES','NO');
-create type performance_schema.enum_repl_con_conf_get_public_key as enum('YES','NO');
-create type performance_schema.enum_repl_con_conf_sou_con_auto_fo as enum('1','0');
-create type performance_schema.enum_repl_con_conf_gtid_only as enum('1','0');
+CREATE TYPE performance_schema.enum_repl_con_conf_auto_position AS ENUM ('1','0');
+CREATE TYPE performance_schema.enum_repl_con_conf_ssl_allowed AS ENUM ('YES','NO','IGNORED');
+CREATE TYPE performance_schema.enum_repl_con_conf_ssl_verify_svr_cert AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_repl_con_conf_get_public_key AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_repl_con_conf_sou_con_auto_fo AS ENUM ('1','0');
+CREATE TYPE performance_schema.enum_repl_con_conf_gtid_only AS ENUM ('1','0');
 
 CREATE TABLE performance_schema.replication_connection_configuration (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1567,7 +1567,7 @@ CREATE TABLE performance_schema.replication_connection_configuration (
   PRIMARY KEY (CHANNEL_NAME)
 );
 
-create type performance_schema.enum_repl_con_status_service_state as enum('ON','OFF','CONNECTING');
+CREATE TYPE performance_schema.enum_repl_con_status_service_state AS ENUM ('ON','OFF','CONNECTING');
 
 CREATE TABLE performance_schema.replication_connection_status (
   CHANNEL_NAME char(64) NOT NULL,
@@ -1623,13 +1623,13 @@ CREATE TABLE performance_schema.replication_group_members (
 );
 
 CREATE TABLE performance_schema.rwlock_instances (
-  NAME varchar(128) NOT NULL,
+  name varchar(128) NOT NULL,
   OBJECT_INSTANCE_BEGIN bigint NOT NULL,
   WRITE_LOCKED_BY_THREAD_ID bigint DEFAULT NULL,
   READ_LOCKED_BY_COUNT int NOT NULL,
   PRIMARY KEY (OBJECT_INSTANCE_BEGIN)
 );
-CREATE INDEX rwlock_instances_name ON performance_schema.rwlock_instances(NAME);
+CREATE INDEX rwlock_instances_name ON performance_schema.rwlock_instances(name);
 CREATE INDEX WRITE_LOCKED_BY_THREAD_ID ON performance_schema.rwlock_instances(WRITE_LOCKED_BY_THREAD_ID);
 
 CREATE TABLE performance_schema.session_account_connect_attrs (
@@ -1660,8 +1660,8 @@ CREATE TABLE performance_schema.session_variables (
   PRIMARY KEY (VARIABLE_NAME)
 );
 
-create type performance_schema.enum_setup_actors_enabled as enum('YES','NO');
-create type performance_schema.enum_setup_actors_history as enum('YES','NO');
+CREATE TYPE performance_schema.enum_setup_actors_enabled AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_setup_actors_history AS ENUM ('YES','NO');
 
 CREATE TABLE performance_schema.setup_actors (
   HOST char(255) NOT NULL DEFAULT '%',
@@ -1674,20 +1674,20 @@ CREATE TABLE performance_schema.setup_actors (
   --PRIMARY KEY (HOST,USER,ROLE)
 );
 
-create type performance_schema.enum_setup_consumers_enabled as enum('YES','NO');
+CREATE TYPE performance_schema.enum_setup_consumers_enabled AS ENUM ('YES','NO');
 
 CREATE TABLE performance_schema.setup_consumers (
-  NAME varchar(64) NOT NULL,
+  name varchar(64) NOT NULL,
   ENABLED performance_schema.enum_setup_consumers_enabled NOT NULL,
   --ENABLED enum('YES','NO') NOT NULL,
-  PRIMARY KEY (NAME)
+  PRIMARY KEY (name)
 );
 
-create type performance_schema.enum_setup_instruments_enabled as enum('YES','NO');
-create type performance_schema.enum_setup_instruments_timed as enum('YES','NO');
+CREATE TYPE performance_schema.enum_setup_instruments_enabled AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_setup_instruments_timed AS ENUM ('YES','NO');
 
 CREATE TABLE performance_schema.setup_instruments (
-  NAME varchar(128) NOT NULL,
+  name varchar(128) NOT NULL,
   ENABLED performance_schema.enum_setup_instruments_enabled NOT NULL,
   --ENABLED enum('YES','NO') NOT NULL,
   TIMED performance_schema.enum_setup_instruments_timed DEFAULT NULL,
@@ -1696,12 +1696,12 @@ CREATE TABLE performance_schema.setup_instruments (
   --PROPERTIES set('singleton','progress','user','global_statistics','mutable') NOT NULL,
   VOLATILITY int NOT NULL,
   DOCUMENTATION text,
-  PRIMARY KEY (NAME)
+  PRIMARY KEY (name)
 );
 
-create type performance_schema.enum_setup_objects_object_type as enum('EVENT','FUNCTION','PROCEDURE','TABLE','TRIGGER');
-create type performance_schema.enum_setup_objects_enabled as enum('YES','NO');
-create type performance_schema.enum_setup_objects_timed as enum('YES','NO');
+CREATE TYPE performance_schema.enum_setup_objects_object_type AS ENUM ('EVENT','FUNCTION','PROCEDURE','TABLE','TRIGGER');
+CREATE TYPE performance_schema.enum_setup_objects_enabled AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_setup_objects_timed AS ENUM ('YES','NO');
 
 CREATE TABLE performance_schema.setup_objects (
   OBJECT_TYPE performance_schema.enum_setup_objects_object_type NOT NULL DEFAULT 'TABLE',
@@ -1715,11 +1715,11 @@ CREATE TABLE performance_schema.setup_objects (
 );
 CREATE UNIQUE INDEX setup_objects_OBJECT ON performance_schema.setup_objects(OBJECT_TYPE,OBJECT_SCHEMA,OBJECT_NAME);
 
-create type performance_schema.enum_setup_threads_enabled as enum('YES','NO');
-create type performance_schema.enum_setup_threads_history as enum('YES','NO');
+CREATE TYPE performance_schema.enum_setup_threads_enabled AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_setup_threads_history AS ENUM ('YES','NO');
 
 CREATE TABLE performance_schema.setup_threads (
-  NAME varchar(128) NOT NULL,
+  name varchar(128) NOT NULL,
   ENABLED performance_schema.enum_setup_threads_enabled NOT NULL,
   --ENABLED enum('YES','NO') NOT NULL,
   HISTORY performance_schema.enum_setup_threads_history NOT NULL,
@@ -1728,10 +1728,10 @@ CREATE TABLE performance_schema.setup_threads (
   --PROPERTIES set('singleton','user') NOT NULL,
   VOLATILITY int NOT NULL,
   DOCUMENTATION text,
-  PRIMARY KEY (NAME)
+  PRIMARY KEY (name)
 );
 
-create type performance_schema.enum_socket_instances_state as enum('IDLE','ACTIVE');
+CREATE TYPE performance_schema.enum_socket_instances_state AS ENUM ('IDLE','ACTIVE');
 
 CREATE TABLE performance_schema.socket_instances (
   EVENT_NAME varchar(128) NOT NULL,
@@ -2004,13 +2004,13 @@ CREATE TABLE performance_schema.table_lock_waits_summary_by_table (
 );
 CREATE UNIQUE INDEX table_lock_waits_summary_by_table_object ON performance_schema.table_lock_waits_summary_by_table(OBJECT_TYPE,OBJECT_SCHEMA,OBJECT_NAME);
 
-create type performance_schema.enum_threads_instrumented as enum('YES','NO');
-create type performance_schema.enum_threads_history as enum('YES','NO');
-create type performance_schema.enum_threads_execution_engine as enum('PRIMARY','SECONDARY');
+CREATE TYPE performance_schema.enum_threads_instrumented AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_threads_history AS ENUM ('YES','NO');
+CREATE TYPE performance_schema.enum_threads_execution_engine AS ENUM ('PRIMARY','SECONDARY');
 
 CREATE TABLE performance_schema.threads (
   THREAD_ID bigint NOT NULL,
-  NAME varchar(128) NOT NULL,
+  name varchar(128) NOT NULL,
   TYPE varchar(10) NOT NULL,
   PROCESSLIST_ID bigint DEFAULT NULL,
   PROCESSLIST_USER varchar(32) DEFAULT NULL,
@@ -2035,7 +2035,7 @@ CREATE TABLE performance_schema.threads (
 );
 CREATE INDEX threads_PROCESSLIST_ID ON performance_schema.threads(PROCESSLIST_ID);
 CREATE INDEX threads_THREAD_OS_ID ON performance_schema.threads(THREAD_OS_ID);
-CREATE INDEX threads_NAME ON performance_schema.threads(NAME);
+CREATE INDEX threads_NAME ON performance_schema.threads(name);
 CREATE INDEX threads_PROCESSLIST_ACCOUNT ON performance_schema.threads(PROCESSLIST_USER,PROCESSLIST_HOST);
 CREATE INDEX threads_PROCESSLIST_HOST ON performance_schema.threads(PROCESSLIST_HOST);
 CREATE INDEX threads_RESOURCE_GROUP ON performance_schema.threads(RESOURCE_GROUP);
@@ -2069,7 +2069,7 @@ CREATE TABLE performance_schema.variables_by_thread (
   PRIMARY KEY (THREAD_ID,VARIABLE_NAME)
 );
 
-create type performance_schema.enum_variables_info_variable_source as enum('COMPILED','GLOBAL','SERVER','EXPLICIT','EXTRA','USER','LOGIN','COMMAND_LINE','PERSISTED','DYNAMIC');
+CREATE TYPE performance_schema.enum_variables_info_variable_source AS ENUM ('COMPILED','GLOBAL','SERVER','EXPLICIT','EXTRA','USER','LOGIN','COMMAND_LINE','PERSISTED','DYNAMIC');
 
 CREATE TABLE performance_schema.variables_info (
   VARIABLE_NAME varchar(64) NOT NULL,
@@ -2083,7 +2083,7 @@ CREATE TABLE performance_schema.variables_info (
   SET_HOST char(255) DEFAULT NULL
 );
 
-create table performance_schema.user_variables_by_thread(
+CREATE TABLE performance_schema.user_variables_by_thread(
     THREAD_ID bigint,
     VARIABLE_NAME varchar(256),
     VARIABLE_VALUE text

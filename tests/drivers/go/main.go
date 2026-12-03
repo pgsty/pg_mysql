@@ -57,7 +57,7 @@ func auth() {
 	for _, p := range []string{"", "tls=skip-verify", "parseTime=true"} {
 		db := open(p)
 		var n int
-		err := db.QueryRow("select 40 + 2").Scan(&n)
+		err := db.QueryRow("SELECT 40 + 2").Scan(&n)
 		check(fmt.Sprintf("connect %q", p), err == nil && n == 42, err)
 		db.Close()
 	}
@@ -81,14 +81,14 @@ func stmt() {
 		}
 		return r
 	}
-	mustExec("drop table if exists gps")
-	mustExec(`create table gps (id bigint not null auto_increment primary key, i int, u bigint unsigned,
+	mustExec("DROP TABLE IF EXISTS gps")
+	mustExec(`CREATE TABLE gps (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, i int, u bigint UNSIGNED,
 		f float, d double, n decimal(12,4), v varchar(64), b varbinary(16), dt datetime(6), dd date,
 		tm time, ok tinyint(1))`)
-	// bigint unsigned is an int8 domain in the PG_MySQL type mapping, so values
+	// bigint unsigned is an int8 domain in the pg_mysql type mapping, so values
 	// above 2^63-1 are out of range (also over COM_QUERY): a known gap.
 	ts := time.Date(2024, 2, 29, 13, 45, 1, 123456000, time.UTC)
-	r := mustExec("insert into gps (i, u, f, d, n, v, b, dt, dd, tm, ok) values (?,?,?,?,?,?,?,?,?,?,?)",
+	r := mustExec("INSERT INTO gps (i, u, f, d, n, v, b, dt, dd, tm, ok) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
 		-7, uint64(9223372036854775807), float32(1.5), 2.25, "12345.6789", "a'b\"c\\d", []byte{0, 0x27, 0xff},
 		ts, "2024-03-01", "12:34:56", true)
 	if r != nil {
@@ -96,7 +96,7 @@ func stmt() {
 		n, _ := r.RowsAffected()
 		check("LastInsertId/RowsAffected", id == 1 && n == 1, fmt.Sprint(id, n))
 	}
-	mustExec("insert into gps (i, v) values (?, ?)", nil, nil)
+	mustExec("INSERT INTO gps (i, v) VALUES (?, ?)", nil, nil)
 
 	var (
 		i    sql.NullInt64
@@ -110,7 +110,7 @@ func stmt() {
 		tm   string
 		ok   bool
 	)
-	err := db.QueryRow("select i, u, f, d, n, v, b, dt, dd, tm, ok from gps where id = ?", 1).
+	err := db.QueryRow("SELECT i, u, f, d, n, v, b, dt, dd, tm, ok FROM gps WHERE id = ?", 1).
 		Scan(&i, &u, &f, &d, &n, &v, &b, &dt, &dd, &tm, &ok)
 	check("scan row", err == nil, err)
 	if err == nil {
@@ -127,12 +127,12 @@ func stmt() {
 		check("bool", ok, ok)
 	}
 	var cnt int
-	err = db.QueryRow("select count(*) from gps where v = ?", "' or '1'='1").Scan(&cnt)
+	err = db.QueryRow("SELECT count(*) FROM gps WHERE v = ?", "' or '1'='1").Scan(&cnt)
 	check("no injection through parameters", err == nil && cnt == 0, fmt.Sprint(cnt, err))
-	err = db.QueryRow("select count(*) from gps where i is null and v is null").Scan(&cnt)
+	err = db.QueryRow("SELECT count(*) FROM gps WHERE i IS NULL AND v IS NULL").Scan(&cnt)
 	check("null parameters", err == nil && cnt == 1, fmt.Sprint(cnt, err))
 
-	ps, err := db.Prepare("select ? + 1, concat(?, 'x'), ?")
+	ps, err := db.Prepare("SELECT ? + 1, concat(?, 'x'), ?")
 	check("prepare", err == nil, err)
 	if err == nil {
 		var a int
@@ -142,12 +142,12 @@ func stmt() {
 		check("expression parameters", err == nil && a == 42 && s == "yx" && !z.Valid, fmt.Sprint(a, s, z, err))
 		ps.Close()
 	}
-	_, err = db.Exec("insert into gps (id) values (?)", 1)
+	_, err = db.Exec("INSERT INTO gps (id) VALUES (?)", 1)
 	me, isMy := err.(*mysql.MySQLError)
 	check("duplicate key error 1062", isMy && me.Number == 1062, err)
-	err = db.QueryRow("select 1").Scan(&cnt)
+	err = db.QueryRow("SELECT 1").Scan(&cnt)
 	check("connection usable after error", err == nil && cnt == 1, err)
-	mustExec("drop table gps")
+	mustExec("DROP TABLE gps")
 }
 
 func txn() {
@@ -156,28 +156,28 @@ func txn() {
 	defer db.Close()
 	other := open("")
 	defer other.Close()
-	db.Exec("drop table if exists gtx")
-	db.Exec("create table gtx (id int primary key)")
+	db.Exec("DROP TABLE IF EXISTS gtx")
+	db.Exec("CREATE TABLE gtx (id int PRIMARY KEY)")
 	tx, err := db.Begin()
 	check("begin", err == nil, err)
-	tx.Exec("insert into gtx values (?)", 1)
+	tx.Exec("INSERT INTO gtx VALUES (?)", 1)
 	tx.Rollback()
 	var n int
-	db.QueryRow("select count(*) from gtx").Scan(&n)
+	db.QueryRow("SELECT count(*) FROM gtx").Scan(&n)
 	check("rollback", n == 0, n)
 
 	// autocommit=0 on a dedicated connection
 	conn, _ := db.Conn(ctx)
-	conn.ExecContext(ctx, "set autocommit = 0")
-	conn.ExecContext(ctx, "insert into gtx values (2)")
-	other.QueryRow("select count(*) from gtx").Scan(&n)
+	conn.ExecContext(ctx, "SET autocommit = 0")
+	conn.ExecContext(ctx, "INSERT INTO gtx VALUES (2)")
+	other.QueryRow("SELECT count(*) FROM gtx").Scan(&n)
 	check("autocommit=0: row invisible before commit", n == 0, n)
-	conn.ExecContext(ctx, "commit")
-	other.QueryRow("select count(*) from gtx").Scan(&n)
+	conn.ExecContext(ctx, "COMMIT")
+	other.QueryRow("SELECT count(*) FROM gtx").Scan(&n)
 	check("autocommit=0: visible after commit", n == 1, n)
-	conn.ExecContext(ctx, "set autocommit = 1")
+	conn.ExecContext(ctx, "SET autocommit = 1")
 	conn.Close()
-	db.Exec("drop table gtx")
+	db.Exec("DROP TABLE gtx")
 }
 
 func main() {

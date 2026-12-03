@@ -3,952 +3,799 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
-create or replace function mysql.byteaCondAndBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaCondAndByteaCImp'
-language c immutable;
+CREATE OR REPLACE FUNCTION mysql.byteacondandbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'byteaCondAndByteaCImp';
 
-create operator mysql.&& (
-    function = mysql.byteaCondAndBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.&& (
+    FUNCTION = mysql.byteacondandbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaCondOrBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaCondOrByteaCImp'
-language c immutable;
+CREATE OR REPLACE FUNCTION mysql.byteacondorbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'byteaCondOrByteaCImp';
 
-create operator mysql.|| (
-    function = mysql.byteaCondOrBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.|| (
+    FUNCTION = mysql.byteacondorbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaAndBytea(bytea, bytea)
-returns pg_catalog.int8
-as '$libdir/pg_mysql', 'byteaAndByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteaandbytea(bytea, bytea) RETURNS pg_catalog.int8
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaAndByteaCImp';
 
-create operator mysql.& (
-    function = mysql.byteaAndBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.& (
+    FUNCTION = mysql.byteaandbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaOrBytea(bytea, bytea)
-returns pg_catalog.int8
-as '$libdir/pg_mysql', 'byteaOrByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteaorbytea(bytea, bytea) RETURNS pg_catalog.int8
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaOrByteaCImp';
 
-create operator mysql.| (
-    function = mysql.byteaOrBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.| (
+    FUNCTION = mysql.byteaorbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.anycompatibleCondAndBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleCondAndByteaCImp'
-language c immutable;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblecondandbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'anycompatibleCondAndByteaCImp';
 
-create operator mysql.&& (
-    function = mysql.anycompatibleCondAndBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.&& (
+    FUNCTION = mysql.anycompatiblecondandbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaCondAndAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaCondAndAnycompatibleCImp'
-language c immutable;
+CREATE OR REPLACE FUNCTION mysql.byteacondandanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'byteaCondAndAnycompatibleCImp';
 
-create operator mysql.&& (
-    function = mysql.byteaCondAndAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.&& (
+    FUNCTION = mysql.byteacondandanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleCondOrBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleCondOrByteaCImp'
-language c immutable;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblecondorbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'anycompatibleCondOrByteaCImp';
 
-create operator mysql.|| (
-    function = mysql.anycompatibleCondOrBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.|| (
+    FUNCTION = mysql.anycompatiblecondorbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaCondOrAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaCondOrAnycompatibleCImp'
-language c immutable;
+CREATE OR REPLACE FUNCTION mysql.byteacondoranycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'byteaCondOrAnycompatibleCImp';
 
-create operator mysql.|| (
-    function = mysql.byteaCondOrAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.|| (
+    FUNCTION = mysql.byteacondoranycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleAndBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.int8
-as '$libdir/pg_mysql', 'anycompatibleAndByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatibleandbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.int8 LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleAndByteaCImp';
 
-create operator mysql.& (
-    function = mysql.anycompatibleAndBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.& (
+    FUNCTION = mysql.anycompatibleandbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaAndAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.int8
-as '$libdir/pg_mysql', 'byteaAndAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteaandanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.int8 LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaAndAnycompatibleCImp';
 
-create operator mysql.& (
-    function = mysql.byteaAndAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.& (
+    FUNCTION = mysql.byteaandanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleOrBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.int8
-as '$libdir/pg_mysql', 'anycompatibleOrByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatibleorbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.int8 LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleOrByteaCImp';
 
-create operator mysql.| (
-    function = mysql.anycompatibleOrBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.| (
+    FUNCTION = mysql.anycompatibleorbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaOrAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.int8
-as '$libdir/pg_mysql', 'byteaOrAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteaoranycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.int8 LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaOrAnycompatibleCImp';
 
-create operator mysql.| (
-    function = mysql.byteaOrAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.| (
+    FUNCTION = mysql.byteaoranycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4LeftmoveInt2(pg_catalog.int4, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4leftmoveint2(pg_catalog.int4, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-        return mysql.int4LeftmoveInt4($1, $2::pg_catalog.int4);
+        RETURN mysql.int4leftmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.int2LeftmoveInt2(pg_catalog.int2, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2leftmoveint2(pg_catalog.int2, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int2LeftmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int2leftmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int2LeftmoveInt2,
+    FUNCTION = mysql.int2leftmoveint2,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2LeftmoveInt4(pg_catalog.int2, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2leftmoveint4(pg_catalog.int2, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 DECLARE
 ret pg_catalog.int8;
 BEGIN
-    if $1 is not null and $2 is not null then
-        if 0 <= $1 then
-            if 0 <= $2 then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
+        IF 0 <= $1 THEN
+            IF 0 <= $2 THEN
                 ret = $1;
-                for i in 1..$2 loop
+                FOR i IN 1..$2 LOOP
                     ret = ret * 2;
-                end loop;
-                return ret;
-            else
-                return 0;
-            end if;
-        else
-            raise EXCEPTION 'bigint out of range';
-            -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
+                END LOOP;
+                RETURN ret;
+            ELSE
+                RETURN 0;
+            END IF;
+        ELSE
+            RAISE EXCEPTION 'bigint out of range';
+            -- MySQL supports BIGINT UNSIGNED. The mimus bigint is signed.
             -- return 18446744073709551600 - ((0 - $1) << $2::pg_catalog.int4);
-        end if;
-    else
-        return null;
-    end if;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int2LeftmoveInt4,
+    FUNCTION = mysql.int2leftmoveint4,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2LeftmoveInt8(pg_catalog.int2, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2leftmoveint8(pg_catalog.int2, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int2LeftmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int2leftmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int2LeftmoveInt8,
+    FUNCTION = mysql.int2leftmoveint8,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int8
 );
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int4LeftmoveInt2,
+    FUNCTION = mysql.int4leftmoveint2,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4LeftmoveInt4(pg_catalog.int4, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4leftmoveint4(pg_catalog.int4, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 DECLARE
 ret pg_catalog.int8;
 BEGIN
-    if $1 is not null and $2 is not null then
-        if 0 <= $1 then
-            if 0 <= $2 then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
+        IF 0 <= $1 THEN
+            IF 0 <= $2 THEN
                 ret = $1;
-                for i in 1..$2 loop
+                FOR i IN 1..$2 LOOP
                     ret = ret * 2;
-                end loop;
-                return ret;
-            else
-                return 0;
-            end if;
-        else
-            raise EXCEPTION 'bigint out of range';
-            -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
+                END LOOP;
+                RETURN ret;
+            ELSE
+                RETURN 0;
+            END IF;
+        ELSE
+            RAISE EXCEPTION 'bigint out of range';
+            -- MySQL supports BIGINT UNSIGNED. The mimus bigint is signed.
             -- return 18446744073709551600 - ((0 - $1) << $2::pg_catalog.int4);
-        end if;
-    else
-        return null;
-    end if;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int4LeftmoveInt4,
+    FUNCTION = mysql.int4leftmoveint4,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4LeftmoveInt8(pg_catalog.int4, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4leftmoveint8(pg_catalog.int4, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int4LeftmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int4leftmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int4LeftmoveInt8,
+    FUNCTION = mysql.int4leftmoveint8,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8LeftmoveInt2(pg_catalog.int8, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8leftmoveint2(pg_catalog.int8, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int8LeftmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int8leftmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int8LeftmoveInt2,
+    FUNCTION = mysql.int8leftmoveint2,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8LeftmoveInt4(pg_catalog.int8, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8leftmoveint4(pg_catalog.int8, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 DECLARE
 ret pg_catalog.int8;
 BEGIN
-    if $1 is not null and $2 is not null then
-        if 0 <= $1 then
-            if 0 <= $2 then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
+        IF 0 <= $1 THEN
+            IF 0 <= $2 THEN
                 ret = $1;
-                for i in 1..$2 loop
+                FOR i IN 1..$2 LOOP
                     ret = ret * 2;
-                end loop;
-                return ret;
-            else
-                return 0;
-            end if;
-        else
-            raise EXCEPTION 'bigint out of range';
-            -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
+                END LOOP;
+                RETURN ret;
+            ELSE
+                RETURN 0;
+            END IF;
+        ELSE
+            RAISE EXCEPTION 'bigint out of range';
+            -- MySQL supports BIGINT UNSIGNED. The mimus bigint is signed.
             -- return 18446744073709551600 - ((0 - $1) << $2::pg_catalog.int4);
-        end if;
-    else
-        return null;
-    end if;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int8LeftmoveInt4,
+    FUNCTION = mysql.int8leftmoveint4,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8LeftmoveInt8(pg_catalog.int8, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8leftmoveint8(pg_catalog.int8, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int8LeftmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int8leftmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<< (
-    FUNCTION = mysql.int8LeftmoveInt8,
+    FUNCTION = mysql.int8leftmoveint8,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2RightmoveInt2(pg_catalog.int2, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2rightmoveint2(pg_catalog.int2, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int2RightmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int2rightmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int2RightmoveInt2,
+    FUNCTION = mysql.int2rightmoveint2,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2RightmoveInt4(pg_catalog.int2, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2rightmoveint4(pg_catalog.int2, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 DECLARE
 ret pg_catalog.int8;
 BEGIN
-    if $1 is not null and $2 is not null then
-        if 0 <= $1 then
-            if 0 <= $2 then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
+        IF 0 <= $1 THEN
+            IF 0 <= $2 THEN
                 ret = $1;
-                for i in 1..$2 loop
+                FOR i IN 1..$2 LOOP
                     ret = ret / 2;
-                end loop;
-                return ret;
-            else
-                return 0;
-            end if;
-        else
-            if 0 <= $2 then
-                raise EXCEPTION 'bigint out of range';
-                -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
+                END LOOP;
+                RETURN ret;
+            ELSE
+                RETURN 0;
+            END IF;
+        ELSE
+            IF 0 <= $2 THEN
+                RAISE EXCEPTION 'bigint out of range';
+                -- MySQL supports BIGINT UNSIGNED. The mimus bigint is signed.
                 -- return 18446744073709551600 - ((0 - $1) >> $2::pg_catalog.int4);
-            else
-                return 0;
-            end if;
-        end if;
-    else
-        return null;
-    end if;
+            ELSE
+                RETURN 0;
+            END IF;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int2RightmoveInt4,
+    FUNCTION = mysql.int2rightmoveint4,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2RightmoveInt8(pg_catalog.int2, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2rightmoveint8(pg_catalog.int2, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int2RightmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int2rightmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int2RightmoveInt8,
+    FUNCTION = mysql.int2rightmoveint8,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4RightmoveInt2(pg_catalog.int4, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4rightmoveint2(pg_catalog.int4, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int4RightmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int4rightmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int4RightmoveInt2,
+    FUNCTION = mysql.int4rightmoveint2,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4RightmoveInt4(pg_catalog.int4, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4rightmoveint4(pg_catalog.int4, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 DECLARE
 ret pg_catalog.int8;
 BEGIN
-    if $1 is not null and $2 is not null then
-        if 0 <= $1 then
-            if 0 <= $2 then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
+        IF 0 <= $1 THEN
+            IF 0 <= $2 THEN
                 ret = $1;
-                for i in 1..$2 loop
+                FOR i IN 1..$2 LOOP
                     ret = ret / 2;
-                end loop;
-                return ret;
-            else
-                return 0;
-            end if;
-        else
-            if 0 <= $2 then
-                raise EXCEPTION 'bigint out of range';
-                -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
+                END LOOP;
+                RETURN ret;
+            ELSE
+                RETURN 0;
+            END IF;
+        ELSE
+            IF 0 <= $2 THEN
+                RAISE EXCEPTION 'bigint out of range';
+                -- MySQL supports BIGINT UNSIGNED. The mimus bigint is signed.
                 -- return 18446744073709551600 - ((0 - $1) >> $2::pg_catalog.int4);
-            else
-                return 0;
-            end if;
-        end if;
-    else
-        return null;
-    end if;
+            ELSE
+                RETURN 0;
+            END IF;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int4RightmoveInt4,
+    FUNCTION = mysql.int4rightmoveint4,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4RightmoveInt8(pg_catalog.int4, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4rightmoveint8(pg_catalog.int4, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int4RightmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int4rightmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int4RightmoveInt8,
+    FUNCTION = mysql.int4rightmoveint8,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8RightmoveInt2(pg_catalog.int8, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8rightmoveint2(pg_catalog.int8, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int8RightmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int8rightmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int8RightmoveInt2,
+    FUNCTION = mysql.int8rightmoveint2,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8RightmoveInt4(pg_catalog.int8, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8rightmoveint4(pg_catalog.int8, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 DECLARE
 ret pg_catalog.int8;
 BEGIN
-    if $1 is not null and $2 is not null then
-        if 0 <= $1 then
-            if 0 <= $2 then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
+        IF 0 <= $1 THEN
+            IF 0 <= $2 THEN
                 ret = $1;
-                for i in 1..$2 loop
+                FOR i IN 1..$2 LOOP
                     ret = ret / 2;
-                end loop;
-                return ret;
-            else
-                return 0;
-            end if;
-        else
-            if 0 <= $2 then
-                raise EXCEPTION 'bigint out of range';
-                -- MySQL 支持 BIGINT UNSIGNED，mimus 的 bigint 是有符号类型
+                END LOOP;
+                RETURN ret;
+            ELSE
+                RETURN 0;
+            END IF;
+        ELSE
+            IF 0 <= $2 THEN
+                RAISE EXCEPTION 'bigint out of range';
+                -- MySQL supports BIGINT UNSIGNED. The mimus bigint is signed.
                 -- return 18446744073709551600 - ((0 - $1) >> $2::pg_catalog.int4);
-            else
-                return 0;
-            end if;
-        end if;
-    else
-        return null;
-    end if;
+            ELSE
+                RETURN 0;
+            END IF;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int8RightmoveInt4,
+    FUNCTION = mysql.int8rightmoveint4,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8RightmoveInt8(pg_catalog.int8, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8rightmoveint8(pg_catalog.int8, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return mysql.int8RightmoveInt4($1, $2::pg_catalog.int4);
+    RETURN mysql.int8rightmoveint4($1, $2::pg_catalog.int4);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>> (
-    FUNCTION = mysql.int8RightmoveInt8,
+    FUNCTION = mysql.int8rightmoveint8,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2AndInt4(pg_catalog.int2, pg_catalog.int4)
-returns pg_catalog.int4
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2andint4(pg_catalog.int2, pg_catalog.int4)
+    RETURNS pg_catalog.int4 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int4 & $2;
+    RETURN $1::pg_catalog.int4 & $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int2AndInt4,
+    FUNCTION = mysql.int2andint4,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2AndInt8(pg_catalog.int2, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2andint8(pg_catalog.int2, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 & $2;
+    RETURN $1::pg_catalog.int8 & $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int2AndInt8,
+    FUNCTION = mysql.int2andint8,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4AndInt2(pg_catalog.int4, pg_catalog.int2)
-returns pg_catalog.int4
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4andint2(pg_catalog.int4, pg_catalog.int2)
+    RETURNS pg_catalog.int4 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 & $2::pg_catalog.int4;
+    RETURN $1 & $2::pg_catalog.int4;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int4AndInt2,
+    FUNCTION = mysql.int4andint2,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4AndInt8(pg_catalog.int4, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4andint8(pg_catalog.int4, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 & $2;
+    RETURN $1::pg_catalog.int8 & $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int4AndInt8,
+    FUNCTION = mysql.int4andint8,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8AndInt2(pg_catalog.int8, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8andint2(pg_catalog.int8, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 & $2::pg_catalog.int8;
+    RETURN $1 & $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int8AndInt2,
+    FUNCTION = mysql.int8andint2,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8AndInt4(pg_catalog.int8, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8andint4(pg_catalog.int8, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 & $2::pg_catalog.int8;
+    RETURN $1 & $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int8AndInt4,
+    FUNCTION = mysql.int8andint4,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2AndNumeric(pg_catalog.int2, pg_catalog.numeric)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2andnumeric(pg_catalog.int2, pg_catalog.numeric)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 & round($2)::pg_catalog.int8;
+    RETURN $1::pg_catalog.int8 & round($2)::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int2AndNumeric,
+    FUNCTION = mysql.int2andnumeric,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.numeric
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4AndNumeric(pg_catalog.int4, pg_catalog.numeric)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4andnumeric(pg_catalog.int4, pg_catalog.numeric)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 & round($2)::pg_catalog.int8;
+    RETURN $1::pg_catalog.int8 & round($2)::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int4AndNumeric,
+    FUNCTION = mysql.int4andnumeric,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.numeric
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8AndNumeric(pg_catalog.int8, pg_catalog.numeric)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8andnumeric(pg_catalog.int8, pg_catalog.numeric)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 & round($2)::pg_catalog.int8;
+    RETURN $1 & round($2)::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.int8AndNumeric,
+    FUNCTION = mysql.int8andnumeric,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.numeric
 );
 
-CREATE OR REPLACE FUNCTION mysql.numericAndInt2(pg_catalog.numeric, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.numericandint2(pg_catalog.numeric, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-        return round($1)::pg_catalog.int8 & $2::pg_catalog.int8;
+        RETURN round($1)::pg_catalog.int8 & $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.numericAndInt2,
+    FUNCTION = mysql.numericandint2,
     LEFTARG = pg_catalog.numeric,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.numericAndInt4(pg_catalog.numeric, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.numericandint4(pg_catalog.numeric, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return round($1)::pg_catalog.int8 & $2::pg_catalog.int8;
+    RETURN round($1)::pg_catalog.int8 & $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.numericAndInt4,
+    FUNCTION = mysql.numericandint4,
     LEFTARG = pg_catalog.numeric,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.numericAndInt8(pg_catalog.numeric, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.numericandint8(pg_catalog.numeric, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return round($1)::pg_catalog.int8 & $2;
+    RETURN round($1)::pg_catalog.int8 & $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.& (
-    FUNCTION = mysql.numericAndInt8,
+    FUNCTION = mysql.numericandint8,
     LEFTARG = pg_catalog.numeric,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2OrInt4(pg_catalog.int2, pg_catalog.int4)
-returns pg_catalog.int4
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2orint4(pg_catalog.int2, pg_catalog.int4)
+    RETURNS pg_catalog.int4 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int4 | $2;
+    RETURN $1::pg_catalog.int4 | $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int2OrInt4,
+    FUNCTION = mysql.int2orint4,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2OrInt8(pg_catalog.int2, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2orint8(pg_catalog.int2, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 | $2;
+    RETURN $1::pg_catalog.int8 | $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int2OrInt8,
+    FUNCTION = mysql.int2orint8,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4OrInt2(pg_catalog.int4, pg_catalog.int2)
-returns pg_catalog.int4
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4orint2(pg_catalog.int4, pg_catalog.int2)
+    RETURNS pg_catalog.int4 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 | $2::pg_catalog.int4;
+    RETURN $1 | $2::pg_catalog.int4;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int4OrInt2,
+    FUNCTION = mysql.int4orint2,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int2
 
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4OrInt8(pg_catalog.int4, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4orint8(pg_catalog.int4, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 | $2;
+    RETURN $1::pg_catalog.int8 | $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int4OrInt8,
+    FUNCTION = mysql.int4orint8,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.int8
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8OrInt2(pg_catalog.int8, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8orint2(pg_catalog.int8, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 | $2::pg_catalog.int8;
+    RETURN $1 | $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int8OrInt2,
+    FUNCTION = mysql.int8orint2,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8OrInt4(pg_catalog.int8, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8orint4(pg_catalog.int8, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 | $2::pg_catalog.int8;
+    RETURN $1 | $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int8OrInt4,
+    FUNCTION = mysql.int8orint4,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2OrNumeric(pg_catalog.int2, pg_catalog.numeric)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2ornumeric(pg_catalog.int2, pg_catalog.numeric)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 | round($2)::pg_catalog.int8;
+    RETURN $1::pg_catalog.int8 | round($2)::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int2OrNumeric,
+    FUNCTION = mysql.int2ornumeric,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.numeric
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4OrNumeric(pg_catalog.int4, pg_catalog.numeric)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4ornumeric(pg_catalog.int4, pg_catalog.numeric)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1::pg_catalog.int8 | round($2)::pg_catalog.int8;
+    RETURN $1::pg_catalog.int8 | round($2)::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int4OrNumeric,
+    FUNCTION = mysql.int4ornumeric,
     LEFTARG = pg_catalog.int4,
     RIGHTARG = pg_catalog.numeric
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8OrNumeric(pg_catalog.int8, pg_catalog.numeric)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8ornumeric(pg_catalog.int8, pg_catalog.numeric)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 | round($2)::pg_catalog.int8;
+    RETURN $1 | round($2)::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.int8OrNumeric,
+    FUNCTION = mysql.int8ornumeric,
     LEFTARG = pg_catalog.int8,
     RIGHTARG = pg_catalog.numeric
 );
 
-CREATE OR REPLACE FUNCTION mysql.numericOrInt2(pg_catalog.numeric, pg_catalog.int2)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.numericorint2(pg_catalog.numeric, pg_catalog.int2)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return round($1)::pg_catalog.int8 | $2::pg_catalog.int8;
+    RETURN round($1)::pg_catalog.int8 | $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.numericOrInt2,
+    FUNCTION = mysql.numericorint2,
     LEFTARG = pg_catalog.numeric,
     RIGHTARG = pg_catalog.int2
 );
 
-CREATE OR REPLACE FUNCTION mysql.numericOrInt4(pg_catalog.numeric, pg_catalog.int4)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.numericorint4(pg_catalog.numeric, pg_catalog.int4)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return round($1)::pg_catalog.int8 | $2::pg_catalog.int8;
+    RETURN round($1)::pg_catalog.int8 | $2::pg_catalog.int8;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.numericOrInt4,
+    FUNCTION = mysql.numericorint4,
     LEFTARG = pg_catalog.numeric,
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.numericOrInt8(pg_catalog.numeric, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.numericorint8(pg_catalog.numeric, pg_catalog.int8)
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql AS $$
 BEGIN
-    return round($1)::pg_catalog.int8 | $2;
+    RETURN round($1)::pg_catalog.int8 | $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.| (
-    FUNCTION = mysql.numericOrInt8,
+    FUNCTION = mysql.numericorint8,
     LEFTARG = pg_catalog.numeric,
     RIGHTARG = pg_catalog.int8
 );
 
 CREATE OR REPLACE FUNCTION mysql.bigint_bitxor_bigint(pg_catalog.int8, pg_catalog.int8)
-returns pg_catalog.int8
-AS
-$$
+    RETURNS pg_catalog.int8 LANGUAGE plpgsql IMMUTABLE STRICT AS $$
 BEGIN
-    return $1 # $2;
+    RETURN $1 # $2;
 END;
-$$
-immutable strict language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.^# (
     FUNCTION = mysql.bigint_bitxor_bigint,
@@ -957,18 +804,15 @@ CREATE OPERATOR mysql.^# (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bigint_xor_bigint(pg_catalog.int8, pg_catalog.int8)
-returns pg_catalog.int2
-AS
-$$
+    RETURNS pg_catalog.int2 LANGUAGE plpgsql IMMUTABLE STRICT AS $$
 BEGIN
-    if ((($1 = 0) and ($2 != 0)) or (($1 != 0) and ($2 = 0))) then
-        return 1;
-    else
-        return 0;
-    end if;
+    IF ((($1 = 0) AND ($2 != 0)) OR (($1 != 0) AND ($2 = 0))) THEN
+        RETURN 1;
+    ELSE
+        RETURN 0;
+    END IF;
 END;
-$$
-immutable strict language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.^^ (
     FUNCTION = mysql.bigint_xor_bigint,
@@ -977,18 +821,15 @@ CREATE OPERATOR mysql.^^ (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_and_text(pg_catalog.text, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if (($1 is null) and ($2 is null)) then
-        return null;
-    else
-        raise EXCEPTION 'invalid parameters';
-    end if;
+    IF (($1 IS NULL) AND ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RAISE EXCEPTION 'invalid parameters';
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.text_and_text,
@@ -997,20 +838,17 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bigint_and_bigint(pg_catalog.int8, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if (($1 = 0::pg_catalog.int8) or ($2 = 0::pg_catalog.int8)) then
-        return false;
-    elsif (($1 is null) or ($2 is null)) then
-        return null;
-    else
-        return true;
-    end if;
+    IF (($1 = 0::pg_catalog.int8) OR ($2 = 0::pg_catalog.int8)) THEN
+        RETURN FALSE;
+    ELSIF (($1 IS NULL) OR ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.bigint_and_bigint,
@@ -1019,21 +857,18 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bigint_or_bigint(pg_catalog.int8, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ((($1 is not null) and ($1 != 0::pg_catalog.int8)) or
-        (($2 is not null) and ($2 != 0::pg_catalog.int8))) then
-        return true;
-    elsif (($1 is null) or ($2 is null)) then
-        return null;
-    else
-        return false;
-    end if;
+    IF ((($1 IS NOT NULL) AND ($1 != 0::pg_catalog.int8)) OR
+        (($2 IS NOT NULL) AND ($2 != 0::pg_catalog.int8))) THEN
+        RETURN TRUE;
+    ELSIF (($1 IS NULL) OR ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.bigint_or_bigint,
@@ -1041,31 +876,26 @@ CREATE OPERATOR mysql.|| (
     RIGHTARG = pg_catalog.int8
 );
 
-create or replace function mysql.boolCondAndbool(pg_catalog.bool, pg_catalog.bool)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'boolCondAndboolCImp'
-language c immutable;
-create operator mysql.&& (
-    function = mysql.boolCondAndbool,
-    leftarg = pg_catalog.bool,
-    rightarg = pg_catalog.bool
+CREATE OR REPLACE FUNCTION mysql.boolcondandbool(pg_catalog.bool, pg_catalog.bool) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'boolCondAndboolCImp';
+CREATE OPERATOR mysql.&& (
+    FUNCTION = mysql.boolcondandbool,
+    LEFTARG = pg_catalog.bool,
+    RIGHTARG = pg_catalog.bool
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_and_int4(pg_catalog.int4, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if (($1 = 0::pg_catalog.int4) or ($2 = 0::pg_catalog.int4)) then
-        return false;
-    elsif (($1 is null) or ($2 is null)) then
-        return null;
-    else
-        return true;
-    end if;
+    IF (($1 = 0::pg_catalog.int4) OR ($2 = 0::pg_catalog.int4)) THEN
+        RETURN FALSE;
+    ELSIF (($1 IS NULL) OR ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int4_and_int4,
     LEFTARG = pg_catalog.int4,
@@ -1073,20 +903,17 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_and_int2(pg_catalog.int2, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if (($1 = 0::pg_catalog.int2) or ($2 = 0::pg_catalog.int2)) then
-        return false;
-    elsif (($1 is null) or ($2 is null)) then
-        return null;
-    else
-        return true;
-    end if;
+    IF (($1 = 0::pg_catalog.int2) OR ($2 = 0::pg_catalog.int2)) THEN
+        RETURN FALSE;
+    ELSIF (($1 IS NULL) OR ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int2_and_int2,
     LEFTARG = pg_catalog.int2,
@@ -1094,21 +921,18 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_or_bool(pg_catalog.int8, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ((($1 is not null) and ($1 != 0)) or
-        (($2 is not null) and ($2 != false))) then
-        return true;
-    elsif (($1 is null) or ($2 is null)) then
-        return null;
-    else
-        return false;
-    end if;
+    IF ((($1 IS NOT NULL) AND ($1 != 0)) OR
+        (($2 IS NOT NULL) AND ($2 != FALSE))) THEN
+        RETURN TRUE;
+    ELSIF (($1 IS NULL) OR ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int8_or_bool,
@@ -1117,14 +941,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_or_int2(pg_catalog.int8, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1, $2::pg_catalog.int8);
+    RETURN bigint_or_bigint($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int8_or_int2,
@@ -1133,14 +954,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_or_int4(pg_catalog.int8, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1, $2::pg_catalog.int8);
+    RETURN bigint_or_bigint($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int8_or_int4,
@@ -1149,14 +967,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_or_bool(pg_catalog.int2, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.int8_or_bool($1::pg_catalog.int8, $2);
+    RETURN mysql.int8_or_bool($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int2_or_bool,
@@ -1165,14 +980,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_or_int2(pg_catalog.int2, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
+    RETURN bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int2_or_int2,
@@ -1181,14 +993,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_or_int4(pg_catalog.int2, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
+    RETURN bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int2_or_int4,
@@ -1197,14 +1006,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_or_int8(pg_catalog.int2, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1::pg_catalog.int8, $2);
+    RETURN bigint_or_bigint($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int2_or_int8,
@@ -1213,14 +1019,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_or_bool(pg_catalog.int4, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.int8_or_bool($1::pg_catalog.int8, $2);
+    RETURN mysql.int8_or_bool($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int4_or_bool,
@@ -1229,14 +1032,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_or_int2(pg_catalog.int4, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
+    RETURN bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int4_or_int2,
@@ -1245,14 +1045,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_or_int4(pg_catalog.int4, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
+    RETURN bigint_or_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int4_or_int4,
@@ -1261,14 +1058,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_or_int8(pg_catalog.int4, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_or_bigint($1::pg_catalog.int8, $2);
+    RETURN bigint_or_bigint($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.int4_or_int8,
@@ -1277,21 +1071,18 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bool_or_int8(pg_catalog.bool, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ((($1 is not null) and ($1 != false)) or
-        (($2 is not null) and ($2 != 0))) then
-        return true;
-    elsif (($1 is null) or ($2 is null)) then
-        return null;
-    else
-        return false;
-    end if;
+    IF ((($1 IS NOT NULL) AND ($1 != FALSE)) OR
+        (($2 IS NOT NULL) AND ($2 != 0))) THEN
+        RETURN TRUE;
+    ELSIF (($1 IS NULL) OR ($2 IS NULL)) THEN
+        RETURN NULL;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.bool_or_int8,
@@ -1300,14 +1091,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bool_or_int2(pg_catalog.bool, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.bool_or_int8($1, $2::pg_catalog.int8);
+    RETURN mysql.bool_or_int8($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.bool_or_int2,
@@ -1316,14 +1104,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bool_or_int4(pg_catalog.bool, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.bool_or_int8($1, $2::pg_catalog.int8);
+    RETURN mysql.bool_or_int8($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.bool_or_int4,
@@ -1332,22 +1117,19 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_and_bool(pg_catalog.int8, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if (($1 is not null) and ($2 is not null)) then
-        if (($1 != 0) and ($2 = true)) then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+    IF (($1 IS NOT NULL) AND ($2 IS NOT NULL)) THEN
+        IF (($1 != 0) AND ($2 = TRUE)) THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int8_and_bool,
@@ -1356,14 +1138,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_and_int2(pg_catalog.int8, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_and_bigint($1, $2::pg_catalog.int8);
+    RETURN bigint_and_bigint($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int8_and_int2,
@@ -1372,14 +1151,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_and_int4(pg_catalog.int8, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_and_bigint($1, $2::pg_catalog.int8);
+    RETURN bigint_and_bigint($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int8_and_int4,
@@ -1388,14 +1164,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_and_bool(pg_catalog.int2, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.int8_and_bool($1::pg_catalog.int8, $2);
+    RETURN mysql.int8_and_bool($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int2_and_bool,
@@ -1404,14 +1177,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_and_int4(pg_catalog.int2, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_and_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
+    RETURN bigint_and_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int2_and_int4,
@@ -1420,14 +1190,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_and_int8(pg_catalog.int2, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_and_bigint($1::pg_catalog.int8, $2);
+    RETURN bigint_and_bigint($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int2_and_int8,
@@ -1436,14 +1203,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_and_bool(pg_catalog.int4, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.int8_and_bool($1::pg_catalog.int8, $2);
+    RETURN mysql.int8_and_bool($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int4_and_bool,
@@ -1452,14 +1216,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_and_int2(pg_catalog.int4, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_and_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
+    RETURN bigint_and_bigint($1::pg_catalog.int8, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int4_and_int2,
@@ -1468,14 +1229,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_and_int8(pg_catalog.int4, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return bigint_and_bigint($1::pg_catalog.int8, $2);
+    RETURN bigint_and_bigint($1::pg_catalog.int8, $2);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.int4_and_int8,
@@ -1484,22 +1242,19 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bool_and_int8(pg_catalog.bool, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if (($1 is not null) and ($2 is not null)) then
-        if (($1 = true) and ($2 != 0)) then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+    IF (($1 IS NOT NULL) AND ($2 IS NOT NULL)) THEN
+        IF (($1 = TRUE) AND ($2 != 0)) THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.bool_and_int8,
@@ -1508,14 +1263,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bool_and_int2(pg_catalog.bool, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.bool_and_int8($1, $2::pg_catalog.int8);
+    RETURN mysql.bool_and_int8($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.bool_and_int2,
@@ -1524,14 +1276,11 @@ CREATE OPERATOR mysql.&& (
 );
 
 CREATE OR REPLACE FUNCTION mysql.bool_and_int4(pg_catalog.bool, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    return mysql.bool_and_int8($1, $2::pg_catalog.int8);
+    RETURN mysql.bool_and_int8($1, $2::pg_catalog.int8);
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.&& (
     FUNCTION = mysql.bool_and_int4,
@@ -1539,10 +1288,8 @@ CREATE OPERATOR mysql.&& (
     RIGHTARG = pg_catalog.int4
 );
 
-CREATE OR REPLACE FUNCTION mysql.bool_or_bool(pg_catalog.bool, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS '$libdir/pg_mysql', 'boolOrBool'
-LANGUAGE C IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.bool_or_bool(pg_catalog.bool, pg_catalog.bool) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE AS '$libdir/pg_mysql', 'boolOrBool';
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.bool_or_bool,
     LEFTARG = pg_catalog.bool,
@@ -1550,94 +1297,85 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.anycompatiblenonarray_or_text(pg_catalog.anycompatiblenonarray, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($1 is null) then
-        if ($2 is null) then
-            return null;
-        else
-            if ($2::int8 != 0) then
-                return true;
-            else
-                return null;
-            end if;
-        end if;
-    else
-        if ($2 is null) then
-            if ($1::int8 != 0) then
-                return true;
-            else
-                return null;
-            end if;
-        else
-            return ($1::int8 != 0) || ($2::int8 != 0);
-        end if;
-    end if;
+    IF ($1 IS NULL) THEN
+        IF ($2 IS NULL) THEN
+            RETURN NULL;
+        ELSE
+            IF ($2::int8 != 0) THEN
+                RETURN TRUE;
+            ELSE
+                RETURN NULL;
+            END IF;
+        END IF;
+    ELSE
+        IF ($2 IS NULL) THEN
+            IF ($1::int8 != 0) THEN
+                RETURN TRUE;
+            ELSE
+                RETURN NULL;
+            END IF;
+        ELSE
+            RETURN ($1::int8 != 0) || ($2::int8 != 0);
+        END IF;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.text_or_anycompatiblenonarray(pg_catalog.text, pg_catalog.anycompatiblenonarray)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($1 is null) then
-        if ($2 is null) then
-            return null;
-        else
-            if ($2::int8 != 0) then
-                return true;
-            else
-                return null;
-            end if;
-        end if;
-    else
-        if ($2 is null) then
-            if ($1::int8 != 0) then
-                return true;
-            else
-                return null;
-            end if;
-        else
-            return ($1::int8 != 0) || ($2::int8 != 0);
-        end if;
-    end if;
+    IF ($1 IS NULL) THEN
+        IF ($2 IS NULL) THEN
+            RETURN NULL;
+        ELSE
+            IF ($2::int8 != 0) THEN
+                RETURN TRUE;
+            ELSE
+                RETURN NULL;
+            END IF;
+        END IF;
+    ELSE
+        IF ($2 IS NULL) THEN
+            IF ($1::int8 != 0) THEN
+                RETURN TRUE;
+            ELSE
+                RETURN NULL;
+            END IF;
+        ELSE
+            RETURN ($1::int8 != 0) || ($2::int8 != 0);
+        END IF;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.text_or_text(pg_catalog.text, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($1 is null) then
-        if ($2 is null) then
-            return null;
-        else
-            if ($2::int8 != 0) then
-                return true;
-            else
-                return null;
-            end if;
-        end if;
-    else
-        if ($2 is null) then
-            if ($1::int8 != 0) then
-                return true;
-            else
-                return null;
-            end if;
-        else
-            return ($1::int8 != 0) || ($2::int8 != 0);
-        end if;
-    end if;
+    IF ($1 IS NULL) THEN
+        IF ($2 IS NULL) THEN
+            RETURN NULL;
+        ELSE
+            IF ($2::int8 != 0) THEN
+                RETURN TRUE;
+            ELSE
+                RETURN NULL;
+            END IF;
+        END IF;
+    ELSE
+        IF ($2 IS NULL) THEN
+            IF ($1::int8 != 0) THEN
+                RETURN TRUE;
+            ELSE
+                RETURN NULL;
+            END IF;
+        ELSE
+            RETURN ($1::int8 != 0) || ($2::int8 != 0);
+        END IF;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 CREATE OPERATOR mysql.|| (
     FUNCTION = mysql.text_or_text,
     LEFTARG = pg_catalog.text,
@@ -1657,15 +1395,11 @@ CREATE OPERATOR mysql.|| (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4andtext(pg_catalog.int4, text)
-RETURNS pg_catalog.int4
-AS
-$$
+    RETURNS pg_catalog.int4 LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    return $1 & mysql.convert_text_to_digit_text_for_mysql($2)::integer;
+    RETURN $1 & mysql.convert_text_to_digit_text_for_mysql($2)::integer;
 END;
-$$
-STRICT
-language plpgsql;
+$$;
 
 CREATE OPERATOR mysql.&(
     FUNCTION=mysql.int4andtext,
@@ -1674,40 +1408,34 @@ CREATE OPERATOR mysql.&(
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_or_anynoarray(pg_catalog.text, pg_catalog.anynonarray)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($1 is not null) then
+    IF ($1 IS NOT NULL) THEN
         --return $1 operator(pg_catalog.||) $2;
-        return pg_catalog.concat($1, $2);
-    else
-        if $2::pg_catalog.int8 != 0 then
-            return true;
-        else
-            return null;
-        end if;
-        return 0::pg_catalog.int8 operator(mysql.||) $2::pg_catalog.int8;
-    end if;
+        RETURN pg_catalog.concat($1, $2);
+    ELSE
+        IF $2::pg_catalog.int8 != 0 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN NULL;
+        END IF;
+        RETURN 0::pg_catalog.int8 OPERATOR(mysql.||) $2::pg_catalog.int8;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.anynonarray_or_text(pg_catalog.anynonarray, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($2 is not null) then
+    IF ($2 IS NOT NULL) THEN
         --return $1 operator(pg_catalog.||) $2;
-        return pg_catalog.concat($1, $2);
-    else
-        if $1::pg_catalog.int8 != 0 then
-            return true;
-        else
-            return null;
-        end if;
-    end if;
+        RETURN pg_catalog.concat($1, $2);
+    ELSE
+        IF $1::pg_catalog.int8 != 0 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN NULL;
+        END IF;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;

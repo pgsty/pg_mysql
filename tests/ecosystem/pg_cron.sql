@@ -1,5 +1,5 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 \pset tuples_only on
-create extension pg_cron;
-select 'scheduled', cron.schedule('nightly', '0 3 * * *', 'select 1') > 0;
-select 'jobs', count(*) from cron.job;
+CREATE EXTENSION pg_cron;
+SELECT 'scheduled', cron.schedule('nightly', '0 3 * * *', 'SELECT 1') > 0;
+SELECT 'jobs', count(*) FROM cron.job;

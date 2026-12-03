@@ -3,542 +3,428 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(mysql.smallint)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(mysql.smallint) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, -702584691) = -702584691 then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val int)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val int) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, -702584691) = -702584691 then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(bigint)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(bigint) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, -702584691) = -702584691 then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(mysql.real)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(mysql.real) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, -702584691) = -702584691 then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val numeric)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val numeric) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, -702584691) = -702584691 then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val char)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val char) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, '-702584691') = '-702584691' then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val varchar)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val varchar) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, '-702584691') = '-702584691' then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val text)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val text) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, '-702584691') = '-702584691' then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val date)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val date) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     ---if coalesce(val, '1000-02-01') = '1000-02-01' then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val time)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val time) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, '00:00:00') = '00:00:00' then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val timestamp)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.isnull(val timestamp) RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
     ret int;
 BEGIN
     --if coalesce(val, '1000-02-01 00:00:01') = '1000-02-01 00:00:01' then
-    if $1 is null then
+    IF $1 IS NULL THEN
         ret = 1;
-    else
+    ELSE
         ret = 0;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(mysql.tinyint, mysql.tinyint)
-RETURNS mysql.tinyint
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(mysql.tinyint, mysql.tinyint)
+    RETURNS mysql.tinyint LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(mysql.smallint, mysql.smallint)
-RETURNS mysql.smallint
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(mysql.smallint, mysql.smallint)
+    RETURNS mysql.smallint LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(int, int)
-RETURNS int
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(int, int) RETURNS int LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(bigint, bigint)
-RETURNS bigint
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(bigint, bigint) RETURNS bigint LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(pg_catalog.bool, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(pg_catalog.bool, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(text, text)
-RETURNS text
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(text, text) RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(varchar, varchar)
-RETURNS varchar
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(varchar, varchar) RETURNS varchar LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(char, char)
-RETURNS char
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(char, char) RETURNS char LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(float, float)
-RETURNS float
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(float, float) RETURNS float LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(mysql.double, mysql.double)
-RETURNS mysql.double
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(mysql.double, mysql.double)
+    RETURNS mysql.double LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(numeric, numeric)
-RETURNS numeric
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(numeric, numeric) RETURNS numeric LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(time, time)
-RETURNS time
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(time, time) RETURNS time LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(date, date)
-RETURNS date
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(date, date) RETURNS date LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(timestamp, timestamp)
-RETURNS timestamp
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.ifnull(timestamp, timestamp)
+    RETURNS timestamp LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 pg_catalog.bool, p2 text)
-RETURNS text IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 pg_catalog.bool, p2 text)
+    RETURNS text LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 mysql.smallint, p2 text)
-RETURNS text IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 mysql.smallint, p2 text)
+    RETURNS text LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 int, p2 text)
-RETURNS text IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 int, p2 text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 bigint, p2 text)
-RETURNS text IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 bigint, p2 text)
+    RETURNS text LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 numeric, p2 text)
-RETURNS text IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 numeric, p2 text)
+    RETURNS text LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 date, p2 text)
-RETURNS timestamp IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 date, p2 text)
+    RETURNS timestamp LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 time, p2 text)
-RETURNS timestamp IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 time, p2 text)
+    RETURNS timestamp LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 timestamp, p2 text)
-RETURNS timestamp IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 timestamp, p2 text)
+    RETURNS timestamp LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE or replace FUNCTION mysql.ifnull(p1 timestamptz, p2 text)
-RETURNS timestamptz IMMUTABLE AS $$
-SELECT coalesce(p1::text, p2);
-$$ LANGUAGE sql;
+CREATE OR REPLACE FUNCTION mysql.ifnull(p1 timestamptz, p2 text)
+    RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$
+SELECT COALESCE(p1::text, p2);
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.isnull(val json)
-RETURNS integer
-LANGUAGE plpgsql
-AS $function$
+CREATE OR REPLACE FUNCTION mysql.isnull(val json) RETURNS integer LANGUAGE plpgsql AS $$
     DECLARE
     ret int;
 BEGIN
-    if coalesce(val::text) = val::text then
+    IF COALESCE(val::text) = val::text THEN
         ret := 0;
-    else
+    ELSE
         ret := 1;
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.isnull(pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($1 is null) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 IS NULL) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.isnull(pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if ($1 is null) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 IS NULL) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.ifnull(pg_catalog.varchar, pg_catalog.int8)
-RETURNS pg_catalog.varchar
-AS
-$$
+    RETURNS pg_catalog.varchar LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2::pg_catalog.varchar;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2::pg_catalog.varchar;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.ifnull(pg_catalog.int8, pg_catalog.varchar)
-RETURNS pg_catalog.varchar
-AS
-$$
+    RETURNS pg_catalog.varchar LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if $1 is not null then
-        return $1::pg_catalog.varchar;
-    else
-        return $2;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1::pg_catalog.varchar;
+    ELSE
+        RETURN $2;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.ifnull(pg_catalog.text, pg_catalog.int8)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if $1 is not null then
-        return $1;
-    else
-        return $2::pg_catalog.text;
-    end if;
+    IF $1 IS NOT NULL THEN
+        RETURN $1;
+    ELSE
+        RETURN $2::pg_catalog.text;
+    END IF;
 END;
-$$
-immutable language 'plpgsql';
+$$;
 
 SET LOCAL search_path = pg_catalog, mysql, public;
 
@@ -552,8 +438,8 @@ BEGIN
     FOREACH pair SLICE 1 IN ARRAY ARRAY[['bpchar','varchar'],['varchar','bpchar'],
         ['bpchar','text'],['text','bpchar'],['varchar','text'],['text','varchar']]
     LOOP
-        EXECUTE format($f$CREATE FUNCTION mysql.ifnull(%s,%s) RETURNS varchar
-            LANGUAGE sql STABLE PARALLEL RESTRICTED AS 'SELECT coalesce(mysql.concat_one($1)::varchar, mysql.concat_one($2)::varchar)'$f$,pair[1],pair[2]);
+        EXECUTE format($f$CREATE FUNCTION mysql.ifnull(%s, %s) RETURNS varchar LANGUAGE sql STABLE PARALLEL RESTRICTED
+            AS 'SELECT COALESCE(mysql.concat_one($1)::varchar, mysql.concat_one($2)::varchar)'$f$,pair[1],pair[2]);
     END LOOP;
     FOR t IN SELECT DISTINCT pg_catalog.format_type(p.proargtypes[0], NULL)
         FROM pg_catalog.pg_proc p
@@ -564,11 +450,11 @@ BEGIN
         FOREACH pair SLICE 1 IN ARRAY ARRAY[['bpchar','varchar'],['varchar','bpchar'],
             ['bpchar','text'],['text','bpchar'],['varchar','text'],['text','varchar']]
         LOOP
-            EXECUTE format($f$CREATE FUNCTION mysql.if(%s,%s,%s) RETURNS varchar
-                LANGUAGE sql STABLE PARALLEL RESTRICTED AS 'SELECT CASE WHEN mysql.binary_truth($1) THEN mysql.concat_one($2)::varchar ELSE mysql.concat_one($3)::varchar END'$f$,
+            EXECUTE format($f$CREATE FUNCTION mysql.if(%s, %s, %s) RETURNS varchar LANGUAGE sql STABLE PARALLEL RESTRICTED
+                AS 'SELECT CASE WHEN mysql.binary_truth($1) THEN mysql.concat_one($2)::varchar ELSE mysql.concat_one($3)::varchar END'$f$,
                 t,pair[1],pair[2]);
         END LOOP;
-        EXECUTE format($f$CREATE FUNCTION mysql.if(%s,bool,bool) RETURNS bool
-            LANGUAGE sql STABLE PARALLEL RESTRICTED AS 'SELECT CASE WHEN mysql.binary_truth($1) THEN $2 ELSE $3 END'$f$,t);
+        EXECUTE format($f$CREATE FUNCTION mysql.if(%s, bool, bool) RETURNS bool LANGUAGE sql STABLE PARALLEL RESTRICTED
+            AS 'SELECT CASE WHEN mysql.binary_truth($1) THEN $2 ELSE $3 END'$f$,t);
     END LOOP;
 END $conditional_strings$;

@@ -3,7 +3,7 @@
  * mys_utility.c
  *	  ProcessUtility hook: execute MySQL-only ALTER TABLE subcommands.
  *
- * PG_MySQL translates these subcommands into ordinary PostgreSQL
+ * pg_mysql translates these subcommands into ordinary PostgreSQL
  * utility statements at execution time, when the catalog can be consulted
  * (e.g. to find the primary key name for DROP PRIMARY KEY).
  *

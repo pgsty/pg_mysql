@@ -1203,14 +1203,14 @@ other			.
 
 {MysqlUserVariable} {
                         SET_YYLLOC();
-                        /* 去除'@'符号 */
+                        /* Strip the leading @. */
                         yylval->str = pstrdup(yytext + 1);
                         return MysqlUserVariableName;
                     }
 
 {MysSysVar} {
                 SET_YYLLOC();
-                /* 去除'@@'符号 */
+                /* Strip the leading @@. */
                 yylval->str = pstrdup(yytext + 2);
                 return MysSysVarName;
             }

@@ -157,7 +157,7 @@ class Checks:
             self.both('SELECT HEX(@bytes)')
             self.both("PREPARE p FROM 'SELECT HEX(?)'")
             self.both('EXECUTE p USING @bytes')
-            # EXECUTE expressions are supported by PG_MySQL; the result must
+            # EXECUTE expressions are supported by pg_mysql; the result must
             # equal the standard MySQL variable-bound execution above.
             assert self.target.q("EXECUTE p USING CAST('Hello' AS BINARY(5))") == (('48656C6C6F',),)
             self.both('DEALLOCATE PREPARE p')

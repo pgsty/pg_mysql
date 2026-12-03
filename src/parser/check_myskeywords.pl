@@ -138,7 +138,7 @@ line: while (my $S = <$gram>)
 
         if ($arr[$fieldIndexer] eq '%prec')
         {
-            # 跳过优先级设置
+            # Skip precedence declarations.
             $fieldIndexer++;
             next;
         }

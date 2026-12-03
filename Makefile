@@ -45,7 +45,7 @@ EXTENSION = pg_mysql
 SQL_BASELINE = build/sql/pg_mysql--1.0.sql
 DATA_built = $(SQL_BASELINE)
 DOCS = LICENSE COPYRIGHT 3party-legal-notices
-PGFILEDESC = "PG_MySQL - MySQL wire protocol and SQL dialect"
+PGFILEDESC = "pg_mysql - MySQL wire protocol and SQL dialect"
 
 # generated grammar / keyword headers live in the build directory
 PG_CPPFLAGS = -Isrc/parser -I$(srcdir)/src -I$(srcdir)/src/parser \

@@ -1352,7 +1352,7 @@ initSessionSystemVarsLocked(SystemVar *systemVars[], int systemVarsNum)
 	hashctl.keysize = SYSTEM_VAR_NAME_MAX_LEN;
 	hashctl.entrysize = sizeof(SystemVar);
 	hashctl.hcxt = TopMemoryContext;
-	sessionSystemVars = hash_create("PG_MySQL session system variables",
+	sessionSystemVars = hash_create("pg_mysql session system variables",
 									SYSTEM_VAR_MAX_NUM,
 									&hashctl,
 									HASH_ELEM | HASH_STRINGS | HASH_CONTEXT);

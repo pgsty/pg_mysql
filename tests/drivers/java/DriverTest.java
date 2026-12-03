@@ -42,8 +42,8 @@ public class DriverTest {
         };
         for (String[] t : cases) {
             try (Connection c = conn(t[1])) {
-                String ssl = one(c, "select ssl from pg_stat_ssl where pid = pg_backend_pid()");
-                check(t[0] + " ssl=" + ssl, "42".equals(one(c, "select 40 + 2")), "bad result");
+                String ssl = one(c, "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()");
+                check(t[0] + " ssl=" + ssl, "42".equals(one(c, "SELECT 40 + 2")), "bad result");
             } catch (Exception e) {
                 check(t[0], false, e);
             }
@@ -59,12 +59,12 @@ public class DriverTest {
         System.out.println("== server-side prepared statements (useServerPrepStmts=true)");
         try (Connection c = conn("useServerPrepStmts=true&cachePrepStmts=true")) {
             Statement s = c.createStatement();
-            s.execute("drop table if exists jps");
-            s.execute("create table jps (id int not null auto_increment primary key, i bigint, " +
+            s.execute("DROP TABLE IF EXISTS jps");
+            s.execute("CREATE TABLE jps (id int NOT NULL AUTO_INCREMENT PRIMARY KEY, i bigint, " +
                       "d double, n decimal(10,3), v varchar(64), t text, dt datetime(6), " +
                       "dd date, b blob, f tinyint)");
             PreparedStatement ins = c.prepareStatement(
-                "insert into jps (i, d, n, v, t, dt, dd, b, f) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO jps (i, d, n, v, t, dt, dd, b, f) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 Statement.RETURN_GENERATED_KEYS);
             ins.setLong(1, 9007199254740993L);
             ins.setDouble(2, 3.25);
@@ -90,7 +90,7 @@ public class DriverTest {
             check("insert nulls (re-execute)", ins.executeUpdate() == 1, "");
 
             PreparedStatement sel = c.prepareStatement(
-                "select id, i, d, n, v, t, dt, dd, b, f from jps where id = ?");
+                "SELECT id, i, d, n, v, t, dt, dd, b, f FROM jps WHERE id = ?");
             check("result metadata at prepare", sel.getMetaData() != null &&
                   sel.getMetaData().getColumnCount() == 10, sel.getMetaData());
             sel.setInt(1, 1);
@@ -114,27 +114,27 @@ public class DriverTest {
             rs.getLong(2);
             check("nulls", rs.wasNull() && rs.getString(5) == null && rs.getTimestamp(7) == null, "");
 
-            PreparedStatement inj = c.prepareStatement("select count(*) from jps where v = ?");
+            PreparedStatement inj = c.prepareStatement("SELECT count(*) FROM jps WHERE v = ?");
             inj.setString(1, "' or '1'='1");
             rs = inj.executeQuery();
             check("no injection through parameters", rs.next() && rs.getInt(1) == 0, rs.getInt(1));
 
-            PreparedStatement batch = c.prepareStatement("insert into jps (i, v) values (?, ?)");
+            PreparedStatement batch = c.prepareStatement("INSERT INTO jps (i, v) VALUES (?, ?)");
             for (int k = 0; k < 5; k++) {
                 batch.setInt(1, k);
                 batch.setString(2, "b" + k);
                 batch.addBatch();
             }
             int[] counts = batch.executeBatch();
-            check("batch", counts.length == 5 && one(c, "select count(*) from jps where v like 'b%'").equals("5"),
+            check("batch", counts.length == 5 && one(c, "SELECT count(*) FROM jps WHERE v LIKE 'b%'").equals("5"),
                   Arrays.toString(counts));
 
-            PreparedStatement upd = c.prepareStatement("update jps set i = i + ? where v like ?");
+            PreparedStatement upd = c.prepareStatement("UPDATE jps SET i = i + ? WHERE v LIKE ?");
             upd.setInt(1, 10);
             upd.setString(2, "b%");
             check("update count", upd.executeUpdate() == 5, "");
 
-            PreparedStatement err = c.prepareStatement("insert into jps (id) values (?)");
+            PreparedStatement err = c.prepareStatement("INSERT INTO jps (id) VALUES (?)");
             err.setInt(1, 1);
             try {
                 err.executeUpdate();
@@ -142,8 +142,8 @@ public class DriverTest {
             } catch (SQLException e) {
                 check("duplicate key error (" + e.getErrorCode() + ")", e.getErrorCode() == 1062, e);
             }
-            check("connection usable after error", "1".equals(one(c, "select 1")), "");
-            s.execute("drop table jps");
+            check("connection usable after error", "1".equals(one(c, "SELECT 1")), "");
+            s.execute("DROP TABLE jps");
         }
     }
 
@@ -151,22 +151,22 @@ public class DriverTest {
         System.out.println("== setAutoCommit(false)");
         try (Connection c = conn(""); Connection other = conn("")) {
             Statement s = c.createStatement();
-            s.execute("drop table if exists jtx");
-            s.execute("create table jtx (id int primary key)");
+            s.execute("DROP TABLE IF EXISTS jtx");
+            s.execute("CREATE TABLE jtx (id int PRIMARY KEY)");
             c.setAutoCommit(false);
-            s.execute("insert into jtx values (1)");
+            s.execute("INSERT INTO jtx VALUES (1)");
             check("uncommitted row invisible to others",
-                  "0".equals(one(other, "select count(*) from jtx")), "");
+                  "0".equals(one(other, "SELECT count(*) FROM jtx")), "");
             c.rollback();
-            check("rollback", "0".equals(one(c, "select count(*) from jtx")), "");
-            s.execute("insert into jtx values (2)");
+            check("rollback", "0".equals(one(c, "SELECT count(*) FROM jtx")), "");
+            s.execute("INSERT INTO jtx VALUES (2)");
             c.commit();
-            check("commit", "1".equals(one(other, "select count(*) from jtx")), "");
-            s.execute("insert into jtx values (3)");
+            check("commit", "1".equals(one(other, "SELECT count(*) FROM jtx")), "");
+            s.execute("INSERT INTO jtx VALUES (3)");
             c.setAutoCommit(true);
             check("setAutoCommit(true) commits",
-                  "2".equals(one(other, "select count(*) from jtx")), "");
-            s.execute("drop table jtx");
+                  "2".equals(one(other, "SELECT count(*) FROM jtx")), "");
+            s.execute("DROP TABLE jtx");
         }
     }
 

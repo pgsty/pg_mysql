@@ -47,9 +47,9 @@ fi
 su $OSUSER -c "$BIN/pg_ctl -D $DATA -l $DATA/../$(basename $DATA).log -w restart" >/dev/null 2>&1 || \
   su $OSUSER -c "$BIN/pg_ctl -D $DATA -l $DATA/../$(basename $DATA).log -w start" >/dev/null
 P="$BIN/psql -h /tmp -p $PGPORT -U postgres -qAt -v ON_ERROR_STOP=1"
-su $OSUSER -c "$P -c \"select 1 from pg_roles where rolname = 'dbuser_mysql'\"" | grep -q 1 || \
-  su $OSUSER -c "$P -c \"create role dbuser_mysql login superuser password 'Mysql.123'\""
+su $OSUSER -c "$P -c \"SELECT 1 FROM pg_roles WHERE rolname = 'dbuser_mysql'\"" | grep -q 1 || \
+  su $OSUSER -c "$P -c \"CREATE ROLE dbuser_mysql LOGIN SUPERUSER PASSWORD 'Mysql.123'\""
 # Initialize explicitly for a test fixture; ordinary PG startup creates no SQL objects.
-su $OSUSER -c "$P -c 'create extension if not exists pg_mysql cascade'"
-su $OSUSER -c "$P -c 'create schema if not exists test authorization dbuser_mysql'"
+su $OSUSER -c "$P -c 'CREATE EXTENSION IF NOT EXISTS pg_mysql CASCADE'"
+su $OSUSER -c "$P -c 'CREATE SCHEMA IF NOT EXISTS test AUTHORIZATION dbuser_mysql'"
 echo "instance ready: $DATA  pg=$PGPORT  mysql=$MYPORT  ($($BIN/postgres --version))"

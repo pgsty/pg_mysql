@@ -55,7 +55,7 @@ try:
             '-d', 'postgres', '-v', 'ON_ERROR_STOP=1']
     libname = str(module).replace("'", "''")
     run(psql + ['-c', "CREATE SCHEMA mysql; CREATE FUNCTION mysql.prefix_test_available(oid) RETURNS text "
-                     f"AS '{libname}', 'mys_prefix_test_available' LANGUAGE C STRICT"], stdout=subprocess.DEVNULL)
+                     f"LANGUAGE C STRICT AS '{libname}', 'mys_prefix_test_available'"], stdout=subprocess.DEVNULL)
     observer = subprocess.Popen([str(a) for a in psql + ['-Atq']], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, text=True)
     def observed(typ='text'):
@@ -69,10 +69,10 @@ try:
     sql += (root / 'sql/baseline/55-index.sql').read_text()
     sql += """
 CREATE FUNCTION mysql.index_key_parts(oid, OUT seq int4, OUT column_name text, OUT sub_part int4)
-RETURNS SETOF record AS '$libdir/pg_mysql', 'mys_index_key_parts19' LANGUAGE C STABLE STRICT;
+    RETURNS SETOF record LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_index_key_parts19';
+CREATE FUNCTION mysql.prefix_test_ddl(text) RETURNS void LANGUAGE C STRICT AS '$libdir/pg_mysql', 'mys_prefix_test_ddl';
+CREATE FUNCTION mysql.prefix_test_text(bytea) RETURNS text LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'mys_prefix_test_text';
 """
-    sql += "\nCREATE FUNCTION mysql.prefix_test_ddl(text) RETURNS void AS '$libdir/pg_mysql', 'mys_prefix_test_ddl' LANGUAGE C STRICT;\n"
-    sql += "\nCREATE FUNCTION mysql.prefix_test_text(bytea) RETURNS text AS '$libdir/pg_mysql', 'mys_prefix_test_text' LANGUAGE C STRICT IMMUTABLE;\n"
     sql = sql.replace('$libdir/pg_mysql', str(module).replace("'", "''"))
     install = build / 'install.sql'
     install.write_text(sql)

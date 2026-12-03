@@ -3,7 +3,7 @@
 BEGIN;
 CREATE SCHEMA collation_control;
 CREATE COLLATION collation_control.utf8mb4_bin
-    (provider=icu, locale='und', deterministic=false);
+    (PROVIDER=icu, LOCALE='und', DETERMINISTIC=FALSE);
 CREATE TABLE collation_control.sample (
     general text COLLATE mysql.utf8mb4_general_ci UNIQUE,
     binary_value text COLLATE mysql.utf8mb4_bin UNIQUE);
@@ -25,7 +25,7 @@ BEGIN
         RAISE EXCEPTION 'incorrect comparator version';
     END IF;
     FOR item IN SELECT indexrelid FROM pg_index WHERE indrelid='collation_control.sample'::regclass LOOP
-        PERFORM bt_index_check(item.indexrelid, true, true);
+        PERFORM bt_index_check(item.indexrelid, TRUE, TRUE);
     END LOOP;
     BEGIN
         ALTER COLLATION mysql.utf8mb4_bin RENAME TO renamed_binary;

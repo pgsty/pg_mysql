@@ -44,21 +44,27 @@ static const char *const gen_c_implementations[] = {
 /* Exact SQL sources shipped by pg_mysql; their resolved bodies are checked
  * recursively as well.  No arbitrary SQL UDF becomes trusted via IMMUTABLE. */
 static const char *const gen_sql_bodies[] = {
-	"SELECT $1", "SELECT $2", "SELECT coalesce($1, $2)",
-	"SELECT coalesce(mysql.concat_one($1)::varchar, mysql.concat_one($2)::varchar)",
+	"SELECT $1", "SELECT $2", "SELECT COALESCE($1, $2)",
+	"SELECT COALESCE(mysql.concat_one($1)::varchar, mysql.concat_one($2)::varchar)",
 	"SELECT CASE WHEN mysql.binary_truth($1) THEN mysql.concat_one($2)::varchar ELSE mysql.concat_one($3)::varchar END",
 	"SELECT CASE WHEN mysql.binary_truth($1) THEN $2 ELSE $3 END",
-	"\nSELECT coalesce(p1::text, p2);\n",
+	"\nSELECT COALESCE(p1::text, p2);\n",
 	"SELECT trunc(mysql.mys_div_numeric($1, $2))::int8",
 	"SELECT mysql.int_div(mysql.hexlit_numeric($1), $2)",
 	"SELECT mysql.int_div($1, mysql.hexlit_numeric($2))",
 	"SELECT mysql.int_div(mysql.hexlit_numeric($1), mysql.hexlit_numeric($2))",
 	"SELECT mysql.mys_div_int8($1, $2)",
-	"\n    SELECT mysql.DATE_FORMAT($1::timestamp without time zone, $2)\n",
-	"\n  SELECT (_calc_week(DATE($1), _week_mode($2)))[1];\n",
+	"\n    SELECT mysql.date_format($1::timestamp without time zone, $2)\n",
+	"\n  SELECT (_calc_week(date($1), _week_mode($2)))[1];\n",
 	"\n  SELECT week($1, 0);\n",
 	"\n  SELECT (_calc_week($1::date, _week_mode($2)))[1];\n",
 	"\n  SELECT mysql.week($1, 0);\n",
+	/* Exact spellings in previously installed pg_mysql 1.0 catalogs. */
+	"SELECT coalesce($1, $2)",
+	"SELECT coalesce(mysql.concat_one($1)::varchar, mysql.concat_one($2)::varchar)",
+	"\nSELECT coalesce(p1::text, p2);\n",
+	"\n    SELECT mysql.DATE_FORMAT($1::timestamp without time zone, $2)\n",
+	"\n  SELECT (_calc_week(DATE($1), _week_mode($2)))[1];\n",
 	NULL
 };
 
@@ -155,15 +161,22 @@ static bool
 gen_plpgsql_body(const char *name, const char *src)
 {
 	static const struct { const char *name; const char *hash; } approved[] = {
+		{"ifnull", "c3e3260ae08ce347a537b84a932cbd9d3b82d44c14b5fbdd3f0666395bad2ac3"},
+		{"ifnull", "5158fb3ba2eb52286ef6ada3c1f172d22562fefa20da6b7820fcaef6db005e87"},
+		{"ifnull", "3c5d96cf05026b4922108f2ff28e8541e458edae585420a9d67315945502408f"},
+		{"ifnull", "282a3a7e1aa406b019ba8cc5864ae4413d369ab2ade5e8a5d91a6c44e4cfb094"},
+		{"date_format", "8f397e381a3cef44b3a4ab090cbe29efe8dd8bd1743e98088a4332272a16b6ad"},
+		{"_calc_week", "2cc2c980eaf4391ba724cbbc2f3d3a706414c44406c29008c0b710de22ce9a2d"},
+		{"_week_mode", "931981c45eb3b87ae933c20cd7b0d87fb4fdf3681047b679761ae2cf529b6a66"},
+		{"_calc_weekday", "861905ad854edee6c5bdcde381f1660ed1abe64d2c1d4529d7948e9ce299c9b6"},
+		{"_calc_days_in_year", "aa12eb7bcf916d4ef690d5a4f67b707a2d81c95151802dfa51a6713851452ded"},
+		/* Fingerprints of the same routines in earlier pg_mysql 1.0 catalogs. */
 		{"ifnull", "91720b3708b11c7296064904cb25e8a63a3c643e0b051f0f544464fc10a3e903"},
 		{"ifnull", "e990a89156782529fbc3153c6ff16a4ec31ffa8a3f3c3be3a1a401853fe3f013"},
 		{"ifnull", "180e2aaa6fa6db564f41335ee2f16ac4e885908d39e35bb6b8d33ea807805007"},
 		{"ifnull", "6b849830b24f98a79fb6a713228c19e175ddcc3507c07a81a1a17e42f8be9e34"},
 		{"date_format", "388256fa53cc53502cf81bb77328942d5fe889ba1bcab5a54915bff484049b23"},
 		{"_calc_week", "f9264146d2c01a15fe91375b0b90f318ecbea999da0eff945ff838fcb50fb174"},
-		{"_week_mode", "931981c45eb3b87ae933c20cd7b0d87fb4fdf3681047b679761ae2cf529b6a66"},
-		{"_calc_weekday", "861905ad854edee6c5bdcde381f1660ed1abe64d2c1d4529d7948e9ce299c9b6"},
-		{"_calc_days_in_year", "aa12eb7bcf916d4ef690d5a4f67b707a2d81c95151802dfa51a6713851452ded"}
 	};
 	for (int i = 0; i < lengthof(approved); i++)
 		if (strcmp(name, approved[i].name) == 0 && gen_body_hash(src, approved[i].hash))

@@ -42,7 +42,7 @@ def main():
         sql(admin, f"CREATE TABLE {SCHEMA}.native(id int PRIMARY KEY, value text)")
         sql(admin, f"INSERT INTO {SCHEMA}.native VALUES(1,'original')")
         sql(admin, f"""CREATE FUNCTION {SCHEMA}.get_existing()
-            RETURNS SETOF {SCHEMA}.native LANGUAGE SQL BEGIN ATOMIC
+            RETURNS SETOF {SCHEMA}.native LANGUAGE sql BEGIN ATOMIC
             INSERT INTO {SCHEMA}.native VALUES(1,'replacement')
             ON CONFLICT(id) DO SELECT FOR UPDATE RETURNING *;
             END""")

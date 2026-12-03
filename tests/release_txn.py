@@ -243,9 +243,9 @@ class Suite:
         schema = self.schema
         self.pg(f"""
 CREATE SEQUENCE {schema}.seq;
-CREATE FUNCTION {schema}.seq_body() RETURNS bigint LANGUAGE SQL VOLATILE
+CREATE FUNCTION {schema}.seq_body() RETURNS bigint LANGUAGE sql VOLATILE
 AS $$ SELECT pg_catalog.nextval('{schema}.seq'::regclass) $$;
-CREATE FUNCTION {schema}.seq_stable() RETURNS bigint LANGUAGE SQL STABLE
+CREATE FUNCTION {schema}.seq_stable() RETURNS bigint LANGUAGE sql STABLE
 AS $$ SELECT pg_catalog.nextval('{schema}.seq'::regclass) $$;
 CREATE FUNCTION {schema}.seq_plpgsql() RETURNS bigint LANGUAGE plpgsql
 AS $$ BEGIN RETURN pg_catalog.nextval('{schema}.seq'::regclass); END $$;

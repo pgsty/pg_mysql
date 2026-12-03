@@ -3,129 +3,80 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
-CREATE OR REPLACE FUNCTION mysql.sleep(in seconds numeric)
-RETURNS varchar
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.sleep(IN seconds numeric) RETURNS varchar LANGUAGE plpgsql AS $$
 DECLARE
     tmp_ret varchar;
 BEGIN
-    tmp_ret = (select pg_sleep(seconds));
-    return '0';
+    tmp_ret = (SELECT pg_sleep(seconds));
+    RETURN '0';
 END
-$$
-language 'plpgsql';
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.uuid()
-RETURNS text
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.uuid() RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-    return gen_random_uuid();
+    RETURN gen_random_uuid();
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 -- MySQL user-level locks (mys_lock.c)
-CREATE OR REPLACE FUNCTION mysql.get_lock(pg_catalog."any", pg_catalog."any")
-RETURNS pg_catalog.int8
-AS '$libdir/pg_mysql', 'mys_get_lock'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.get_lock(pg_catalog."any", pg_catalog."any") RETURNS pg_catalog.int8
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mys_get_lock';
 
-CREATE OR REPLACE FUNCTION mysql.release_lock(pg_catalog."any")
-RETURNS pg_catalog.int8
-AS '$libdir/pg_mysql', 'mys_release_lock'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.release_lock(pg_catalog."any") RETURNS pg_catalog.int8
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mys_release_lock';
 
-CREATE OR REPLACE FUNCTION mysql.is_free_lock(pg_catalog."any")
-RETURNS pg_catalog.int8
-AS '$libdir/pg_mysql', 'mys_is_free_lock'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.is_free_lock(pg_catalog."any") RETURNS pg_catalog.int8
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mys_is_free_lock';
 
-CREATE OR REPLACE FUNCTION mysql.is_used_lock(pg_catalog."any")
-RETURNS pg_catalog.int8
-AS '$libdir/pg_mysql', 'mys_is_used_lock'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.is_used_lock(pg_catalog."any") RETURNS pg_catalog.int8
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mys_is_used_lock';
 
-CREATE OR REPLACE FUNCTION mysql.release_all_locks()
-RETURNS pg_catalog.int8
-AS '$libdir/pg_mysql', 'mys_release_all_locks'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.release_all_locks() RETURNS pg_catalog.int8
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mys_release_all_locks';
 
-create or replace function mysql.user()
-returns pg_catalog.text
-as
-$$
-    select current_user;
-$$
-language sql;
+CREATE OR REPLACE FUNCTION mysql.user() RETURNS pg_catalog.text LANGUAGE sql AS $$
+    SELECT CURRENT_USER;
+$$;
 
-create or replace function mysql.database()
-returns pg_catalog.text
-as '$libdir/pg_mysql', 'mys_database'
-language c stable;
+CREATE OR REPLACE FUNCTION mysql.database() RETURNS pg_catalog.text
+    LANGUAGE C STABLE AS '$libdir/pg_mysql', 'mys_database';
 
-create or replace function mysql.schema()
-returns pg_catalog.text
-as '$libdir/pg_mysql', 'mys_database'
-language c stable;
+CREATE OR REPLACE FUNCTION mysql.schema() RETURNS pg_catalog.text
+    LANGUAGE C STABLE AS '$libdir/pg_mysql', 'mys_database';
 
-CREATE OR REPLACE FUNCTION mysql.version()
-RETURNS pg_catalog.text
-AS '$libdir/pg_mysql', 'mysVersion'
-LANGUAGE C STRICT STABLE;
+CREATE OR REPLACE FUNCTION mysql.version() RETURNS pg_catalog.text
+    LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mysVersion';
 
-create or replace function mysql.set_user_var(variable_name varchar(64),
-                                              variable_value pg_catalog.anycompatible)
-returns void
-as '$libdir/pg_mysql', 'mysSetUserVar'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.set_user_var(variable_name varchar(64),
+                                              variable_value pg_catalog.anycompatible) RETURNS void
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mysSetUserVar';
 
-create or replace function mysql.set_user_var_in_expr(variable_name varchar(64),
+CREATE OR REPLACE FUNCTION mysql.set_user_var_in_expr(variable_name varchar(64),
                                                       variable_value pg_catalog.anycompatible)
-returns pg_catalog.bytea
-as '$libdir/pg_mysql', 'mysSetUserVarInExpr'
-LANGUAGE C VOLATILE;
+    RETURNS pg_catalog.bytea LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'mysSetUserVarInExpr';
 
-create or replace function mysql.get_user_var(variable_name varchar(64))
-returns pg_catalog.bytea
-as '$libdir/pg_mysql', 'mysGetUserVarValue'
-LANGUAGE C STRICT VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.get_user_var(variable_name varchar(64)) RETURNS pg_catalog.bytea
+    LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'mysGetUserVarValue';
 
-create or replace function mysql.clear_user_variables()
-returns void
-as '$libdir/pg_mysql', 'mysClearUserVariables'
-LANGUAGE C STRICT VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.clear_user_variables() RETURNS void
+    LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'mysClearUserVariables';
 
-CREATE OR REPLACE FUNCTION mysql.row_count()
-RETURNS int8
-AS '$libdir/pg_mysql', 'rowCount'
-LANGUAGE C STRICT VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.row_count() RETURNS int8 LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'rowCount';
 
-CREATE OR REPLACE FUNCTION mysql.found_rows()
-RETURNS int8
-AS '$libdir/pg_mysql', 'mysFoundRows'
-LANGUAGE C STRICT VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.found_rows() RETURNS int8
+    LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'mysFoundRows';
 
-CREATE OR REPLACE FUNCTION mysql.last_insert_id()
-RETURNS pg_catalog.int8
-AS '$libdir/pg_mysql', 'mysLastInsertId'
-LANGUAGE C STRICT VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.last_insert_id() RETURNS pg_catalog.int8
+    LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'mysLastInsertId';
 
-CREATE OR REPLACE FUNCTION mysql.uuid_short()
-RETURNS pg_catalog.text
-AS '$libdir/pg_mysql', 'uuidShort'
-LANGUAGE C VOLATILE;
+CREATE OR REPLACE FUNCTION mysql.uuid_short() RETURNS pg_catalog.text
+    LANGUAGE C VOLATILE AS '$libdir/pg_mysql', 'uuidShort';
 
-CREATE OR REPLACE FUNCTION mysql.current_user()
-RETURNS text
-AS '$libdir/pg_mysql', 'getCurrentUser'
-LANGUAGE C STRICT STABLE PARALLEL RESTRICTED;
+CREATE OR REPLACE FUNCTION mysql.current_user() RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'getCurrentUser';
 
-CREATE OR REPLACE FUNCTION mysql.session_user()
-RETURNS text
-AS '$libdir/pg_mysql', 'getSessionUser'
-LANGUAGE C STRICT STABLE PARALLEL RESTRICTED;
+CREATE OR REPLACE FUNCTION mysql.session_user() RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'getSessionUser';
 
 CREATE OR REPLACE FUNCTION mysql.connection_id() RETURNS bigint
     LANGUAGE sql STABLE PARALLEL RESTRICTED AS $$ SELECT pg_catalog.pg_backend_pid()::bigint $$;
@@ -134,6 +85,5 @@ CREATE OR REPLACE FUNCTION mysql.connection_id() RETURNS bigint
 -- with FLUSH PRIVILEGES; entries also expire by themselves whenever the
 -- role's password verifier changes.
 CREATE FUNCTION mysql.flush_auth_cache() RETURNS bigint
-    AS '$libdir/pg_mysql', 'mys_flush_auth_cache'
-    LANGUAGE C VOLATILE STRICT;
+    LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'mys_flush_auth_cache';
 REVOKE ALL ON FUNCTION mysql.flush_auth_cache() FROM PUBLIC;

@@ -1,8 +1,8 @@
 --------------
-show engine innodb status
+SHOW ENGINE innodb STATUS
 --------------
 
-ERROR 1235 (0A000) at line 15: PG_MySQL does not support SHOW ENGINE innodb STATUS
+ERROR 1235 (0A000) at line 15: pg_mysql does not support SHOW ENGINE innodb STATUS
 +---------+---------------+--------------------+--------+
 | charset | description   | default collation  | maxlen |
 +---------+---------------+--------------------+--------+
@@ -85,7 +85,7 @@ ERROR 1235 (0A000) at line 15: PG_MySQL does not support SHOW ENGINE innodb STAT
 |  11 |    5 |
 +-----+------+
 --------------
-insert into am(v) values (6)
+INSERT INTO am(v) VALUES (6)
 --------------
 
 ERROR 1048 (23502) at line 84: null value in column "id2" of relation "am" violates not-null constraint

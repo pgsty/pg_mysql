@@ -1,4 +1,4 @@
-# PG_MySQL
+# pg_mysql
 
 `pg_mysql` brings the MySQL wire protocol and SQL dialect to PostgreSQL 19.0
 with the MySQL protocol hooks in mimus.
@@ -69,6 +69,16 @@ its layer: types and casts, operators, functions, the binary string and prefix i
 subsystems, SHOW helpers, metadata tables, data, views and grants. For example,
 `show_create_table_impl()` lives in [60-show.sql](sql/baseline/60-show.sql).
 Every file sets its own `search_path`. The [manifest](sql/manifest.mk) lists the files in execution order.
+
+Write comments in English, SQL and PL/pgSQL keywords in uppercase, and type names in
+lowercase. In function definitions, put `RETURNS` first, then `LANGUAGE`, volatility,
+null handling, parallel safety, any other options, and finally the body. Follow the
+same order in dynamic `CREATE FUNCTION` statements. Keep short definitions inline.
+Wrap longer ones where the signature or body reads naturally across lines.
+
+The generated-column policy matches selected function bodies by exact text or SHA-256.
+When editing those bodies, keep the entries for existing installations and add the
+reviewed spellings to [mys_generated_policy.h](src/mys_generated_policy.h).
 
 `make sql` concatenates the fragments into `build/sql/pg_mysql--1.0.sql`.
 The default build generates the same file and `make install` installs it
@@ -363,7 +373,7 @@ explicit product choice.
   settings. A later reader's sql_mode does not recompute existing values. Row-only deterministic
   expressions retain their values; expressions affected by session settings need migration review.
   This trades additional storage/write work for avoiding repeated read-time calculation. A VIRTUAL
-  primary key and a generated expression referencing AUTO_INCREMENT are supported by PG_MySQL;
+  primary key and a generated expression referencing AUTO_INCREMENT are supported by pg_mysql;
   MySQL 5.7 rejects those declarations. They are not part of the MySQL dump round-trip guarantee.
   Generated expressions and views using PostgreSQL-only syntax likewise need conversion before
   replay on MySQL.

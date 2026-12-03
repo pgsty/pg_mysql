@@ -1,7 +1,7 @@
 -- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
 -- Portions Copyright (c) 2019-2026, Halo Tech Co.,Ltd.
 --
--- PG_MySQL 1.0: MySQL compatibility extension for mimus
+-- pg_mysql 1.0: MySQL compatibility extension for mimus
 \echo Use "CREATE EXTENSION pg_mysql" to load this file. \quit
 
 CREATE SCHEMA IF NOT EXISTS mysql;
@@ -10,7 +10,7 @@ CREATE SCHEMA IF NOT EXISTS mysql;
 SET LOCAL search_path = mysql, pg_catalog, public;
 
 -- pg_mysql has forward references between SQL functions (as in a pg_dump)
-SET LOCAL check_function_bodies = off;
+SET LOCAL check_function_bodies = OFF;
 
 GRANT USAGE ON SCHEMA mysql TO PUBLIC;
 

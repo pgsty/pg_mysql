@@ -7,17 +7,17 @@ DECLARE
 BEGIN
     FOREACH n IN ARRAY ARRAY['binary_n','varbinary_n'] LOOP
         EXECUTE format('CREATE TYPE mysql.%I',n);
-        EXECUTE format('CREATE FUNCTION mysql.%I(cstring) RETURNS mysql.%I AS ''byteain'' LANGUAGE internal IMMUTABLE STRICT',n||'_in',n);
-        EXECUTE format('CREATE FUNCTION mysql.%I(mysql.%I) RETURNS cstring AS ''byteaout'' LANGUAGE internal IMMUTABLE STRICT',n||'_out',n);
+        EXECUTE format('CREATE FUNCTION mysql.%I(cstring) RETURNS mysql.%I LANGUAGE internal IMMUTABLE STRICT AS ''byteain''',n||'_in',n);
+        EXECUTE format('CREATE FUNCTION mysql.%I(mysql.%I) RETURNS cstring LANGUAGE internal IMMUTABLE STRICT AS ''byteaout''',n||'_out',n);
         EXECUTE format('CREATE TYPE mysql.%I(INPUT=mysql.%I,OUTPUT=mysql.%I,INTERNALLENGTH=variable,ALIGNMENT=int4,STORAGE=extended,COLLATABLE=%s)',
             n,n||'_in',n||'_out','false');
         EXECUTE format('CREATE CAST (bytea AS mysql.%I) WITHOUT FUNCTION AS ASSIGNMENT',n);
         EXECUTE format('CREATE CAST (mysql.%I AS bytea) WITHOUT FUNCTION AS ASSIGNMENT',n);
         cmp := 'byteacmp';
-        EXECUTE format('CREATE FUNCTION mysql.%I(mysql.%I,mysql.%I) RETURNS int4 AS %L LANGUAGE internal IMMUTABLE STRICT',n||'_cmp',n,n,cmp);
+        EXECUTE format('CREATE FUNCTION mysql.%I(mysql.%I, mysql.%I) RETURNS int4 LANGUAGE internal IMMUTABLE STRICT AS %L',n||'_cmp',n,n,cmp);
         FOREACH pair SLICE 1 IN ARRAY ARRAY[['lt','<'],['le','<='],['eq','='],['ge','>='],['gt','>']] LOOP
             suffix := pair[1]; operation := pair[2];
-            EXECUTE format('CREATE FUNCTION mysql.%I(mysql.%I,mysql.%I) RETURNS bool LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS %L',
+            EXECUTE format('CREATE FUNCTION mysql.%I(mysql.%I, mysql.%I) RETURNS bool LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog AS %L',
                 n||'_'||suffix,n,n,format('SELECT mysql.%I($1,$2) %s 0',n||'_cmp',operation));
             EXECUTE format('CREATE OPERATOR mysql.%s (LEFTARG=mysql.%I,RIGHTARG=mysql.%I,FUNCTION=mysql.%I)',operation,n,n,n||'_'||suffix);
         END LOOP;

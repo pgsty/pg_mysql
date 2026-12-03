@@ -35,7 +35,7 @@ for tool in mysql mysqlslap python3; do
  if ! command -v "$tool" >/dev/null; then record SKIP "dependency-$tool"; fi
 done
 if [ "$skipped" -gt 0 ]; then echo "INCOMPLETE: required tools missing; logs=$LOG_DIR"; exit 2; fi
-if ! "${PSQL[@]}" -c 'drop schema if exists test cascade' -c 'create schema test authorization dbuser_mysql' > "$LOG_DIR/reset.log" 2>&1; then
+if ! "${PSQL[@]}" -c 'DROP SCHEMA IF EXISTS test CASCADE' -c 'CREATE SCHEMA test AUTHORIZATION dbuser_mysql' > "$LOG_DIR/reset.log" 2>&1; then
  record FAIL reset; cat "$LOG_DIR/reset.log"; exit 1
 fi
 for f in m1_pgsyntax.sql m2_basic.sql m3_ddl.sql m4_more.sql; do
@@ -63,23 +63,23 @@ if python3 -c 'import pymysql, psycopg2' > "$LOG_DIR/ab-dependencies.log" 2>&1; 
  run_case ab-regress env MYSQL_USER="${PGUSER:-postgres}" MYSQL_PASSWORD="${PGPASSWORD:-}" python3 ab_regress.py
 else record SKIP ab-python-dependencies; fi
 if [[ " $SECTIONS " == *" stmt "* ]]; then run_case raw-stmt python3 stmt_raw.py; fi
-run_case flush-auth "${PSQL[@]}" -c 'select mysql.flush_auth_cache()'
+run_case flush-auth "${PSQL[@]}" -c 'SELECT mysql.flush_auth_cache()'
 case "$(mysql --version)" in
  *MariaDB*) tls_opts=(--ssl); plain_opts=(--skip-ssl) ;;
  *) tls_opts=(--ssl-mode=REQUIRED); plain_opts=(--ssl-mode=DISABLED --get-server-public-key) ;;
 esac
 for name in rsa fast tls; do
  opts=("${plain_opts[@]}"); [ "$name" != tls ] || opts=("${tls_opts[@]}")
- if "${M[@]}" "${opts[@]}" test -N -e "select 'ok'" > "$LOG_DIR/auth-$name.log" 2>&1 &&
+ if "${M[@]}" "${opts[@]}" test -N -e "SELECT 'ok'" > "$LOG_DIR/auth-$name.log" 2>&1 &&
     [ "$(cat "$LOG_DIR/auth-$name.log")" = ok ]; then record PASS "auth-$name"
  else record FAIL "auth-$name"; fi
 done
-if MYSQL_PWD=bad mysql -h127.0.0.1 -P"$MYSQL_PORT" -udbuser_mysql test -e 'select 1' > "$LOG_DIR/auth-wrong.log" 2>&1; then
+if MYSQL_PWD=bad mysql -h127.0.0.1 -P"$MYSQL_PORT" -udbuser_mysql test -e 'SELECT 1' > "$LOG_DIR/auth-wrong.log" 2>&1; then
  record FAIL auth-wrong
 elif grep -q 'ERROR 1045' "$LOG_DIR/auth-wrong.log"; then record PASS auth-wrong
 else record FAIL auth-wrong; fi
 run_case mysqlslap mysqlslap -h127.0.0.1 -P"$MYSQL_PORT" -udbuser_mysql --create-schema=test \
- --concurrency=8 --iterations=1 --number-of-queries=800 --query='select 1'
+ --concurrency=8 --iterations=1 --number-of-queries=800 --query='SELECT 1'
 mkdir -p "$DRIVER_DIR"
 if command -v go >/dev/null; then
  if (cd drivers/go && go build -o "$DRIVER_DIR/gotest" .) > "$LOG_DIR/go-build.log" 2>&1; then

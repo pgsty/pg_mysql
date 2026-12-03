@@ -271,8 +271,7 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %}
 
 %pure-parser
-/* 期待的shift/reduce数量，CreateFunctionStmt语句 */
-/* joined_table: */
+/* Expected shift/reduce conflicts include CreateFunctionStmt and joined_table. */
 %expect 47
 
 %name-prefix="mys_yy"
@@ -891,8 +890,8 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %left		INTERSECT
 
 /*
- * 解决a_expr中使用:=为用户变量赋值的情况
- *      需要COLON_EQUALS为右结合，并且优先级比a_expr中的其他操作符低
+ * User variable assignment (:=) in a_expr associates to the right and
+ * binds less tightly than the other expression operators.
  */
 %right      COLON_EQUALS
 %left		OR
@@ -2476,7 +2475,7 @@ VariableShowStmt:
 			    {
                     ereport(ERROR,
                             (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-                             errmsg("PG_MySQL does not support SHOW ENGINE %s STATUS", $3),
+                             errmsg("pg_mysql does not support SHOW ENGINE %s STATUS", $3),
                              parser_errposition(@1)));
                 }
             | SHOW PLUGINS
@@ -3544,7 +3543,7 @@ DBTableInfoShowStmt:
 desc_describe_explain:
             DESC
             | DESCRIBE
-//            | EXPLAIN     // 语法冲突
+//            | EXPLAIN     // grammar conflict
         ;
 
 col_name_wild_for_desc:
@@ -5809,11 +5808,11 @@ OptTemp:	TEMPORARY					{ $$ = RELPERSISTENCE_TEMP; }
 OptTableElementList:
 			TableElementList
                 {
-                    /* MySQL 5.7.32 InnoDB，最多只支持1017个字段（tinyint型）， */
-                    /* 且字段类型如果是varchar(8)，最多只支持300多个。报错信息如下： */
+                    /* InnoDB in MySQL 5.7.32 accepts up to 1017 TINYINT columns. */
+                    /* With VARCHAR(8), a few hundred columns can reach the row size limit: */
                     /* Row size too large (> 8126). Changing some columns to TEXT or BLOB may help. */
                     /* In current row format, BLOB prefix of 0 bytes is stored inline */
-                    /* TODO: 进一步根据各字段占空间长度总和及系统相关参数设置来做判断。 */
+                    /* TODO: Account for the combined column widths and server settings. */
                     if (1017 < list_length($1))
                     {
                         int columnDefCount;
@@ -6162,7 +6161,7 @@ ColConstraint:
                 }
 		;
 
-/* 用于表的字段ON UPDATE属性 */
+/* Timestamp expression for a column's ON UPDATE clause. */
 now:
             CURRENT_TIMESTAMP
                 {
@@ -6535,8 +6534,8 @@ ConstraintElem:
 					Constraint *n = makeNode(Constraint);
 					n->contype = CONSTR_PRIMARY;
 					n->location = @1;
-                    // MySQL 的主键名固定为 "primary"。在 mimus 中，约束与对应索引同名，
-                    // 而索引名在同一 schema 内必须唯一。
+                    // MySQL exposes the primary key as PRIMARY. In mimus the constraint
+                    // and its index share a name, which must be unique within the schema.
                     // n->conname = pstrdup("primary");
                     n->conname = $3;
                     //n->access_method = $4 != NULL ? $4 : $8;
@@ -6602,8 +6601,7 @@ ConstraintElem:
                     n->deferrable = false;
                     n->initdeferred = false;
 					$$ = (Node *)n;
-                    // 处理索引的注释需要修改几个struct，
-                    // 为了避免修改struct，将索引的注释丢掉。
+                    // The parse nodes have no field for an index comment, so discard it here.
                 }
 			| EXCLUDE access_method_clause '(' ExclusionConstraintList ')'
 				opt_c_include opt_definition OptConsTableSpace OptWhereClause
@@ -6628,7 +6626,7 @@ ConstraintElem:
 			| FOREIGN KEY opt_index_name '(' columnList ')' REFERENCES qualified_name
 				opt_column_list key_match key_actions ConstraintAttributeSpec
 				{
-                    // Mysql创建外键时，会内部创建相关索引，此处的名字是索引名，约束名不是该名字
+                    // MySQL creates a supporting index for the foreign key. This name belongs to the index.
 					Constraint *n = makeNode(Constraint);
 					n->contype = CONSTR_FOREIGN;
 					n->location = @1;
@@ -11293,7 +11291,7 @@ CreateCastStmt: CREATE CAST '(' Typename AS Typename ')'
             //| CREATE CAST '(' BIT_AS_BYTEA ')'
 			//		WITH FUNCTION function_with_argtypes cast_context
 			//	{
-            //        // 为了绕过语法问题（bit 被改写为varbit了），将“bit as bytea”写为“bit_as_bytea”
+            //        // Use bit_as_bytea here because the grammar rewrites bit to varbit.
 			//		CreateCastStmt *n = makeNode(CreateCastStmt);
 			//		n->sourcetype = SystemTypeName("bit");
 			//		n->targettype = SystemTypeName("bytea");
@@ -11685,7 +11683,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_TABLE;
 					n->relation = $3;
-                    // 为了传递新表名的schema
+                    // Keep the target schema with the new table name.
                     n->object = (Node *)$6;
 					n->subname = NULL;
 					n->newname = NULL;
@@ -11697,7 +11695,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_TABLE;
 					n->relation = $3;
-					// 为了传递新表名的schema
+					// Keep the target schema with the new table name.
                     n->object = (Node *)$6;
 					n->subname = NULL;
 					n->newname = NULL;
@@ -11709,7 +11707,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_TABLE;
 					n->relation = $5;
-					// 为了传递新表名的schema
+					// Keep the target schema with the new table name.
 					n->object = (Node *)$8;
 					n->subname = NULL;
 					n->newname = NULL;
@@ -11721,7 +11719,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_TABLE;
 					n->relation = $5;
-					// 为了传递新表名的schema
+					// Keep the target schema with the new table name.
 					n->object = (Node *)$8;
 					n->subname = NULL;
 					n->newname = NULL;
@@ -11812,7 +11810,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 				{
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_INDEX;
-                    // 传递表的信息
+                    // Pass the table that owns the index.
 					n->relation = $3;
 					n->subname = $6;
 					n->newname = $8;
@@ -11823,7 +11821,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 				{
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_INDEX;
-                    // 传递表的信息
+                    // Pass the table that owns the index.
 					n->relation = $5;
 					n->subname = $8;
 					n->newname = $10;
@@ -12081,7 +12079,7 @@ RenameStmt: ALTER AGGREGATE aggregate_with_argtypes RENAME TO name
 				}
             | RENAME TABLE relation_expr TO relation_expr
 				{
-                    /* MySQL中rename table语句中可以包含修改库， */
+                    /* MySQL RENAME TABLE can move a table to another database. */
 					RenameStmt *n = makeNode(RenameStmt);
 					n->renameType = OBJECT_TABLE;
 					n->relation = $3;
@@ -14950,7 +14948,7 @@ MysUpdateStmt:
             opt_select_limit
 			returning_clause
 				{
-                    // MySQL支持这样的多表update
+                    // MySQL permits multiple target tables in UPDATE.
                     // update ab1 as t1, ab2 as t2 set t1.nm = 'ab1_nm', t2.nm = 'ab2_nm' where t1.id = 2 and t1.id = t2.id;
 					UpdateStmt *n = makeNode(UpdateStmt);
 
@@ -15111,8 +15109,7 @@ MysUpdateStmt:
 			SET set_clause_list_for_mysql
 			where_or_current_clause
 				{
-                    // 暂时只考虑一个join的情况
-                    // TODO: 还要考虑多个join的情况
+                    // This production handles one join. TODO: Support chained joins.
 					UpdateStmt *n = makeNode(UpdateStmt);
 					n->ignoreFailure = $2;
                     //int i;
@@ -15150,7 +15147,7 @@ MysUpdateStmt:
                     //    Node *node = lfirst(lc);
                     //    if ((i % 2) == 1)
                     //    {
-                    //        // 表名部分
+                    //        // Table name
                     //        if (!IsA(node, ResTarget))
                     //        {
                     //            ereport(ERROR,
@@ -15162,7 +15159,7 @@ MysUpdateStmt:
                     //    }
                     //    //else
                     //    //{
-                    //    //    // 别名部分，做多表检查
+                    //    //    // Check the alias for a multi-table update.
                     //    //    if (node != NULL)
                     //    //    {
                     //    //        A_Const *rel;
@@ -17283,8 +17280,8 @@ Numeric:
 				}
 			| REAL opt_type_modifiers opt_field_option
 				{
-                    // TODO: MYSQL根据sql_mode是否有REAL_AS_FLOAT，将REAL视为float或double
-                    //      real(M, D), unsigned怎么处理
+                    // TODO: Map REAL to float or double according to REAL_AS_FLOAT in sql_mode.
+                    // Also handle REAL(M,D) and UNSIGNED.
                     // col_real real, col_realn2 real(8, 2)
                     $$ = makeTypeNameFromNameList(list_make2(makeString("mysql"),
                                                              makeString("real")));
@@ -17292,13 +17289,13 @@ Numeric:
 				}
 			| FLOAT_P opt_float opt_field_option
 				{
-                    // TODO: unsigned怎么处理
+                    // TODO: Handle UNSIGNED.
 					$$ = $2;
 					$$->location = @1;
 				}
 			| DOUBLE_P opt_PRECISION opt_precision opt_field_option
 				{
-                    // TODO: double(M,D), unsigned怎么处理
+                    // TODO: Handle DOUBLE(M,D) and UNSIGNED.
 					// $$ = SystemTypeName("float8");
                     $$ = makeTypeNameFromNameList(list_make2(makeString("mysql"),
                                                              makeString("double")));
@@ -17430,7 +17427,7 @@ MySQLConvertType:
                     $$ = $1;
                 }
             // | IDENT
-            //| DATE    // 直接用DATE会冲突
+            //| DATE    // DATE here causes a grammar conflict
                 /* {
                     if (strncasecmp($1, "date", 4) == 0)
                     {
@@ -17480,7 +17477,7 @@ opt_float:	'(' Iconst ')'
 				}
             | '(' Iconst ',' Iconst ')'
                 {
-                    // TOTO: float(M,D)怎么处理
+                    // TODO: Handle FLOAT(M,D).
 					$$ = SystemTypeName("float4");
                 }
 			| /*EMPTY*/
@@ -17544,7 +17541,7 @@ Blob:
                 $$ = makeTypeNameFromNameList(list_make2(makeString("mysql"),
                                                          makeString("blob")));
             }
-            //暂时不支持这个语法，实用性不强。
+            // LONG VARBINARY is unsupported.
             //| LONG VARBINARY
             //{
             //    $$ = SystemTypeName("bytea");
@@ -17885,25 +17882,25 @@ opt_charset_with_opt_binary:
             //    }
             //| BYTE
             //    {
-            //        // TODO: char, varchar...后跟byte, 需要转化为相应的二进制类型(binary, varbinary)
+            //        // TODO: Map CHAR BYTE to BINARY and VARCHAR BYTE to VARBINARY.
             //        $$ = list_make1(makeString(pstrdup("binary")));
             //        //$$ = list_make1(makeString(pstrdup("byte")));
             //    }
             | character_set charset_name opt_bin_mod
                 {
-                    // TODO: 字符集为$2, opt_bin_mod用于确定是否使用该字符集的二进制排序规则
-                    //      为字符串数据类型指定BINARY字符集($2)，将使字段创建为相应的二进制字符串数据类型(char->binary, varchar->varbinary, text->blob)
+                    // TODO: Use opt_bin_mod to select the binary collation for character set $2.
+                    //      The binary character set maps CHAR, VARCHAR and TEXT to BINARY, VARBINARY and BLOB.
                     $$ = list_make1(makeString($2));
                 }
             //| BINARY
             //    {
-            //        // TODO: BINARY确定使用字符集的二进制排序规则
+            //        // TODO: Select the binary collation for the character set.
             //        $$ = NIL;
             //    }
             //| BINARY character_set charset_name
             //    {
-            //        // TODO: 字符集为$3, BINARY确定使用该字符集的二进制排序规则
-            //        //      为字符串数据类型指定BINARY字符集($3)，将使字段创建为相应的二进制字符串数据类型(char->binary, varchar->varbinary, text->blob)
+            //        // TODO: Select the binary collation for character set $3.
+            //        //      The binary character set maps CHAR, VARCHAR and TEXT to BINARY, VARBINARY and BLOB.
             //        $$ = list_make1(makeString($3));
             //    }
         ;
@@ -18723,7 +18720,7 @@ interval_expr:
                     transferType2Interval->typeName = finalType;
                     transferType2Interval->location = @3;
 
-                    // 暂时没有multiple 与 divisor同时大于0的情况
+                    // At most one of multiple and divisor is positive.
                     if (multiple > 0)
                     {
 						result = (Node *) mys_hexlit_operator(AEXPR_OP, "*", (Node *)transferType2Interval, (Node *)makeIntConst(multiple, -1), -1);
@@ -18818,7 +18815,7 @@ interval_option:
                     {
                         ereport(ERROR,
                                 (errcode(ERRCODE_SYNTAX_ERROR),
-                                 errmsg("不支持的interval unit: %s.", $1),
+                                 errmsg("unsupported interval unit: %s", $1),
                                  parser_errposition(@1)));
                     }
                 }
@@ -18910,7 +18907,7 @@ b_expr:		c_expr
 				  //$$ = (Node *) mys_hexlit_operator(AEXPR_OP, "^", $1, $3, @2);
                   ereport(ERROR,
                           (errcode(ERRCODE_SYNTAX_ERROR),
-                           errmsg("PG_MySQL does not support ^ in this context"),
+                           errmsg("pg_mysql does not support ^ in this context"),
                            parser_errposition(@2)));
                 }
 			| b_expr '<' b_expr
@@ -19740,8 +19737,7 @@ func_expr_common_subexpr:
                     }
                     else
                     {
-                        /* 在二次解析打开的情况下，*/
-                        /* 和MyS一样保持语法错误，报错*/
+                        /* Preserve MySQL's arity error on the second parse.*/
                         v->args = list_make2(NULL, NULL);
                     }
                     v->op = IS_GREATEST;
@@ -19757,8 +19753,7 @@ func_expr_common_subexpr:
                     }
                     else
                     {
-                        /* 在二次解析打开的情况下，*/
-                        /* 和MyS一样保持语法错误，报错*/
+                        /* Preserve MySQL's arity error on the second parse.*/
                         v->args = list_make2(NULL, NULL);
                     }
                     v->op = IS_LEAST;
@@ -20190,7 +20185,7 @@ MathOp:		 '+'									{ $$ = "+"; }
                                                       //$$ = "^";
                                                       ereport(ERROR,
                                                               (errcode(ERRCODE_SYNTAX_ERROR),
-                                                               errmsg("PG_MySQL does not support ^ in this context"),
+                                                               errmsg("pg_mysql does not support ^ in this context"),
                                                                parser_errposition(@1)));
                                                     }
 			| '<'									{ $$ = "<"; }
@@ -20836,7 +20831,7 @@ AexprConst: Iconst
 
                     $$ = (Node *)makeTypeCast($3, t, @3);
                 }
-            // 为 select id 'Ab' 让路（别名前无as，且别名有引号）
+            // Allow a quoted alias without AS, as in SELECT id 'Ab'.
             | TIMESTAMP Sconst
                 {
                     TypeName *t = SystemTypeName("timestamp");
@@ -21075,7 +21070,7 @@ ColId:		IDENT									{ $$ = $1; }
  */
 type_function_name:	IDENT							{ $$ = $1; }
 			| unreserved_keyword					{ $$ = pstrdup($1); }
-			//| type_func_name_keyword				{ $$ = pstrdup($1); }   // 为binary类型让路
+			//| type_func_name_keyword				{ $$ = pstrdup($1); }   // allow BINARY as a type name
 		;
 
 /* Any not-fully-reserved word --- these names can be, eg, role names.
@@ -23232,7 +23227,7 @@ createColumnDef(char *columnName, char *columnType, int typeMod)
 static void 
 rectifyColumnsName(Node *node)
 {
-    /* 将字段名首字母改为大写 */
+    /* Capitalize the first letter of the column name. */
     if (node != NULL)
     {
         check_stack_depth();

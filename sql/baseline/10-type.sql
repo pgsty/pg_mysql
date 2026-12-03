@@ -3,53 +3,53 @@
 
 SET LOCAL search_path = mysql, pg_catalog, public;
 
-create domain mysql.tinyint as pg_catalog.int2 check((-128 <= value) and (VALUE <= 127));
-create domain mysql."tinyint signed" as pg_catalog.int2 check((-128 <= value) and (VALUE <= 127));
-create domain mysql."tinyint unsigned" as pg_catalog.int2 check((0 <= value) and (VALUE <= 255));
-create domain mysql.tinyint1 as pg_catalog.int2 check((-128 <= value) and (VALUE <= 127));
-create domain mysql."tinyint1 signed" as pg_catalog.int2 check((-128 <= value) and (VALUE <= 127));
-create domain mysql."tinyint1 unsigned" as pg_catalog.int2 check((0 <= value) and (VALUE <= 255));
-create domain mysql.smallint as pg_catalog.int2;
-create domain mysql."smallint signed" as pg_catalog.int2;
-create domain mysql."smallint unsigned" as pg_catalog.int4 check((0 <= value) and (VALUE <= 65535));
-create domain mysql.mediumint as pg_catalog.int4 check((-8388608 <= value) and (VALUE <= 8388607));
-create domain mysql."mediumint signed" as pg_catalog.int4 check((-8388608 <= value) and (VALUE <= 8388607));
-create domain mysql."mediumint unsigned" as pg_catalog.int4 check((0 <= VALUE) and (VALUE <= 16777215));
+CREATE DOMAIN mysql.tinyint AS pg_catalog.int2 CHECK ((-128 <= VALUE) AND (VALUE <= 127));
+CREATE DOMAIN mysql."tinyint signed" AS pg_catalog.int2 CHECK ((-128 <= VALUE) AND (VALUE <= 127));
+CREATE DOMAIN mysql."tinyint unsigned" AS pg_catalog.int2 CHECK ((0 <= VALUE) AND (VALUE <= 255));
+CREATE DOMAIN mysql.tinyint1 AS pg_catalog.int2 CHECK ((-128 <= VALUE) AND (VALUE <= 127));
+CREATE DOMAIN mysql."tinyint1 signed" AS pg_catalog.int2 CHECK ((-128 <= VALUE) AND (VALUE <= 127));
+CREATE DOMAIN mysql."tinyint1 unsigned" AS pg_catalog.int2 CHECK ((0 <= VALUE) AND (VALUE <= 255));
+CREATE DOMAIN mysql.smallint AS pg_catalog.int2;
+CREATE DOMAIN mysql."smallint signed" AS pg_catalog.int2;
+CREATE DOMAIN mysql."smallint unsigned" AS pg_catalog.int4 CHECK ((0 <= VALUE) AND (VALUE <= 65535));
+CREATE DOMAIN mysql.mediumint AS pg_catalog.int4 CHECK ((-8388608 <= VALUE) AND (VALUE <= 8388607));
+CREATE DOMAIN mysql."mediumint signed" AS pg_catalog.int4 CHECK ((-8388608 <= VALUE) AND (VALUE <= 8388607));
+CREATE DOMAIN mysql."mediumint unsigned" AS pg_catalog.int4 CHECK ((0 <= VALUE) AND (VALUE <= 16777215));
 
---create domain mysql.int as pg_catalog.int4;
-create domain mysql."int signed" as pg_catalog.int4;
-create domain mysql."int unsigned" as pg_catalog.int8 check((0 <= VALUE) and (VALUE <= 4294967295));
+-- CREATE DOMAIN mysql.int AS pg_catalog.int4;
+CREATE DOMAIN mysql."int signed" AS pg_catalog.int4;
+CREATE DOMAIN mysql."int unsigned" AS pg_catalog.int8 CHECK ((0 <= VALUE) AND (VALUE <= 4294967295));
 
---create domain mysql.bigint as pg_catalog.int8;
-create domain mysql."bigint signed" as pg_catalog.int8;
-create domain mysql."bigint unsigned" as pg_catalog.int8 check(0 <= VALUE);
+-- CREATE DOMAIN mysql.bigint AS pg_catalog.int8;
+CREATE DOMAIN mysql."bigint signed" AS pg_catalog.int8;
+CREATE DOMAIN mysql."bigint unsigned" AS pg_catalog.int8 CHECK (0 <= VALUE);
 
--- create domain mysql.char as pg_catalog.bpchar;
--- create domain mysql.varchar as pg_catalog.varchar;
-create domain mysql.real as pg_catalog.float8;
-create domain mysql.double as pg_catalog.float8;
-create domain mysql.datetime as pg_catalog.timestamp;
+-- CREATE DOMAIN mysql.char AS pg_catalog.bpchar;
+-- CREATE DOMAIN mysql.varchar AS pg_catalog.varchar;
+CREATE DOMAIN mysql.real AS pg_catalog.float8;
+CREATE DOMAIN mysql.double AS pg_catalog.float8;
+CREATE DOMAIN mysql.datetime AS pg_catalog.timestamp;
 
---create domain mysql.tinytext as pg_catalog.text;
---create domain mysql.text as pg_catalog.text;
---create domain mysql."text byte" as pg_catalog.bytea;
---create domain mysql.mediumtext as pg_catalog.text;
---create domain mysql.longtext as pg_catalog.text;
-create domain mysql.binary as pg_catalog.bytea;
-create domain mysql.varbinary as pg_catalog.bytea;
+-- CREATE DOMAIN mysql.tinytext AS pg_catalog.text;
+-- CREATE DOMAIN mysql.text AS pg_catalog.text;
+-- CREATE DOMAIN mysql."text byte" AS pg_catalog.bytea;
+-- CREATE DOMAIN mysql.mediumtext AS pg_catalog.text;
+-- CREATE DOMAIN mysql.longtext AS pg_catalog.text;
+CREATE DOMAIN mysql.binary AS pg_catalog.bytea;
+CREATE DOMAIN mysql.varbinary AS pg_catalog.bytea;
 
---create domain mysql.bit as pg_catalog.bytea;
---create domain mysql.tinyblob as pg_catalog.bytea;
-create domain mysql.blob as pg_catalog.bytea;
+-- CREATE DOMAIN mysql.bit AS pg_catalog.bytea;
+-- CREATE DOMAIN mysql.tinyblob AS pg_catalog.bytea;
+CREATE DOMAIN mysql.blob AS pg_catalog.bytea;
 
---create domain mysql.mediumblob as pg_catalog.bytea;
---create domain mysql.longblob as pg_catalog.bytea;
-create domain mysql.year_ as pg_catalog.int4 check((1901 <= VALUE) and (VALUE <= 2155));
+-- CREATE DOMAIN mysql.mediumblob AS pg_catalog.bytea;
+-- CREATE DOMAIN mysql.longblob AS pg_catalog.bytea;
+CREATE DOMAIN mysql.year_ AS pg_catalog.int4 CHECK ((1901 <= VALUE) AND (VALUE <= 2155));
 
--- 如果OS上的icu是50.*版，则需要使用下面这个方式
--- 如果OS上的icu是60.*版及以上，则使用下面两个方式都可以
-CREATE COLLATION mysql.case_insensitive (provider = icu, locale = '@colStrength=secondary', deterministic = false);
-CREATE COLLATION mysql.ignore_accents (provider = icu, locale = 'und-u-ks-level1-kc-true', deterministic = false);
+-- ICU 50.x uses the legacy locale syntax in case_insensitive.
+-- ICU 60 and later also accept the language tag used by ignore_accents.
+CREATE COLLATION mysql.case_insensitive (PROVIDER = icu, LOCALE = '@colStrength=secondary', DETERMINISTIC = FALSE);
+CREATE COLLATION mysql.ignore_accents (PROVIDER = icu, LOCALE = 'und-u-ks-level1-kc-true', DETERMINISTIC = FALSE);
 
 -- ---------------------------------------------------------------------------
 -- Collations.  mys_rewrite.c maps COLLATE *_ci to mysql.case_insensitive

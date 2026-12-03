@@ -4,19 +4,17 @@
 SET LOCAL search_path = mysql, pg_catalog, public;
 
 CREATE FUNCTION mysql.column_extra(oid, integer) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_column_extra' LANGUAGE C STRICT STABLE;
+    LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_column_extra';
 
 -- A domain guard keeps the original integer type when identity uses its base.
 CREATE FUNCTION mysql.column_domain(oid, integer) RETURNS oid
-    AS '$libdir/pg_mysql', 'mys_column_domain' LANGUAGE C STRICT STABLE;
+    LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_column_domain';
 CREATE FUNCTION mysql.domain_guard(oid, integer) RETURNS oid
-    AS '$libdir/pg_mysql', 'mys_domain_guard_oid' LANGUAGE C STRICT STABLE;
+    LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_domain_guard_oid';
 
 -- MySQL DECIMAL(p,s) of a numeric typmod; DECIMAL(65,30) when MySQL has none.
 CREATE OR REPLACE FUNCTION mysql.decimal_ps(pg_catalog.int4)
-RETURNS pg_catalog.int4[]
-LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog
-AS $$
+    RETURNS pg_catalog.int4[] LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog AS $$
 SELECT CASE WHEN p BETWEEN 1 AND 65 AND s BETWEEN 0 AND 30 AND s <= p
             THEN ARRAY[p, s] ELSE ARRAY[65, 30] END
 FROM (SELECT (($1 - 4) >> 16) & 65535 AS p, ((($1 - 4) & 2047) # 1024) - 1024 AS s) AS t
@@ -24,127 +22,115 @@ $$;
 
 -- the column type; DECIMAL(65,30) comes with a warning (SHOW WARNINGS): values
 -- with more than 35 integer or 30 fractional digits would not survive a replay
-CREATE OR REPLACE FUNCTION mysql.decimal_column_type(pg_catalog.int4)
-RETURNS pg_catalog.text
-AS '$libdir/pg_mysql', 'mys_decimal_column_type'
-LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+CREATE OR REPLACE FUNCTION mysql.decimal_column_type(pg_catalog.int4) RETURNS pg_catalog.text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_decimal_column_type';
 
 -- Bind the formatter's names at installation so catalog scans can inline it.
 SET LOCAL search_path = pg_catalog;
-CREATE FUNCTION mysql.column_type_row(oid, integer) RETURNS TABLE(type_name text)
-LANGUAGE sql STABLE ROWS 1
+CREATE FUNCTION mysql.column_type_row(oid, integer) RETURNS TABLE (type_name text)
+    LANGUAGE sql STABLE ROWS 1
 BEGIN ATOMIC
     SELECT
-    case
-        when ty.typname='tinyint' then 'tinyint'
-        when ty.typname='tinyint signed' then 'tinyint signed'
-        when ty.typname='tinyint unsigned' then 'tinyint unsigned'
-        when ty.typname='smallint' then 'smallint'
-        when ty.typname='smallint signed' then 'smallint signed'
-        when ty.typname='smallint unsigned' then 'smallint unsigned'
-        when ty.typname='mediumint' then 'mediumint'
-        when ty.typname='mediumint signed' then 'mediumint signed'
-        when ty.typname='mediumint unsigned' then 'mediumint unsigned'
-        when ty.typname='int4' then 'int(11)'
-        when ty.typname='int signed' then 'int signed'
-        when ty.typname='int unsigned' then 'int unsigned'
-        when ty.typname='int8' then 'bigint'
-        when ty.typname='bigint signed' then 'bigint signed'
-        when ty.typname='bigint unsigned' then 'bigint unsigned'
-        when ty.typname='varchar' then pg_catalog.concat('varchar', pg_catalog.replace(format_type($1, $2), 'character varying', ''))
-        when ty.typname='bpchar' then pg_catalog.concat('char', pg_catalog.replace(format_type($1, $2), 'character', ''))
-        when ty.typname='text' then 'text'
-        when ty.typname='date' then 'date'
-        when ty.typname in ('time','datetime','timestamp') then pg_catalog.concat(ty.typname,
-            case when $2 <> 0 then pg_catalog.concat('(', case when $2 < 0 then 6 else $2 end, ')') end)
-        when ty.typname in ('tinyint1','tinyint1 signed','tinyint1 unsigned') then replace(ty.typname,'tinyint1','tinyint(1)')
-        when ty.typname='int2' then 'smallint'
-        when ty.typname='bit' then (pg_catalog.concat('bit(', $2, ')'))
-        when ty.typname='varbit' and $2 != -1 then (pg_catalog.concat('bit(', $2, ')'))
-        when ty.typname='varbit' and $2 = -1 then 'bit(1)'
-        when ty.typname='binary_n' then pg_catalog.concat('binary(', $2, ')')
-        when ty.typname='binary' then 'binary'
-        when ty.typname='varbinary_n' then pg_catalog.concat('varbinary(', $2, ')')
-        when ty.typname='varbinary' then 'varbinary'
-        when ty.typname='tinyblob' then 'tinyblob'
-        when ty.typname='blob' then 'blob'
-        when ty.typname='mediumblob' then 'mediumblob'
-        when ty.typname='longblob' then 'longblob'
-        when ty.typname='float8' then 'double'
-        when mysql.left(ty.typname, 5)='float' then 'float'
-        when ty.typname='double' then 'double'
-        when ty.typname='decimal' then 'decimal'
-        when ty.oid='pg_catalog.numeric'::pg_catalog.regtype then mysql.decimal_column_type($2)
-        when ty.typname='real' then 'double'
-        when ty.typname='year_' then 'year'
-        else ty.typname
-    end
+    CASE
+        WHEN ty.typname='tinyint' THEN 'tinyint'
+        WHEN ty.typname='tinyint signed' THEN 'tinyint signed'
+        WHEN ty.typname='tinyint unsigned' THEN 'tinyint unsigned'
+        WHEN ty.typname='smallint' THEN 'smallint'
+        WHEN ty.typname='smallint signed' THEN 'smallint signed'
+        WHEN ty.typname='smallint unsigned' THEN 'smallint unsigned'
+        WHEN ty.typname='mediumint' THEN 'mediumint'
+        WHEN ty.typname='mediumint signed' THEN 'mediumint signed'
+        WHEN ty.typname='mediumint unsigned' THEN 'mediumint unsigned'
+        WHEN ty.typname='int4' THEN 'int(11)'
+        WHEN ty.typname='int signed' THEN 'int signed'
+        WHEN ty.typname='int unsigned' THEN 'int unsigned'
+        WHEN ty.typname='int8' THEN 'bigint'
+        WHEN ty.typname='bigint signed' THEN 'bigint signed'
+        WHEN ty.typname='bigint unsigned' THEN 'bigint unsigned'
+        WHEN ty.typname='varchar' THEN pg_catalog.concat('varchar', pg_catalog.replace(format_type($1, $2), 'character varying', ''))
+        WHEN ty.typname='bpchar' THEN pg_catalog.concat('char', pg_catalog.replace(format_type($1, $2), 'character', ''))
+        WHEN ty.typname='text' THEN 'text'
+        WHEN ty.typname='date' THEN 'date'
+        WHEN ty.typname IN ('time','datetime','timestamp') THEN pg_catalog.concat(ty.typname,
+            CASE WHEN $2 <> 0 THEN pg_catalog.concat('(', CASE WHEN $2 < 0 THEN 6 ELSE $2 END, ')') END)
+        WHEN ty.typname IN ('tinyint1','tinyint1 signed','tinyint1 unsigned') THEN replace(ty.typname,'tinyint1','tinyint(1)')
+        WHEN ty.typname='int2' THEN 'smallint'
+        WHEN ty.typname='bit' THEN (pg_catalog.concat('bit(', $2, ')'))
+        WHEN ty.typname='varbit' AND $2 != -1 THEN (pg_catalog.concat('bit(', $2, ')'))
+        WHEN ty.typname='varbit' AND $2 = -1 THEN 'bit(1)'
+        WHEN ty.typname='binary_n' THEN pg_catalog.concat('binary(', $2, ')')
+        WHEN ty.typname='binary' THEN 'binary'
+        WHEN ty.typname='varbinary_n' THEN pg_catalog.concat('varbinary(', $2, ')')
+        WHEN ty.typname='varbinary' THEN 'varbinary'
+        WHEN ty.typname='tinyblob' THEN 'tinyblob'
+        WHEN ty.typname='blob' THEN 'blob'
+        WHEN ty.typname='mediumblob' THEN 'mediumblob'
+        WHEN ty.typname='longblob' THEN 'longblob'
+        WHEN ty.typname='float8' THEN 'double'
+        WHEN mysql.left(ty.typname, 5)='float' THEN 'float'
+        WHEN ty.typname='double' THEN 'double'
+        WHEN ty.typname='decimal' THEN 'decimal'
+        WHEN ty.oid='pg_catalog.numeric'::pg_catalog.regtype THEN mysql.decimal_column_type($2)
+        WHEN ty.typname='real' THEN 'double'
+        WHEN ty.typname='year_' THEN 'year'
+        ELSE ty.typname
+    END
     FROM pg_catalog.pg_type ty WHERE ty.oid = $1;
 END;
 SET LOCAL search_path = mysql, pg_catalog, public;
 
 CREATE FUNCTION mysql.column_type(oid, integer) RETURNS text
-LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
+    LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
     SELECT type_name FROM mysql.column_type_row($1, $2)
 $$;
 
 -- the MySQL key parts of an index, in order: a column, or a prefix col(n)
 CREATE OR REPLACE FUNCTION mysql.index_key_parts(pg_catalog.oid,
     OUT seq pg_catalog.int4, OUT column_name pg_catalog.text, OUT sub_part pg_catalog.int4)
-RETURNS SETOF record AS '$libdir/pg_mysql', 'mys_index_key_parts19'
-LANGUAGE C STABLE STRICT;
+    RETURNS SETOF record LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_index_key_parts19';
 
 -- the MySQL name of an index: PRIMARY, or its name without a "$<hex>" key suffix
-CREATE OR REPLACE FUNCTION mysql.index_key_name(pg_catalog.oid)
-RETURNS pg_catalog.text
-AS '$libdir/pg_mysql', 'mys_sql_index_key_name'
-LANGUAGE C STABLE STRICT;
+CREATE OR REPLACE FUNCTION mysql.index_key_name(pg_catalog.oid) RETURNS pg_catalog.text
+    LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_sql_index_key_name';
 
 -- the expression of a generated column as MySQL shows it; NULL for another column
-CREATE OR REPLACE FUNCTION mysql.column_generation(pg_catalog.oid, pg_catalog.int4)
-RETURNS pg_catalog.text
-AS '$libdir/pg_mysql', 'mys_column_generation'
-LANGUAGE C STABLE STRICT;
+CREATE OR REPLACE FUNCTION mysql.column_generation(pg_catalog.oid, pg_catalog.int4) RETURNS pg_catalog.text
+    LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_column_generation';
 
 CREATE OR REPLACE FUNCTION mysql.amend_def_val_for_internal(pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql STRICT AS $$
 DECLARE
     ret pg_catalog.text;
     tmp pg_catalog.int4;
 BEGIN
     tmp := 0;
-    tmp := position('nextval' in $1);
-    if 1 = tmp then
+    tmp := POSITION('nextval' IN $1);
+    IF 1 = tmp THEN
         ret = $1;
-    else
+    ELSE
         tmp := 0;
-        tmp := position('::' in $1);
-        if 0 < tmp then
-            ret = substring($1 from 1 for (tmp - 1));
-            if lower(ret) = 'null' then
-                ret = null;
-            end if;
-        else
+        tmp := POSITION('::' IN $1);
+        IF 0 < tmp THEN
+            ret = SUBSTRING($1 FROM 1 FOR (tmp - 1));
+            IF lower(ret) = 'null' THEN
+                ret = NULL;
+            END IF;
+        ELSE
             ret = $1;
-        end if;
-    end if;
-    return ret;
+        END IF;
+    END IF;
+    RETURN ret;
 END
-$$
-strict language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_column_key(pg_catalog.text, pg_catalog.text, pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
-declare
+    RETURNS pg_catalog.text LANGUAGE plpgsql STABLE STRICT AS $$
+DECLARE
     ret pg_catalog.text;
     schemaName pg_catalog.varchar(128);
     tableName pg_catalog.varchar(128);
     columnName pg_catalog.varchar(128);
-    indexs RECORD;
+    indexs record;
     columnIndexNum pg_catalog.int4;
 BEGIN
     schemaName := $1;
@@ -154,55 +140,52 @@ BEGIN
     ret := '';
 
     FOR indexs IN
-        select cl.relname, ind.indrelid, ind.indkey, ind.indnatts,
+        SELECT cl.relname, ind.indrelid, ind.indkey, ind.indnatts,
                 ind.indnkeyatts, ind.indisunique, ind.indisprimary
-            from pg_catalog.pg_class cl, pg_catalog.pg_index ind
-            where (cl.oid = ind.indexrelid) and
-                    (ind.indrelid = (select oid
-                                        from pg_catalog.pg_class
-                                        where (relname = tableName) and
-                                                (relnamespace = (select oid
-                                                                    from pg_catalog.pg_namespace
-                                                                    where nspname = schemaName))))
+            FROM pg_catalog.pg_class cl, pg_catalog.pg_index ind
+            WHERE (cl.oid = ind.indexrelid) AND
+                    (ind.indrelid = (SELECT oid
+                                        FROM pg_catalog.pg_class
+                                        WHERE (relname = tableName) AND
+                                                (relnamespace = (SELECT oid
+                                                                    FROM pg_catalog.pg_namespace
+                                                                    WHERE nspname = schemaName))))
     LOOP
-        select count(*)
-            from pg_catalog.pg_attribute
-            where attrelid = indexs.indrelid
-              and attnum = any(indexs.indkey)
-              and attname = columnName
-            into columnIndexNum;
-        if (1 <= columnIndexNum) then
-            if (indexs.indisprimary = 1) then
+        SELECT count(*)
+            FROM pg_catalog.pg_attribute
+            WHERE attrelid = indexs.indrelid
+              AND attnum = ANY(indexs.indkey)
+              AND attname = columnName
+            INTO columnIndexNum;
+        IF (1 <= columnIndexNum) THEN
+            IF (indexs.indisprimary = 1) THEN
                 ret := 'PRI';
-                exit;
-            else
-                if (indexs.indisunique = 1) then
-                    if (1 = array_length(string_to_array(indexs.indkey::text, ' '), 1)) then
+                EXIT;
+            ELSE
+                IF (indexs.indisunique = 1) THEN
+                    IF (1 = array_length(string_to_array(indexs.indkey::text, ' '), 1)) THEN
                         ret := 'UNI';
-                        exit;
-                    else
+                        EXIT;
+                    ELSE
                         ret := 'MUL';
-                    end if;
-                else
+                    END IF;
+                ELSE
                     ret := 'MUL';
-                end if;
-            end if;
-        end if;
+                END IF;
+            END IF;
+        END IF;
     END LOOP;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-STABLE STRICT LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_proc_def(funcName text,
                                               proallargtypes oid[],
                                               proargmodes "char"[],
                                               proargnames text[],
                                               prosrc text)
-RETURNS text
-AS
-$$
+    RETURNS text LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
     ret text;
     allArgNum int;
@@ -214,86 +197,77 @@ BEGIN
     ret := ret || funcName;
 
     ret := ret || '(';
-    if (proallargtypes is not null) then
+    IF (proallargtypes IS NOT NULL) THEN
         allArgNum := array_length(proallargtypes, 1);
         argIndex := 1;
         LOOP
-            if (1 < argIndex) then
+            IF (1 < argIndex) THEN
                 ret := ret || ',';
-            end if;
+            END IF;
 
-            if (proargmodes[argIndex] = 'i') then
+            IF (proargmodes[argIndex] = 'i') THEN
                 ret := ret || ' IN';
-            else
+            ELSE
                 ret := ret || ' OUT';
-            end if;
+            END IF;
 
             ret := ret || ' ';
-            ret := ret || coalesce(proargnames[argIndex], '');
+            ret := ret || COALESCE(proargnames[argIndex], '');
 
             ret := ret || ' ';
-            ret := ret || proallargtypes[argIndex]::regType::text;
+            ret := ret || proallargtypes[argIndex]::regtype::text;
 
             argIndex := argIndex + 1;
             EXIT WHEN argIndex > allArgNum;
         END LOOP;
-    end if;
+    END IF;
     ret := ret || E')\n';
 
     ret := ret || prosrc;
 
     RETURN ret;
 END
-$$
-IMMUTABLE LANGUAGE PLPGSQL;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_column_extra(pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
-declare
+    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
     ret pg_catalog.text;
 BEGIN
     ret := '';
 
-    if (($1 is not null) and (0 < position('nextval(' in $1))) then
+    IF (($1 IS NOT NULL) AND (0 < POSITION('nextval(' IN $1))) THEN
         ret := "auto_increment";
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-IMMUTABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_seq_in_index(pg_catalog.text, pg_catalog.int2vector)
-RETURNS pg_catalog.int2
-AS
-$$
+    RETURNS pg_catalog.int2 LANGUAGE plpgsql STRICT AS $$
 DECLARE
     items pg_catalog.text[];
     itemsNum int;
 BEGIN
     items := string_to_array($2::text, ' ');
     itemsNum := array_length(items, 1);
-    for i in 1..itemsNum loop
-        if ($1 = items[i]) then
-            return i;
-        end if;
-    end loop;
+    FOR i IN 1..itemsNum LOOP
+        IF ($1 = items[i]) THEN
+            RETURN i;
+        END IF;
+    END LOOP;
 
-    return 0;
+    RETURN 0;
 END
-$$
-strict language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_function(pg_catalog.text, pg_catalog.text)
-RETURNS setof RECORD
-AS
-$$
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 DECLARE
     schName pg_catalog.varchar(128);
     funcName pg_catalog.varchar(128);
-    func RECORD;
+    func record;
     recordNum pg_catalog.int4;
 BEGIN
     schName := $1;
@@ -301,37 +275,34 @@ BEGIN
     recordNum := 0;
 
     FOR func IN
-        select
-            Name,
-            mysql.get_system_session_variable('sql_mode')::varchar(256) as sql_mode,
+        SELECT
+            name,
+            mysql.get_system_session_variable('sql_mode')::varchar(256) AS sql_mode,
             Define,
             Character_set_client,
             Collation_connection,
             Database_Collation
         FROM mys_informa_schema.functions
-        WHERE Db = schName and Name = funcName
+        WHERE Db = schName AND name = funcName
     LOOP
         recordNum := recordNum + 1;
-        return next func;
+        RETURN NEXT func;
     END LOOP;
 
-    if (recordNum = 0) then
-        raise exception 'FUNCTION % does not exist', funcName;
-    end if;
+    IF (recordNum = 0) THEN
+        RAISE EXCEPTION 'FUNCTION % does not exist', funcName;
+    END IF;
 
-    return;
+    RETURN;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_procedure(pg_catalog.text, pg_catalog.text)
-RETURNS setof RECORD
-AS
-$$
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 DECLARE
     schName pg_catalog.varchar(128);
     procName pg_catalog.varchar(128);
-    proc RECORD;
+    proc record;
     recordNum pg_catalog.int4;
 BEGIN
     schName := $1;
@@ -339,28 +310,27 @@ BEGIN
     recordNum := 0;
 
     FOR proc IN
-        select
-            Name,
-            mysql.get_system_session_variable('sql_mode')::varchar(256) as sql_mode,
+        SELECT
+            name,
+            mysql.get_system_session_variable('sql_mode')::varchar(256) AS sql_mode,
             Define,
             Character_set_client,
             Collation_connection,
             Database_Collation
         FROM mys_informa_schema.procedures
-        WHERE Db = schName and Name = procName
+        WHERE Db = schName AND name = procName
     LOOP
         recordNum := recordNum + 1;
-        return next proc;
+        RETURN NEXT proc;
     END LOOP;
 
-    if (recordNum = 0) then
-        raise exception 'PROCEDURE % does not exist', procName;
-    end if;
+    IF (recordNum = 0) THEN
+        RAISE EXCEPTION 'PROCEDURE % does not exist', procName;
+    END IF;
 
-    return;
+    RETURN;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_proc_def(procName pg_catalog.text,
                                                 procOwner pg_catalog.text,
@@ -369,9 +339,7 @@ CREATE OR REPLACE FUNCTION mysql.get_proc_def(procName pg_catalog.text,
                                                 proargmodes "char"[],
                                                 proargnames pg_catalog.text[],
                                                 prosrc pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
     ret pg_catalog.text;
     allArgNum pg_catalog.int4;
@@ -383,41 +351,41 @@ BEGIN
     ret := pg_catalog.concat(ret, '`@`%` PROCEDURE `');
     ret := pg_catalog.concat(ret, replace(procName, '`', '``'));
     ret := pg_catalog.concat(ret, '`(');
-    if (proallargtypes is not null) then
+    IF (proallargtypes IS NOT NULL) THEN
         allArgNum := array_length(proallargtypes, 1);
         argIndex := 1;
         LOOP
-            if (1 < argIndex) then
+            IF (1 < argIndex) THEN
                 ret := pg_catalog.concat(ret, ', ');
-            end if;
+            END IF;
 
-            if (proargmodes[argIndex] = 'i') then
+            IF (proargmodes[argIndex] = 'i') THEN
                 ret := pg_catalog.concat(ret, 'IN');
-            elsif (proargmodes[argIndex] = 'b') then
+            ELSIF (proargmodes[argIndex] = 'b') THEN
                 ret := pg_catalog.concat(ret, 'INOUT');
-            else
+            ELSE
                 ret := pg_catalog.concat(ret, 'OUT');
-            end if;
+            END IF;
 
             ret := pg_catalog.concat(ret, ' ');
             ret := pg_catalog.concat(ret, proargnames[argIndex]);
 
             ret := pg_catalog.concat(ret, ' ');
-            ret := pg_catalog.concat(ret, proallargtypes[argIndex]::regType::pg_catalog.text);
+            ret := pg_catalog.concat(ret, proallargtypes[argIndex]::regtype::pg_catalog.text);
 
             argIndex := argIndex + 1;
 
             EXIT WHEN argIndex > allArgNum;
         END LOOP;
-    else
+    ELSE
         argTypes := string_to_array(proargtypes::text, ' ');
         allArgNum := array_length(argTypes, 1);
-        if (0 < allArgNum) then
+        IF (0 < allArgNum) THEN
             argIndex := 1;
             LOOP
-                if (1 < argIndex) then
+                IF (1 < argIndex) THEN
                     ret := pg_catalog.concat(ret, ',');
-                end if;
+                END IF;
 
                 ret := pg_catalog.concat(ret, ' IN');
 
@@ -425,21 +393,20 @@ BEGIN
                 ret := pg_catalog.concat(ret, proargnames[argIndex]);
 
                 ret := pg_catalog.concat(ret, ' ');
-                ret := pg_catalog.concat(ret, argTypes[argIndex]::regType::pg_catalog.text);
+                ret := pg_catalog.concat(ret, argTypes[argIndex]::regtype::pg_catalog.text);
 
                 argIndex := argIndex + 1;
                 EXIT WHEN argIndex > allArgNum;
             END LOOP;
-        end if;
-    end if;
+        END IF;
+    END IF;
     ret := pg_catalog.concat(ret, E')\n');
 
     ret := pg_catalog.concat(ret, prosrc);
 
     RETURN ret;
 END
-$$
-IMMUTABLE LANGUAGE PLPGSQL;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_func_def(funcName text,
                                               procOwner pg_catalog.text,
@@ -447,9 +414,7 @@ CREATE OR REPLACE FUNCTION mysql.get_func_def(funcName text,
                                               proargtypes pg_catalog.oidvector,
                                               proargnames pg_catalog.text[],
                                               prosrc text)
-RETURNS text
-AS
-$$
+    RETURNS text LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
     ret pg_catalog.text;
     argTypes pg_catalog.int4[];
@@ -464,45 +429,42 @@ BEGIN
     argTypes := string_to_array(proargtypes::text, ' ');
     allArgNum := array_length(argTypes, 1);
     argIndex := 1;
-    if (0 < allArgNum) then
+    IF (0 < allArgNum) THEN
         LOOP
-            if (1 < argIndex) then
+            IF (1 < argIndex) THEN
                 ret := pg_catalog.concat(ret, ', ');
-            end if;
+            END IF;
 
             ret := pg_catalog.concat(ret, proargnames[argIndex]);
             ret := pg_catalog.concat(ret, ' ');
-            ret := pg_catalog.concat(ret, argTypes[argIndex]::regType::text);
+            ret := pg_catalog.concat(ret, argTypes[argIndex]::regtype::text);
 
             argIndex := argIndex + 1;
             EXIT WHEN argIndex > allArgNum;
         END LOOP;
-    end if;
+    END IF;
     ret := pg_catalog.concat(ret, ')');
 
     ret := pg_catalog.concat(ret, ' ');
-    ret := pg_catalog.concat(ret, 'RETURNS ', prorettype::regType::text);
+    ret := pg_catalog.concat(ret, 'RETURNS ', prorettype::regtype::text);
 
     ret := pg_catalog.concat(ret, E'\n');
     ret := pg_catalog.concat(ret, prosrc);
 
     RETURN ret;
 END
-$$
-IMMUTABLE LANGUAGE PLPGSQL;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.get_column_key(pg_catalog.Oid, pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
-declare
+CREATE OR REPLACE FUNCTION mysql.get_column_key(pg_catalog.oid, pg_catalog.text)
+    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+DECLARE
     ret pg_catalog.text;
-    tabOid pg_catalog.Oid;
+    tabOid pg_catalog.oid;
     columnName pg_catalog.varchar(128);
     columnNameAttNum pg_catalog.text;
     indkeyAttNums pg_catalog.text[];
     element pg_catalog.text;
-    indexs RECORD;
+    indexs record;
     columnIndexNum pg_catalog.int4;
 BEGIN
     tabOid := $1;
@@ -511,86 +473,82 @@ BEGIN
     ret := '';
 
     FOR indexs IN
-        select attnum from pg_attribute where attrelid = tabOid and attname = columnName
+        SELECT attnum FROM pg_attribute WHERE attrelid = tabOid AND attname = columnName
     LOOP
         columnNameAttNum := indexs.attnum::pg_catalog.text;
     END LOOP;
 
     FOR indexs IN
-        select ind.indrelid, ind.indkey, ind.indnkeyatts, ind.indisunique, ind.indisprimary
-            from pg_index ind where (ind.indrelid = tabOid)
+        SELECT ind.indrelid, ind.indkey, ind.indnkeyatts, ind.indisunique, ind.indisprimary
+            FROM pg_index ind WHERE (ind.indrelid = tabOid)
     LOOP
         indkeyAttNums := string_to_array(indexs.indkey::pg_catalog.text, ' ');
         FOREACH element IN ARRAY indkeyAttNums LOOP
-            if (columnNameAttNum = element) then
-                if (indexs.indisprimary = 1) then
+            IF (columnNameAttNum = element) THEN
+                IF (indexs.indisprimary = 1) THEN
                     ret := 'PRI';
-                    exit;
-                else
-                    if (indexs.indisunique = 1) then
+                    EXIT;
+                ELSE
+                    IF (indexs.indisunique = 1) THEN
                         columnIndexNum := pg_catalog.position(indexs.indkey::text, ' ');
-                        if (0 = columnIndexNum) then
+                        IF (0 = columnIndexNum) THEN
                             columnIndexNum := 1;
-                        else
+                        ELSE
                             columnIndexNum := 2;
-                        end if;
-                        if (1 = columnIndexNum) then
+                        END IF;
+                        IF (1 = columnIndexNum) THEN
                             ret := 'UNI';
-                            exit;
-                        else
+                            EXIT;
+                        ELSE
                             ret := 'MUL';
-                        end if;
-                    else
-                        if (indexs.indkey is not null) and (indexs.indkey::text != '') then
+                        END IF;
+                    ELSE
+                        IF (indexs.indkey IS NOT NULL) AND (indexs.indkey::text != '') THEN
                             ret := 'MUL';
-                        end if;
-                    end if;
-                end if;
-            end if;
+                        END IF;
+                    END IF;
+                END IF;
+            END IF;
         END LOOP;
 
-        if (ret != '') then
-            exit;
-        end if;
+        IF (ret != '') THEN
+            EXIT;
+        END IF;
     END LOOP;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-IMMUTABLE STRICT LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.amend_def_val(pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql STRICT AS $$
 DECLARE
     ret pg_catalog.text;
     tmp pg_catalog.int4;
 BEGIN
     tmp := 0;
-    tmp := position('nextval' in $1);
-    if 1 = tmp then
-        ret = null;
-    else
+    tmp := POSITION('nextval' IN $1);
+    IF 1 = tmp THEN
+        ret = NULL;
+    ELSE
         tmp := 0;
-        tmp := position('::' in $1);
-        if 0 < tmp then
-            ret = substring($1 from 1 for (tmp - 1));
-            if lower(ret) = 'null' then
-                ret = null;
-            end if;
-        else
+        tmp := POSITION('::' IN $1);
+        IF 0 < tmp THEN
+            ret = SUBSTRING($1 FROM 1 FOR (tmp - 1));
+            IF lower(ret) = 'null' THEN
+                ret = NULL;
+            END IF;
+        ELSE
             ret = $1;
-        end if;
-    end if;
-    return ret;
+        END IF;
+    END IF;
+    RETURN ret;
 END
-$$
-strict language 'plpgsql';
+$$;
 
 -- SHOW uses the session temporary table only for an unqualified name.
 CREATE FUNCTION mysql.show_relation_oid(schema_name text, table_name text, use_temp boolean)
-RETURNS oid LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
+    RETURNS oid LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
 DECLARE
     target oid;
     persistence "char";
@@ -605,7 +563,7 @@ BEGIN
     IF persistence = 't' AND EXISTS
         (SELECT FROM pg_catalog.pg_seclabel s WHERE s.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
            AND s.objoid = target AND s.objsubid = 0 AND s.provider = 'pg_mysql_temp_db'
-           AND s.label <> coalesce(schema_name, '')) THEN
+           AND s.label <> COALESCE(schema_name, '')) THEN
         RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'temporary table belongs to another logical database';
     END IF;
     RETURN target;
@@ -613,132 +571,124 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.show_table_columns(pg_catalog.text, pg_catalog.text)
-RETURNS setof RECORD
-AS
-$$
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 DECLARE
     schemaName pg_catalog.varchar(128);
     tableName pg_catalog.varchar(128);
-    tabOid pg_catalog.Oid;
-    columns RECORD;
+    tabOid pg_catalog.oid;
+    columns record;
 BEGIN
-    if ($1 is not null) then
+    IF ($1 IS NOT NULL) THEN
         schemaName := $1;
-    else
+    ELSE
         schemaName := mysql.database();
-        if (schemaName is null) then
-            raise exception using errcode = 'M1046', message = 'No database selected';
-        end if;
-    end if;
-    if (pg_catalog.lower(schemaName) = 'information_schema') then
+        IF (schemaName IS NULL) THEN
+            RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
+        END IF;
+    END IF;
+    IF (pg_catalog.lower(schemaName) = 'information_schema') THEN
         schemaName := 'mys_informa_schema';
-    elsif (pg_catalog.lower(schemaName) = 'sys') then
+    ELSIF (pg_catalog.lower(schemaName) = 'sys') THEN
         schemaName := 'mys_sys';
-    end if;
-    if ($2 is not null) then
+    END IF;
+    IF ($2 IS NOT NULL) THEN
         tableName := $2;
-    else
-        raise EXCEPTION 'invalid table name';
-    end if;
+    ELSE
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n WHERE n.nspname = schemaName) THEN
         RAISE EXCEPTION 'invalid schema name';
     END IF;
     tabOid := mysql.show_relation_oid(schemaName, tableName, $1 IS NULL);
     IF tabOid IS NULL OR tabOid < 16384 THEN
-        raise EXCEPTION 'invalid table name';
-    end if;
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     FOR columns IN
-        select
-            att.attname::varchar(256) as Field,
-            mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod)::varchar(64) as Type,
-            (case when att.attnotnull then 'NO' else 'YES' end)::varchar(8) as Null,
-            (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) as Key,
-            (mysql.amend_def_val(pg_get_expr((select ad.adbin from pg_catalog.pg_attrdef ad where ad.adnum = att.attnum and ad.adrelid = att.attrelid and att.attgenerated = ''), tabOid)))::text as Default,
-            mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text as Extra
+        SELECT
+            att.attname::varchar(256) AS Field,
+            mysql.column_type(CASE WHEN att.attidentity <> '' THEN COALESCE(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) ELSE att.atttypid END, att.atttypmod)::varchar(64) AS Type,
+            (CASE WHEN att.attnotnull THEN 'NO' ELSE 'YES' END)::varchar(8) AS NULL,
+            (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) AS Key,
+            (mysql.amend_def_val(pg_get_expr((SELECT ad.adbin FROM pg_catalog.pg_attrdef ad WHERE ad.adnum = att.attnum AND ad.adrelid = att.attrelid AND att.attgenerated = ''), tabOid)))::text AS DEFAULT,
+            mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text AS Extra
         FROM pg_catalog.pg_attribute att
-        WHERE att.attrelid = tabOid and att.attname != 'tableoid' and att.attname != 'cmax' and
-                att.attname != 'xmax' and att.attname != 'cmin' and att.attname != 'xmin' and
-                att.attname != 'ctid' and att.attname not like '%pg.dropped.%'
-                order by att.attnum
+        WHERE att.attrelid = tabOid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
+                att.attname != 'xmax' AND att.attname != 'cmin' AND att.attname != 'xmin' AND
+                att.attname != 'ctid' AND att.attname NOT LIKE '%pg.dropped.%'
+                ORDER BY att.attnum
     LOOP
-        return next columns;
+        RETURN NEXT columns;
     END LOOP;
 
-    return;
+    RETURN;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_table_full_columns(pg_catalog.text, pg_catalog.text)
-RETURNS setof RECORD
-AS
-$$
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 DECLARE
     schemaName pg_catalog.varchar(128);
     tableName pg_catalog.varchar(128);
-    tabOid pg_catalog.Oid;
-    columns RECORD;
+    tabOid pg_catalog.oid;
+    columns record;
 BEGIN
-    if ($1 is not null) then
+    IF ($1 IS NOT NULL) THEN
         schemaName := $1;
-    else
+    ELSE
         schemaName := mysql.database();
-        if (schemaName is null) then
-            raise exception using errcode = 'M1046', message = 'No database selected';
-        end if;
-    end if;
-    if (pg_catalog.lower(schemaName) = 'information_schema') then
+        IF (schemaName IS NULL) THEN
+            RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
+        END IF;
+    END IF;
+    IF (pg_catalog.lower(schemaName) = 'information_schema') THEN
         schemaName := 'mys_informa_schema';
-    elsif (pg_catalog.lower(schemaName) = 'sys') then
+    ELSIF (pg_catalog.lower(schemaName) = 'sys') THEN
         schemaName := 'mys_sys';
-    end if;
-    if ($2 is not null) then
+    END IF;
+    IF ($2 IS NOT NULL) THEN
         tableName := $2;
-    else
-        raise EXCEPTION 'invalid table name';
-    end if;
+    ELSE
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n WHERE n.nspname = schemaName) THEN
         RAISE EXCEPTION 'invalid schema name';
     END IF;
     tabOid := mysql.show_relation_oid(schemaName, tableName, $1 IS NULL);
     IF tabOid IS NULL OR tabOid < 16384 THEN
-        raise EXCEPTION 'invalid table name';
-    end if;
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     FOR columns IN
-        select
-            att.attname::varchar(256) as Field,
-            mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod)::varchar(64) as Type,
-            (select colla.collname from pg_catalog.pg_collation colla where colla.oid = att.attcollation)::varchar(256) as Collation,
-            (case when att.attnotnull then 'NO' else 'YES' end)::varchar(8) as Null,
-            (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) as Key,
-            (mysql.amend_def_val(pg_get_expr((select ad.adbin from pg_catalog.pg_attrdef ad where ad.adnum = att.attnum and ad.adrelid = att.attrelid and att.attgenerated = ''), tabOid)))::text as Default,
-            mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text as Extra,
-            'select,insert,update,references'::varchar(256) as Privileges,
-            (case when col_description(att.attrelid, att.attnum) is not null then col_description(att.attrelid, att.attnum) else '' end)::varchar(512) as Comment
+        SELECT
+            att.attname::varchar(256) AS Field,
+            mysql.column_type(CASE WHEN att.attidentity <> '' THEN COALESCE(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) ELSE att.atttypid END, att.atttypmod)::varchar(64) AS Type,
+            (SELECT colla.collname FROM pg_catalog.pg_collation colla WHERE colla.oid = att.attcollation)::varchar(256) AS Collation,
+            (CASE WHEN att.attnotnull THEN 'NO' ELSE 'YES' END)::varchar(8) AS NULL,
+            (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) AS Key,
+            (mysql.amend_def_val(pg_get_expr((SELECT ad.adbin FROM pg_catalog.pg_attrdef ad WHERE ad.adnum = att.attnum AND ad.adrelid = att.attrelid AND att.attgenerated = ''), tabOid)))::text AS DEFAULT,
+            mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text AS Extra,
+            'select,insert,update,references'::varchar(256) AS Privileges,
+            (CASE WHEN col_description(att.attrelid, att.attnum) IS NOT NULL THEN col_description(att.attrelid, att.attnum) ELSE '' END)::varchar(512) AS Comment
         FROM pg_catalog.pg_attribute att
-        WHERE att.attrelid = tabOid and att.attname != 'tableoid' and att.attname != 'cmax' and
-                att.attname != 'xmax' and att.attname != 'cmin' and att.attname != 'xmin' and
-                att.attname != 'ctid' and att.attname not like '%pg.dropped.%'
-                order by att.attnum
+        WHERE att.attrelid = tabOid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
+                att.attname != 'xmax' AND att.attname != 'cmin' AND att.attname != 'xmin' AND
+                att.attname != 'ctid' AND att.attname NOT LIKE '%pg.dropped.%'
+                ORDER BY att.attnum
     LOOP
-        return next columns;
+        RETURN NEXT columns;
     END LOOP;
 
-    return;
+    RETURN;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_table(pg_catalog.text, pg_catalog.text)
-RETURNS pg_catalog.text
-LANGUAGE plpgsql STABLE
-AS $function$
+    RETURNS pg_catalog.text LANGUAGE plpgsql STABLE AS $$
 DECLARE
-    schema_name text := coalesce($1, mysql.database());
+    schema_name text := COALESCE($1, mysql.database());
     rel record;
     ddl text;
 BEGIN
@@ -787,152 +737,147 @@ BEGIN
         ELSE RETURN ddl;
     END CASE;
 END;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_view(pg_catalog.text, pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
-declare
+    RETURNS pg_catalog.text LANGUAGE plpgsql STABLE AS $$
+DECLARE
     schName pg_catalog.text;
     tabName pg_catalog.text;
-    schOid pg_catalog.Oid;
+    schOid pg_catalog.oid;
     isTableOrView pg_catalog.int4;
-    records RECORD;
+    records record;
 BEGIN
-    if ($1 is not null) then
+    IF ($1 IS NOT NULL) THEN
         schName := $1;
-    else
+    ELSE
         schName := mysql.database();
-        if (schName is null) then
-            raise exception using errcode = 'M1046', message = 'No database selected';
-        end if;
-    end if;
-    if (pg_catalog.lower(schName) = 'information_schema') then
+        IF (schName IS NULL) THEN
+            RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
+        END IF;
+    END IF;
+    IF (pg_catalog.lower(schName) = 'information_schema') THEN
         schName := 'mys_informa_schema';
-    elsif (pg_catalog.lower(schName) = 'sys') then
+    ELSIF (pg_catalog.lower(schName) = 'sys') THEN
         schName := 'mys_sys';
-    end if;
-    if ($2 is not null) then
+    END IF;
+    IF ($2 IS NOT NULL) THEN
         tabName := $2;
-    else
-        raise EXCEPTION 'invalid table name';
-    end if;
+    ELSE
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     schOid := 0;
     isTableOrView := 0;
 
     FOR records IN
-        select oid from pg_namespace where nspname = schName
+        SELECT oid FROM pg_namespace WHERE nspname = schName
     LOOP
         schOid := records.oid;
     END LOOP;
-    if (schOid = 0) then
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    IF (schOid = 0) THEN
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
+    END IF;
 
     FOR records IN
-        select viewname from pg_catalog.pg_views where (schemaname = schName) and (viewname = tabName)
+        SELECT viewname FROM pg_catalog.pg_views WHERE (schemaname = schName) AND (viewname = tabName)
     LOOP
         isTableOrView := 2;
     END LOOP;
 
-    if (isTableOrView = 0) then
+    IF (isTableOrView = 0) THEN
         FOR records IN
-            select oid from pg_class where (relname = tabName) and (relnamespace = schOid)
+            SELECT oid FROM pg_class WHERE (relname = tabName) AND (relnamespace = schOid)
         LOOP
             isTableOrView := 1;
         END LOOP;
-    end if;
+    END IF;
 
-    if (isTableOrView = 1) then
-        raise EXCEPTION '''%.%'' is not VIEW', schName, tabName;
-    elsif (isTableOrView = 2) then
-        return mysql.show_create_view_impl(schName, tabName);
-    else
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    IF (isTableOrView = 1) THEN
+        RAISE EXCEPTION '''%.%'' is not VIEW', schName, tabName;
+    ELSIF (isTableOrView = 2) THEN
+        RETURN mysql.show_create_view_impl(schName, tabName);
+    ELSE
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
+    END IF;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_table_indexs(pg_catalog.text, pg_catalog.text)
-RETURNS setof RECORD
-AS
-$$
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 DECLARE
     schName pg_catalog.text;
     tabName pg_catalog.text;
-    schOid pg_catalog.Oid;
-    tabOid pg_catalog.Oid;
+    schOid pg_catalog.oid;
+    tabOid pg_catalog.oid;
     keys pg_catalog.int4[];
     element pg_catalog.int4;
-    records RECORD;
-    subRecords RECORD;
+    records record;
+    subRecords record;
 BEGIN
-    if ($1 is not null) then
+    IF ($1 IS NOT NULL) THEN
         schName := $1;
-    else
+    ELSE
         schName := mysql.database();
-        if (schName is null) then
-            raise exception using errcode = 'M1046', message = 'No database selected';
-        end if;
-    end if;
-    if (pg_catalog.lower(schName) = 'information_schema') then
+        IF (schName IS NULL) THEN
+            RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
+        END IF;
+    END IF;
+    IF (pg_catalog.lower(schName) = 'information_schema') THEN
         schName := 'mys_informa_schema';
-    elsif (pg_catalog.lower(schName) = 'sys') then
+    ELSIF (pg_catalog.lower(schName) = 'sys') THEN
         schName := 'mys_sys';
-    end if;
-    if ($2 is not null) then
+    END IF;
+    IF ($2 IS NOT NULL) THEN
         tabName := $2;
-    else
-        raise EXCEPTION 'invalid table name';
-    end if;
+    ELSE
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     schOid := 0;
     tabOid := 0;
 
     FOR records IN
-        select oid from pg_namespace where nspname = schName
+        SELECT oid FROM pg_namespace WHERE nspname = schName
     LOOP
         schOid := records.oid;
     END LOOP;
-    if (schOid = 0) then
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    IF (schOid = 0) THEN
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
+    END IF;
 
     FOR records IN
-        select oid from pg_class where (16384 <= oid) and (relname = tabName) and (relnamespace = schOid)
+        SELECT oid FROM pg_class WHERE (16384 <= oid) AND (relname = tabName) AND (relnamespace = schOid)
     LOOP
         tabOid := records.oid;
     END LOOP;
-    if (tabOid = 0) then
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    IF (tabOid = 0) THEN
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
+    END IF;
 
     FOR records IN
-        select ind.indexrelid, ind.indkey, ind.indisunique FROM pg_catalog.pg_index ind WHERE ind.indrelid = tabOid
+        SELECT ind.indexrelid, ind.indkey, ind.indisunique FROM pg_catalog.pg_index ind WHERE ind.indrelid = tabOid
     LOOP
             FOR subRecords IN
-                select
-                    (select cl.relname from pg_class cl where (cl.oid = tabOid))::varchar(256) as table_name,
-                    (case when records.indisunique = 1 then 0 else 1 end)::int as Non_unique,
-                    mysql.index_key_name(records.indexrelid)::varchar(256) as key_name,
-                    k.seq::int as Seq_in_index,
-                    att.attname::varchar(256) as Column_name,
-                    'A'::varchar(256) as Collation,
-                    0::int as Cardinality,
-                    k.sub_part::int as Sub_part,
-                    NULL::varchar(256) as Packed,
-                    (case when att.attnotnull then '' else 'YES' end)::varchar(8) as _null,
-                    pg_catalog.upper((select case when am.amname='mysql_prefix' then 'btree' else am.amname end from pg_am am where am.oid = (select cl.relam from pg_class cl where cl.oid = records.indexrelid)))::varchar(256) as Index_type,
-                    ''::varchar(512) as _comment,
-                    ''::varchar(512) as Index_comment
-                from mysql.index_key_parts(records.indexrelid) k
-                    join pg_catalog.pg_attribute att on att.attrelid = tabOid and att.attname = k.column_name
-                order by k.seq
+                SELECT
+                    (SELECT cl.relname FROM pg_class cl WHERE (cl.oid = tabOid))::varchar(256) AS table_name,
+                    (CASE WHEN records.indisunique = 1 THEN 0 ELSE 1 END)::int AS Non_unique,
+                    mysql.index_key_name(records.indexrelid)::varchar(256) AS key_name,
+                    k.seq::int AS Seq_in_index,
+                    att.attname::varchar(256) AS Column_name,
+                    'A'::varchar(256) AS Collation,
+                    0::int AS Cardinality,
+                    k.sub_part::int AS Sub_part,
+                    NULL::varchar(256) AS Packed,
+                    (CASE WHEN att.attnotnull THEN '' ELSE 'YES' END)::varchar(8) AS _null,
+                    pg_catalog.upper((SELECT CASE WHEN am.amname='mysql_prefix' THEN 'btree' ELSE am.amname END FROM pg_am am WHERE am.oid = (SELECT cl.relam FROM pg_class cl WHERE cl.oid = records.indexrelid)))::varchar(256) AS Index_type,
+                    ''::varchar(512) AS _comment,
+                    ''::varchar(512) AS Index_comment
+                FROM mysql.index_key_parts(records.indexrelid) k
+                    JOIN pg_catalog.pg_attribute att ON att.attrelid = tabOid AND att.attname = k.column_name
+                ORDER BY k.seq
             LOOP
-                return next subRecords;
+                RETURN NEXT subRecords;
             END LOOP;
     END LOOP;
 
@@ -963,20 +908,17 @@ BEGIN
     --X    END LOOP;
     --XEND LOOP;
 
-    return;
+    RETURN;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.show_create_table_impl(pg_catalog.Oid, pg_catalog.Oid,
+CREATE OR REPLACE FUNCTION mysql.show_create_table_impl(pg_catalog.oid, pg_catalog.oid,
                                                         pg_catalog.text, pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql STABLE AS $$
 DECLARE
     ret pg_catalog.text;
-    schOid pg_catalog.Oid;
-    tabOid pg_catalog.Oid;
+    schOid pg_catalog.oid;
+    tabOid pg_catalog.oid;
     schName pg_catalog.text;
     tabName pg_catalog.text;
     columnIndex pg_catalog.int4;
@@ -984,7 +926,7 @@ DECLARE
     tableComment pg_catalog.text;
     columnNames pg_catalog.text;
     columnNums pg_catalog.text;
-    records RECORD;
+    records record;
 BEGIN
     schOid := $1;
     tabOid := $2;
@@ -995,60 +937,60 @@ BEGIN
     ret := pg_catalog.concat('CREATE TABLE `', replace(tabName, '`', '``'), '` (');
 
     FOR records IN
-        select mysql.auto_increment_value(att.attrelid, att.attnum) as next_id, mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C" as extra, att.attname as column_name,
-                mysql.column_default(att.attrelid, att.attnum) as column_default,
-                mysql.column_generation(att.attrelid, att.attnum) as generation,
-                (case when att.attnotnull then 'NO' else 'YES' end) as is_nullable,
-                mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod)::varchar(64) as column_type,
-                col_description(att.attrelid, att.attnum) as column_comment,
-                att.attnum::int4 as attnum,
-                (select coll.collname from pg_collation coll where coll.oid = att.attcollation)::varchar(128) as column_collation
-            from pg_catalog.pg_attribute att
-            WHERE att.attrelid = tabOid and 0 < att.attnum and att.attisdropped = false
+        SELECT mysql.auto_increment_value(att.attrelid, att.attnum) AS next_id, mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C" AS extra, att.attname AS column_name,
+                mysql.column_default(att.attrelid, att.attnum) AS column_default,
+                mysql.column_generation(att.attrelid, att.attnum) AS generation,
+                (CASE WHEN att.attnotnull THEN 'NO' ELSE 'YES' END) AS is_nullable,
+                mysql.column_type(CASE WHEN att.attidentity <> '' THEN COALESCE(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) ELSE att.atttypid END, att.atttypmod)::varchar(64) AS column_type,
+                col_description(att.attrelid, att.attnum) AS column_comment,
+                att.attnum::int4 AS attnum,
+                (SELECT coll.collname FROM pg_collation coll WHERE coll.oid = att.attcollation)::varchar(128) AS column_collation
+            FROM pg_catalog.pg_attribute att
+            WHERE att.attrelid = tabOid AND 0 < att.attnum AND att.attisdropped = FALSE
             ORDER BY att.attnum
     LOOP
-        if (0 < records.attnum) then
-            if (0 < columnIndex) then
+        IF (0 < records.attnum) THEN
+            IF (0 < columnIndex) THEN
                 ret := pg_catalog.concat(ret, E',\n  ');
-            else
+            ELSE
                 ret := pg_catalog.concat(ret, E'\n  ');
-            end if;
+            END IF;
 
             ret := pg_catalog.concat(ret, '`');
             ret := pg_catalog.concat(ret, replace(records.column_name, '`', '``'));
             ret := pg_catalog.concat(ret, '`');
             ret := pg_catalog.concat(ret, ' ', records.column_type);
-            if (records.generation is not null) then
+            IF (records.generation IS NOT NULL) THEN
                 ret := pg_catalog.concat(ret, ' GENERATED ALWAYS AS (', records.generation, ') ',
                     pg_catalog.split_part(records.extra, ' ', 1));
-            end if;
-            if (records.is_nullable = 'NO') then
+            END IF;
+            IF (records.is_nullable = 'NO') THEN
                 ret := pg_catalog.concat(ret, ' NOT NULL');
-            end if;
-            if records.next_id is not null then
+            END IF;
+            IF records.next_id IS NOT NULL THEN
                 autoInc := records.next_id;
                 ret := pg_catalog.concat(ret, ' AUTO_INCREMENT');
-            elsif records.column_default is not null then
+            ELSIF records.column_default IS NOT NULL THEN
                 ret := pg_catalog.concat(ret, ' DEFAULT ', records.column_default);
-            else
-                if (records.is_nullable != 'NO' and records.generation is null) then
+            ELSE
+                IF (records.is_nullable != 'NO' AND records.generation IS NULL) THEN
                     ret := pg_catalog.concat(ret, ' DEFAULT NULL');
-                end if;
-            end if;
+                END IF;
+            END IF;
 
-            if (position('on update' in records.extra) > 0) then
-                ret := pg_catalog.concat(ret, ' ', substring(records.extra from position('on update' in records.extra)));
-            end if;
-            if (records.column_collation is not null) then
+            IF (POSITION('on update' IN records.extra) > 0) THEN
+                ret := pg_catalog.concat(ret, ' ', SUBSTRING(records.extra FROM POSITION('on update' IN records.extra)));
+            END IF;
+            IF (records.column_collation IS NOT NULL) THEN
                 ret := pg_catalog.concat(ret, ' COLLATE ', records.column_collation);
-            end if;
+            END IF;
 
-            if (records.column_comment is not null) then
+            IF (records.column_comment IS NOT NULL) THEN
                 ret := pg_catalog.concat(ret, ' COMMENT ', mysql.string_literal(records.column_comment));
-            end if;
+            END IF;
 
             columnIndex := columnIndex + 1;
-        end if;
+        END IF;
     END LOOP;
 
     FOR records IN
@@ -1056,43 +998,43 @@ BEGIN
         --    from pg_class cl,
         --        (select * from pg_index where indrelid = tabOid) ind
         --    where cl.oid = ind.indexrelid
-        select ind.indexrelid, ind.indrelid, ind.indkey, ind.indnatts, ind.indnkeyatts, ind.indisunique, ind.indisprimary, mysql.index_key_name(ind.indexrelid) as indname
-            from pg_index ind where ind.indrelid = tabOid
-            order by ind.indisprimary desc, ind.indexrelid
+        SELECT ind.indexrelid, ind.indrelid, ind.indkey, ind.indnatts, ind.indnkeyatts, ind.indisunique, ind.indisprimary, mysql.index_key_name(ind.indexrelid) AS indname
+            FROM pg_index ind WHERE ind.indrelid = tabOid
+            ORDER BY ind.indisprimary DESC, ind.indexrelid
         --select ind.indrelid, ind.indkey, ind.indnatts, ind.indnkeyatts, ind.indisunique, ind.indisprimary, cl.relname
         --    from pg_index ind join pg_class cl on ind.indrelid = cl.oid
         --    where ind.indrelid = tabOid and cl.oid = tabOid
     LOOP
-        select pg_catalog.string_agg(pg_catalog.concat('`', replace(k.column_name, '`', '``'), '`',
-                case when k.sub_part is not null then pg_catalog.concat('(', k.sub_part, ')') end), ',' order by k.seq)
-            from mysql.index_key_parts(records.indexrelid) k into columnNames;
-        continue when columnNames is null;
+        SELECT pg_catalog.string_agg(pg_catalog.concat('`', replace(k.column_name, '`', '``'), '`',
+                CASE WHEN k.sub_part IS NOT NULL THEN pg_catalog.concat('(', k.sub_part, ')') END), ',' ORDER BY k.seq)
+            FROM mysql.index_key_parts(records.indexrelid) k INTO columnNames;
+        CONTINUE WHEN columnNames IS NULL;
         ret := pg_catalog.concat(ret, E',\n  ');
         --execute format('select GROUP_CONCAT(attname separator \'`,`\')
         --                    from pg_attribute
         --                    where attrelid = %s and attnum in (%s)',
         --               records.indrelid, columnNums)
-        if (records.indisprimary = 1) then
+        IF (records.indisprimary = 1) THEN
             ret := pg_catalog.concat(ret, 'PRIMARY KEY (', columnNames, ')');
-        elsif (records.indisunique = 1) then
+        ELSIF (records.indisunique = 1) THEN
             ret := pg_catalog.concat(ret, 'UNIQUE KEY `', replace(records.indname, '`', '``'), '` (', columnNames, ')');
-        else
+        ELSE
             ret := pg_catalog.concat(ret, 'KEY `', replace(records.indname, '`', '``'), '` (', columnNames, ')');
-        end if;
+        END IF;
     END LOOP;
 
     FOR records IN
-        select
+        SELECT
             cons.conname,
             --(select group_concat(att.attname separator ',') from pg_attribute att where (0 < array_position(cons.conkey, att.attnum)) and (att.attrelid = tabOId)) as column_name,
-            (select pg_catalog.string_agg(replace(att.attname, '`', '``'), '`,`' order by k.ord) from pg_catalog.unnest(cons.conkey) with ordinality k(num,ord) join pg_catalog.pg_attribute att on att.attnum=k.num and att.attrelid=tabOId) as column_name,
-            (select pg_catalog.concat(case when cl.relnamespace <> schOid then pg_catalog.concat(replace(n.nspname, '`', '``'), '`.`') end, replace(cl.relname, '`', '``')) from pg_catalog.pg_class cl join pg_catalog.pg_namespace n on n.oid=cl.relnamespace where cl.oid=cons.confrelid) as ref_table_name,
+            (SELECT pg_catalog.string_agg(replace(att.attname, '`', '``'), '`,`' ORDER BY k.ord) FROM pg_catalog.unnest(cons.conkey) WITH ORDINALITY k(num,ord) JOIN pg_catalog.pg_attribute att ON att.attnum=k.num AND att.attrelid=tabOId) AS column_name,
+            (SELECT pg_catalog.concat(CASE WHEN cl.relnamespace <> schOid THEN pg_catalog.concat(replace(n.nspname, '`', '``'), '`.`') END, replace(cl.relname, '`', '``')) FROM pg_catalog.pg_class cl JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace WHERE cl.oid=cons.confrelid) AS ref_table_name,
             --(select group_concat(att.attname separator ',') from pg_attribute att where (0 < array_position(cons.confkey, att.attnum)) and (att.attrelid = cons.confrelid)) as ref_column_name,
-            (select pg_catalog.string_agg(replace(att.attname, '`', '``'), '`,`' order by k.ord) from pg_catalog.unnest(cons.confkey) with ordinality k(num,ord) join pg_catalog.pg_attribute att on att.attnum=k.num and att.attrelid=cons.confrelid) as ref_column_name,
+            (SELECT pg_catalog.string_agg(replace(att.attname, '`', '``'), '`,`' ORDER BY k.ord) FROM pg_catalog.unnest(cons.confkey) WITH ORDINALITY k(num,ord) JOIN pg_catalog.pg_attribute att ON att.attnum=k.num AND att.attrelid=cons.confrelid) AS ref_column_name,
             cons.confdeltype,
             cons.confupdtype
-        from pg_constraint cons
-        where (cons.contype = 'f') and (cons.conrelid = tabOid) order by cons.conname
+        FROM pg_constraint cons
+        WHERE (cons.contype = 'f') AND (cons.conrelid = tabOid) ORDER BY cons.conname
     LOOP
         ret := pg_catalog.concat(ret, E',\n  ');
         ret := pg_catalog.concat(ret, 'CONSTRAINT `');
@@ -1104,29 +1046,29 @@ BEGIN
         ret := pg_catalog.concat(ret, '` (`');
         ret := pg_catalog.concat(ret, records.ref_column_name);
         ret := pg_catalog.concat(ret, '`) ON DELETE ');
-        if (records.confdeltype = 'a') then
+        IF (records.confdeltype = 'a') THEN
             ret := pg_catalog.concat(ret, 'RESTRICT ');
-        elsif (records.confdeltype = 'c') then
+        ELSIF (records.confdeltype = 'c') THEN
             ret := pg_catalog.concat(ret, 'CASCADE ');
-        elsif (records.confdeltype = 'd') then
+        ELSIF (records.confdeltype = 'd') THEN
             ret := pg_catalog.concat(ret, 'SET DEFAULT ');
-        elsif (records.confdeltype = 'n') then
+        ELSIF (records.confdeltype = 'n') THEN
             ret := pg_catalog.concat(ret, 'SET NULL ');
-        else
+        ELSE
             ret := pg_catalog.concat(ret, 'RESTRICT ');
-        end if;
+        END IF;
         ret := pg_catalog.concat(ret, ' ON UPDATE ');
-        if (records.confupdtype = 'a') then
+        IF (records.confupdtype = 'a') THEN
             ret := pg_catalog.concat(ret, 'RESTRICT ');
-        elsif (records.confupdtype = 'c') then
+        ELSIF (records.confupdtype = 'c') THEN
             ret := pg_catalog.concat(ret, 'CASCADE ');
-        elsif (records.confupdtype = 'd') then
+        ELSIF (records.confupdtype = 'd') THEN
             ret := pg_catalog.concat(ret, 'SET DEFAULT ');
-        elsif (records.confupdtype = 'n') then
+        ELSIF (records.confupdtype = 'n') THEN
             ret := pg_catalog.concat(ret, 'SET NULL ');
-        else
+        ELSE
             ret := pg_catalog.concat(ret, 'RESTRICT ');
-        end if;
+        END IF;
     END LOOP;
 
     FOR records IN SELECT d AS definition FROM mysql.pending_fk_definitions(tabOid) d LOOP
@@ -1134,120 +1076,117 @@ BEGIN
     END LOOP;
 
     FOR records IN
-        select cons.conname, mysql.check_expression(cons.oid) as expression, cons.conenforced
-        from pg_catalog.pg_constraint cons
-        where cons.contype = 'c' and cons.conrelid = tabOid
-          and cons.oid is distinct from mysql.domain_guard(tabOid, cons.conkey[1])
-        order by cons.conname
+        SELECT cons.conname, mysql.check_expression(cons.oid) AS expression, cons.conenforced
+        FROM pg_catalog.pg_constraint cons
+        WHERE cons.contype = 'c' AND cons.conrelid = tabOid
+          AND cons.oid IS DISTINCT FROM mysql.domain_guard(tabOid, cons.conkey[1])
+        ORDER BY cons.conname
     LOOP
         ret := pg_catalog.concat(ret, E',\n  CONSTRAINT `', replace(records.conname, '`', '``'),
-                    '` CHECK (', records.expression, ')', case when records.conenforced then ' ENFORCED' end);
+                    '` CHECK (', records.expression, ')', CASE WHEN records.conenforced THEN ' ENFORCED' END);
     END LOOP;
 
-    if (0 < autoInc) then
+    IF (0 < autoInc) THEN
         -- identity metadata already supplies the next value
         ret := pg_catalog.concat(ret, E'\n) ENGINE=InnoDB AUTO_INCREMENT=', autoInc::text, ' DEFAULT CHARSET=utf8mb4');
-    else
+    ELSE
         ret := pg_catalog.concat(ret, E'\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    end if;
+    END IF;
 
-    ret := pg_catalog.concat(ret, ' COLLATE=', coalesce((select case label when 'case_insensitive' then 'utf8mb4_general_ci' when 'case_sensitive' then 'utf8mb4_bin' else label end from pg_catalog.pg_seclabel
-        where classoid = 'pg_class'::regclass and objoid = tabOid and objsubid = 0 and provider = 'pg_mysql'), 'utf8mb4_general_ci'));
-    select coalesce(ds.description, '')
-      into tableComment
-      from pg_catalog.pg_description ds
-     where ds.objoid = tabOid
-       and ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
-       and ds.objsubid = 0;
-    tableComment := coalesce(tableComment, '');
-    if (tableComment != '') then
+    ret := pg_catalog.concat(ret, ' COLLATE=', COALESCE((SELECT CASE label WHEN 'case_insensitive' THEN 'utf8mb4_general_ci' WHEN 'case_sensitive' THEN 'utf8mb4_bin' ELSE label END FROM pg_catalog.pg_seclabel
+        WHERE classoid = 'pg_class'::regclass AND objoid = tabOid AND objsubid = 0 AND PROVIDER = 'pg_mysql'), 'utf8mb4_general_ci'));
+    SELECT COALESCE(ds.description, '')
+      INTO tableComment
+      FROM pg_catalog.pg_description ds
+     WHERE ds.objoid = tabOid
+       AND ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
+       AND ds.objsubid = 0;
+    tableComment := COALESCE(tableComment, '');
+    IF (tableComment != '') THEN
         ret := pg_catalog.concat(ret, ' COMMENT ', mysql.string_literal(tableComment));
-    end if;
+    END IF;
 
-    return ret;
+    RETURN ret;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_table_indexs_for_8(pg_catalog.text, pg_catalog.text)
-RETURNS setof RECORD
-AS
-$$
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 DECLARE
     schName pg_catalog.text;
     tabName pg_catalog.text;
-    schOid pg_catalog.Oid;
-    tabOid pg_catalog.Oid;
+    schOid pg_catalog.oid;
+    tabOid pg_catalog.oid;
     keys pg_catalog.int4[];
     element pg_catalog.int4;
-    records RECORD;
-    subRecords RECORD;
+    records record;
+    subRecords record;
 BEGIN
-    if ($1 is not null) then
+    IF ($1 IS NOT NULL) THEN
         schName := $1;
-    else
+    ELSE
         schName := mysql.database();
-        if (schName is null) then
-            raise exception using errcode = 'M1046', message = 'No database selected';
-        end if;
-    end if;
-    if (pg_catalog.lower(schName) = 'information_schema') then
+        IF (schName IS NULL) THEN
+            RAISE EXCEPTION USING ERRCODE = 'M1046', MESSAGE = 'No database selected';
+        END IF;
+    END IF;
+    IF (pg_catalog.lower(schName) = 'information_schema') THEN
         schName := 'mys_informa_schema';
-    elsif (pg_catalog.lower(schName) = 'sys') then
+    ELSIF (pg_catalog.lower(schName) = 'sys') THEN
         schName := 'mys_sys';
-    end if;
-    if ($2 is not null) then
+    END IF;
+    IF ($2 IS NOT NULL) THEN
         tabName := $2;
-    else
-        raise EXCEPTION 'invalid table name';
-    end if;
+    ELSE
+        RAISE EXCEPTION 'invalid table name';
+    END IF;
 
     schOid := 0;
     tabOid := 0;
 
     FOR records IN
-        select oid from pg_namespace where nspname = schName
+        SELECT oid FROM pg_namespace WHERE nspname = schName
     LOOP
         schOid := records.oid;
     END LOOP;
-    if (schOid = 0) then
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    IF (schOid = 0) THEN
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
+    END IF;
 
     FOR records IN
-        select oid from pg_class where (16384 <= oid) and (relname = tabName) and (relnamespace = schOid)
+        SELECT oid FROM pg_class WHERE (16384 <= oid) AND (relname = tabName) AND (relnamespace = schOid)
     LOOP
         tabOid := records.oid;
     END LOOP;
-    if (tabOid = 0) then
-        raise EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
-    end if;
+    IF (tabOid = 0) THEN
+        RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schName, tabName;
+    END IF;
 
     FOR records IN
-        select ind.indexrelid, ind.indkey, ind.indisunique FROM pg_catalog.pg_index ind WHERE ind.indrelid = tabOid
+        SELECT ind.indexrelid, ind.indkey, ind.indisunique FROM pg_catalog.pg_index ind WHERE ind.indrelid = tabOid
     LOOP
             FOR subRecords IN
-                select
-                    (select cl.relname from pg_class cl where (cl.oid = tabOid))::varchar(256) as table_name,
-                    (case when records.indisunique = 1 then 0 else 1 end)::int as Non_unique,
-                    mysql.index_key_name(records.indexrelid)::varchar(256) as key_name,
-                    k.seq::int as Seq_in_index,
-                    att.attname::varchar(256) as Column_name,
-                    'A'::varchar(256) as Collation,
-                    0::int as Cardinality,
-                    k.sub_part::int as Sub_part,
-                    NULL::varchar(256) as Packed,
-                    (case when att.attnotnull then '' else 'YES' end)::varchar(8) as _null,
-                    pg_catalog.upper((select case when am.amname='mysql_prefix' then 'btree' else am.amname end from pg_am am where am.oid = (select cl.relam from pg_class cl where cl.oid = records.indexrelid)))::varchar(256) as Index_type,
-                    ''::varchar(512) as _comment,
-                    ''::varchar(512) as Index_comment,
-                    'YES'::varchar(64) as Visible,
-                    NULL::varchar(512) as Expression
-                from mysql.index_key_parts(records.indexrelid) k
-                    join pg_catalog.pg_attribute att on att.attrelid = tabOid and att.attname = k.column_name
-                order by k.seq
+                SELECT
+                    (SELECT cl.relname FROM pg_class cl WHERE (cl.oid = tabOid))::varchar(256) AS table_name,
+                    (CASE WHEN records.indisunique = 1 THEN 0 ELSE 1 END)::int AS Non_unique,
+                    mysql.index_key_name(records.indexrelid)::varchar(256) AS key_name,
+                    k.seq::int AS Seq_in_index,
+                    att.attname::varchar(256) AS Column_name,
+                    'A'::varchar(256) AS Collation,
+                    0::int AS Cardinality,
+                    k.sub_part::int AS Sub_part,
+                    NULL::varchar(256) AS Packed,
+                    (CASE WHEN att.attnotnull THEN '' ELSE 'YES' END)::varchar(8) AS _null,
+                    pg_catalog.upper((SELECT CASE WHEN am.amname='mysql_prefix' THEN 'btree' ELSE am.amname END FROM pg_am am WHERE am.oid = (SELECT cl.relam FROM pg_class cl WHERE cl.oid = records.indexrelid)))::varchar(256) AS Index_type,
+                    ''::varchar(512) AS _comment,
+                    ''::varchar(512) AS Index_comment,
+                    'YES'::varchar(64) AS Visible,
+                    NULL::varchar(512) AS Expression
+                FROM mysql.index_key_parts(records.indexrelid) k
+                    JOIN pg_catalog.pg_attribute att ON att.attrelid = tabOid AND att.attname = k.column_name
+                ORDER BY k.seq
             LOOP
-                return next subRecords;
+                RETURN NEXT subRecords;
             END LOOP;
     END LOOP;
 
@@ -1278,116 +1217,107 @@ BEGIN
     --X    END LOOP;
     --XEND LOOP;
 
-    return;
+    RETURN;
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_mysql_type_name(pg_catalog.oid)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
     typeName pg_catalog.text;
 BEGIN
     typeName := '';
 
-    select typname into typeName from pg_catalog.pg_type where oid = $1;
-    if typeName = 'tinyint' then 
-        return 'tinyint';
-    elsif typeName = 'tinyint signed' then 
-        return 'tinyint signed';
-    elsif typeName = 'tinyint unsigned' then  
-        return 'tinyint unsigned';
-    elsif typeName = 'smallint' then 
-        return 'smallint';
-    elsif typeName = 'smallint signed' then 
-        return 'smallint signed';
-    elsif typeName = 'smallint unsigned' then 
-        return 'smallint unsigned';
-    elsif typeName = 'mediumint' then 
-        return 'mediumint';
-    elsif typeName = 'mediumint signed' then 
-        return 'mediumint signed';
-    elsif typeName = 'mediumint unsigned' then 
-        return 'mediumint unsigned';
-    elsif typeName = 'int4' then 
-        return 'int';
-    elsif typeName = 'int signed' then 
-        return 'int signed';
-    elsif typeName = 'int unsigned' then 
-        return 'int unsigned';
-    elsif typeName = 'int8' then 
-        return 'bigint';
-    elsif typeName = 'bigint signed' then 
-        return 'bigint signed';
-    elsif typeName = 'bigint unsigned' then 
-        return 'bigint unsigned';
-    elsif typeName = 'varchar' then 
-        return 'varchar';
-    elsif typeName = 'bpchar' then 
-        return 'char';
-    elsif typeName = 'text' then 
-        return 'text';
-    elsif typeName = 'date' then 
-        return 'date';
-    elsif typeName = 'time' then 
-        return 'time';
-    elsif typeName = 'datetime' then 
-        return 'datetime';
-    elsif typeName = 'timestamp' then 
-        return 'timestamp';
-    elsif typeName = 'bit' then 
-        return 'bit';
-    elsif typeName = 'varbit' then 
-        return 'bit';
-    elsif typeName = 'binary' then 
-        return 'binary';
-    elsif typeName = 'varbinary' then 
-        return 'varbinary';
-    elsif typeName = 'tinyblob' then 
-        return 'tinyblob';
-    elsif typeName = 'blob' then 
-        return 'blob';
-    elsif typeName = 'mediumblob' then 
-        return 'mediumblob';
-    elsif typeName = 'longblob' then 
-        return 'longblob';
-    elsif mysql.left(typeName, 5) = 'float' then 
-        return 'float';
-    elsif typeName = 'double' then 
-        return 'double';
-    elsif typeName = 'decimal' then 
-        return 'decimal';
-    elsif typeName = 'numeric' then 
-        return 'decimal';
-    elsif typeName = 'real' then 
-        return 'double';
-    else  
-        return typeName;
-    end if;
+    SELECT typname INTO typeName FROM pg_catalog.pg_type WHERE oid = $1;
+    IF typeName = 'tinyint' THEN
+        RETURN 'tinyint';
+    ELSIF typeName = 'tinyint signed' THEN
+        RETURN 'tinyint signed';
+    ELSIF typeName = 'tinyint unsigned' THEN
+        RETURN 'tinyint unsigned';
+    ELSIF typeName = 'smallint' THEN
+        RETURN 'smallint';
+    ELSIF typeName = 'smallint signed' THEN
+        RETURN 'smallint signed';
+    ELSIF typeName = 'smallint unsigned' THEN
+        RETURN 'smallint unsigned';
+    ELSIF typeName = 'mediumint' THEN
+        RETURN 'mediumint';
+    ELSIF typeName = 'mediumint signed' THEN
+        RETURN 'mediumint signed';
+    ELSIF typeName = 'mediumint unsigned' THEN
+        RETURN 'mediumint unsigned';
+    ELSIF typeName = 'int4' THEN
+        RETURN 'int';
+    ELSIF typeName = 'int signed' THEN
+        RETURN 'int signed';
+    ELSIF typeName = 'int unsigned' THEN
+        RETURN 'int unsigned';
+    ELSIF typeName = 'int8' THEN
+        RETURN 'bigint';
+    ELSIF typeName = 'bigint signed' THEN
+        RETURN 'bigint signed';
+    ELSIF typeName = 'bigint unsigned' THEN
+        RETURN 'bigint unsigned';
+    ELSIF typeName = 'varchar' THEN
+        RETURN 'varchar';
+    ELSIF typeName = 'bpchar' THEN
+        RETURN 'char';
+    ELSIF typeName = 'text' THEN
+        RETURN 'text';
+    ELSIF typeName = 'date' THEN
+        RETURN 'date';
+    ELSIF typeName = 'time' THEN
+        RETURN 'time';
+    ELSIF typeName = 'datetime' THEN
+        RETURN 'datetime';
+    ELSIF typeName = 'timestamp' THEN
+        RETURN 'timestamp';
+    ELSIF typeName = 'bit' THEN
+        RETURN 'bit';
+    ELSIF typeName = 'varbit' THEN
+        RETURN 'bit';
+    ELSIF typeName = 'binary' THEN
+        RETURN 'binary';
+    ELSIF typeName = 'varbinary' THEN
+        RETURN 'varbinary';
+    ELSIF typeName = 'tinyblob' THEN
+        RETURN 'tinyblob';
+    ELSIF typeName = 'blob' THEN
+        RETURN 'blob';
+    ELSIF typeName = 'mediumblob' THEN
+        RETURN 'mediumblob';
+    ELSIF typeName = 'longblob' THEN
+        RETURN 'longblob';
+    ELSIF mysql.left(typeName, 5) = 'float' THEN
+        RETURN 'float';
+    ELSIF typeName = 'double' THEN
+        RETURN 'double';
+    ELSIF typeName = 'decimal' THEN
+        RETURN 'decimal';
+    ELSIF typeName = 'numeric' THEN
+        RETURN 'decimal';
+    ELSIF typeName = 'real' THEN
+        RETURN 'double';
+    ELSE
+        RETURN typeName;
+    END IF;
 END;
-$$
-IMMUTABLE LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.get_mysql_proc_arg_mode(pg_catalog.text)
-RETURNS pg_catalog.text
-AS
-$$
+    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
-    if $1 = 'i' then
-        return 'IN';
-    else
-        return 'OUT';
-    end if;
+    IF $1 = 'i' THEN
+        RETURN 'IN';
+    ELSE
+        RETURN 'OUT';
+    END IF;
 END;
-$$
-IMMUTABLE LANGUAGE plpgsql;
+$$;
 
-create or replace function mysql.get_funcs_procs_parameters()
-RETURNS setof RECORD
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.get_funcs_procs_parameters()
+    RETURNS SETOF record LANGUAGE plpgsql STABLE AS $$
 BEGIN
     RETURN QUERY
     SELECT
@@ -1395,16 +1325,16 @@ BEGIN
         p.pronamespace::regnamespace::text::varchar(256),
         p.proname::varchar(256),
         0::int,
-        null::varchar(256),
-        null::varchar(256),
+        NULL::varchar(256),
+        NULL::varchar(256),
         mysql.get_mysql_type_name(p.prorettype)::varchar(256),
-        null::int,
-        null::int,
+        NULL::int,
+        NULL::int,
         10::bigint,
         0::int,
-        null::bigint,
-        null::varchar(256),
-        null::varchar(256),
+        NULL::bigint,
+        NULL::varchar(256),
+        NULL::varchar(256),
         mysql.get_mysql_type_name(p.prorettype)::text,
         'FUNCTION'::varchar(256)
     FROM pg_catalog.pg_proc p
@@ -1419,13 +1349,13 @@ BEGIN
         'IN'::varchar(256),
         p.proargnames[a.ord]::varchar(256),
         mysql.get_mysql_type_name(a.typid)::varchar(256),
-        null::int,
-        null::int,
+        NULL::int,
+        NULL::int,
         10::bigint,
         0::int,
-        null::bigint,
-        null::varchar(256),
-        null::varchar(256),
+        NULL::bigint,
+        NULL::varchar(256),
+        NULL::varchar(256),
         mysql.get_mysql_type_name(a.typid)::text,
         'FUNCTION'::varchar(256)
     FROM pg_catalog.pg_proc p
@@ -1438,53 +1368,46 @@ BEGIN
         p.pronamespace::regnamespace::text::varchar(256),
         p.proname::varchar(256),
         a.ord::int,
-        coalesce(mysql.get_mysql_proc_arg_mode(p.proargmodes[a.ord]), 'IN')::varchar(256),
+        COALESCE(mysql.get_mysql_proc_arg_mode(p.proargmodes[a.ord]), 'IN')::varchar(256),
         p.proargnames[a.ord]::varchar(256),
         mysql.get_mysql_type_name(a.typid)::varchar(256),
-        null::int,
-        null::int,
+        NULL::int,
+        NULL::int,
         10::bigint,
         0::int,
-        null::bigint,
-        null::varchar(256),
-        null::varchar(256),
+        NULL::bigint,
+        NULL::varchar(256),
+        NULL::varchar(256),
         mysql.get_mysql_type_name(a.typid)::text,
         'PROCEDURE'::varchar(256)
     FROM pg_catalog.pg_proc p
-    CROSS JOIN LATERAL pg_catalog.unnest(coalesce(p.proallargtypes, p.proargtypes::oid[])) WITH ORDINALITY AS a(typid, ord)
+    CROSS JOIN LATERAL pg_catalog.unnest(COALESCE(p.proallargtypes, p.proargtypes::oid[])) WITH ORDINALITY AS a(typid, ord)
     WHERE 16384 <= p.oid AND p.prokind = 'p'
       AND p.pronamespace NOT IN ('pg_catalog'::regnamespace, 'mysql'::regnamespace);
 END;
-$$
-STABLE LANGUAGE plpgsql;
+$$;
 
-create or replace function mysql.show_create_trigger(p_schema varchar, p_name varchar,
-                                                    out "Trigger" varchar, out sql_mode varchar, out "SQL Original Statement" text,
-                                                    out character_set_client varchar, out collation_connection varchar,
-                                                    out "Database Collation" varchar, out "Created" mysql.datetime)
-returns pg_catalog.record
-as $$
+CREATE OR REPLACE FUNCTION mysql.show_create_trigger(p_schema varchar, p_name varchar,
+                                                    OUT "Trigger" varchar, OUT sql_mode varchar, OUT "SQL Original Statement" text,
+                                                    OUT character_set_client varchar, OUT collation_connection varchar,
+                                                    OUT "Database Collation" varchar, OUT "Created" mysql.datetime)
+    RETURNS pg_catalog.record LANGUAGE sql AS $$
     SELECT trigger_name,
            sql_mode,
-           pg_catalog.concat('CREATE DEFINER=`', definer, '`@`%` TRIGGER `', trigger_name, '` ', action_timing, ' ', event_manipulation,
+           pg_catalog.concat('CREATE DEFINER=`', DEFINER, '`@`%` TRIGGER `', trigger_name, '` ', action_timing, ' ', event_manipulation,
                              ' ON `', event_object_table, '` FOR EACH ', action_orientation, ' ', action_statement),
            character_set_client,
            collation_connection,
            database_collation,
            created
-        from mys_informa_schema.triggers
-        where trigger_schema = p_schema and trigger_name = p_name;
-$$
-language sql;
+        FROM mys_informa_schema.triggers
+        WHERE trigger_schema = p_schema AND trigger_name = p_name;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_view_impl(pg_catalog.text, pg_catalog.text)
-RETURNS pg_catalog.text
-AS '$libdir/pg_mysql', 'mys_show_create_view'
-LANGUAGE C STABLE STRICT;
+    RETURNS pg_catalog.text LANGUAGE C STABLE STRICT AS '$libdir/pg_mysql', 'mys_show_create_view';
 
--- ==== PG_MySQL SHOW helpers ====
+-- ==== pg_mysql SHOW helpers ====
 
-CREATE FUNCTION mysql.show_diagnostics(boolean)
-    RETURNS TABLE ("Level" text, "Code" integer, "Message" text)
-    AS '$libdir/pg_mysql', 'mys_show_diagnostics'
-    LANGUAGE C STRICT VOLATILE;
+CREATE FUNCTION mysql.show_diagnostics(boolean) RETURNS TABLE ("Level" text, "Code" integer, "Message" text)
+    LANGUAGE C VOLATILE STRICT AS '$libdir/pg_mysql', 'mys_show_diagnostics';

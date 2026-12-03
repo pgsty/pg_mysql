@@ -8,131 +8,131 @@ REVOKE ALL ON mysql.dual FROM PUBLIC;
 GRANT SELECT, REFERENCES ON mysql.dual TO PUBLIC;
 
 -- the key parts of the tables' indexes, as SHOW INDEX shows them
-create view mys_informa_schema.statistics as
-select
-    'def'::varchar(256) as TABLE_CATALOG,
-    ns.nspname::varchar(256) as TABLE_SCHEMA,
-    tc.relname::varchar(256) as TABLE_NAME,
-    (case when ind.indisunique then 0 else 1 end)::bigint as NON_UNIQUE,
-    ns.nspname::varchar(256) as INDEX_SCHEMA,
-    mysql.index_key_name(ind.indexrelid)::varchar(256) as INDEX_NAME,
-    k.seq::bigint as SEQ_IN_INDEX,
-    k.column_name::varchar(256) as COLUMN_NAME,
-    'A'::varchar(256) as "collation",
-    0::bigint as CARDINALITY,
-    k.sub_part::bigint as SUB_PART,
-    NULL::varchar(256) as PACKED,
-    (case when att.attnotnull then '' else 'YES' end)::varchar(256) as NULLABLE,
-    pg_catalog.upper(case when am.amname='mysql_prefix' then 'btree' else am.amname end)::varchar(256) as INDEX_TYPE,
-    ''::varchar(256) as COMMENT,
-    ''::varchar(256) as INDEX_COMMENT
-from pg_catalog.pg_index ind
-    join pg_catalog.pg_class tc on tc.oid = ind.indrelid
-    join pg_catalog.pg_namespace ns on ns.oid = tc.relnamespace
-    join pg_catalog.pg_class ic on ic.oid = ind.indexrelid
-    join pg_catalog.pg_am am on am.oid = ic.relam
-    cross join lateral mysql.index_key_parts(ind.indexrelid) k
-    join pg_catalog.pg_attribute att on att.attrelid = ind.indrelid and att.attname = k.column_name
-where tc.oid >= 16384 and tc.relkind in ('r', 'p');
+CREATE VIEW mys_informa_schema.statistics AS
+SELECT
+    'def'::varchar(256) AS TABLE_CATALOG,
+    ns.nspname::varchar(256) AS TABLE_SCHEMA,
+    tc.relname::varchar(256) AS TABLE_NAME,
+    (CASE WHEN ind.indisunique THEN 0 ELSE 1 END)::bigint AS NON_UNIQUE,
+    ns.nspname::varchar(256) AS INDEX_SCHEMA,
+    mysql.index_key_name(ind.indexrelid)::varchar(256) AS INDEX_NAME,
+    k.seq::bigint AS SEQ_IN_INDEX,
+    k.column_name::varchar(256) AS COLUMN_NAME,
+    'A'::varchar(256) AS "collation",
+    0::bigint AS CARDINALITY,
+    k.sub_part::bigint AS SUB_PART,
+    NULL::varchar(256) AS PACKED,
+    (CASE WHEN att.attnotnull THEN '' ELSE 'YES' END)::varchar(256) AS NULLABLE,
+    pg_catalog.upper(CASE WHEN am.amname='mysql_prefix' THEN 'btree' ELSE am.amname END)::varchar(256) AS INDEX_TYPE,
+    ''::varchar(256) AS COMMENT,
+    ''::varchar(256) AS INDEX_COMMENT
+FROM pg_catalog.pg_index ind
+    JOIN pg_catalog.pg_class tc ON tc.oid = ind.indrelid
+    JOIN pg_catalog.pg_namespace ns ON ns.oid = tc.relnamespace
+    JOIN pg_catalog.pg_class ic ON ic.oid = ind.indexrelid
+    JOIN pg_catalog.pg_am am ON am.oid = ic.relam
+    CROSS JOIN LATERAL mysql.index_key_parts(ind.indexrelid) k
+    JOIN pg_catalog.pg_attribute att ON att.attrelid = ind.indrelid AND att.attname = k.column_name
+WHERE tc.oid >= 16384 AND tc.relkind IN ('r', 'p');
 
-create view mys_informa_schema.schemata as
-select
-    'def'::varchar(256) as CATALOG_NAME,
-    sch.nspname::varchar(256) as SCHEMA_NAME,
-    'utf8mb4'::varchar(256) as DEFAULT_CHARACTER_SET_NAME,
-    'utf8mb4_general_ci'::varchar(256) as DEFAULT_COLLATION_NAME,
-    'NULL'::varchar(256) as SQL_PATH
-from pg_catalog.pg_namespace sch
+CREATE VIEW mys_informa_schema.schemata AS
+SELECT
+    'def'::varchar(256) AS CATALOG_NAME,
+    sch.nspname::varchar(256) AS SCHEMA_NAME,
+    'utf8mb4'::varchar(256) AS DEFAULT_CHARACTER_SET_NAME,
+    'utf8mb4_general_ci'::varchar(256) AS DEFAULT_COLLATION_NAME,
+    'NULL'::varchar(256) AS SQL_PATH
+FROM pg_catalog.pg_namespace sch
 WHERE sch.nspname !~ '^pg_'
 ORDER BY 1;
 
-create view mys_informa_schema.views as
-select
-    'def'::varchar(256) as TABLE_CATALOG,
-    ns.nspname::varchar(256) as Table_Schema,
-    cl.relname::varchar(256) as Table_Name,
-    'VIEW'::varchar(256) as Table_Type, 
-    ' '::text as VIEW_DEFINITION,
+CREATE VIEW mys_informa_schema.views AS
+SELECT
+    'def'::varchar(256) AS TABLE_CATALOG,
+    ns.nspname::varchar(256) AS Table_Schema,
+    cl.relname::varchar(256) AS Table_Name,
+    'VIEW'::varchar(256) AS Table_Type,
+    ' '::text AS VIEW_DEFINITION,
     (CASE WHEN 'check_option=local' = ANY(cl.reloptions) THEN 'LOCAL'
           WHEN 'check_option=cascaded' = ANY(cl.reloptions) THEN 'CASCADED'
-          ELSE 'NONE' END)::varchar(256) as Check_option,
-    'YES'::varchar(256) as IS_UPDATABLE,
-    'user1@%'::varchar(256) as Definer,
-    'DEFINER'::varchar(256) as Security_type,
-    'utf8mb4'::varchar(256) as CHARACTER_SET_CLIENT,
-    'utf8mb4_general_ci'::varchar(256) as COLLATION_CONNECTION
-from pg_catalog.pg_namespace ns, pg_catalog.pg_class cl 
-where cl.relnamespace = ns.oid and cl.relname !~ '^pg_' and cl.relname !~ '^sys_' and cl.relkind = 'v'
-order by 1;
+          ELSE 'NONE' END)::varchar(256) AS Check_option,
+    'YES'::varchar(256) AS IS_UPDATABLE,
+    'user1@%'::varchar(256) AS DEFINER,
+    'DEFINER'::varchar(256) AS Security_type,
+    'utf8mb4'::varchar(256) AS CHARACTER_SET_CLIENT,
+    'utf8mb4_general_ci'::varchar(256) AS COLLATION_CONNECTION
+FROM pg_catalog.pg_namespace ns, pg_catalog.pg_class cl
+WHERE cl.relnamespace = ns.oid AND cl.relname !~ '^pg_' AND cl.relname !~ '^sys_' AND cl.relkind = 'v'
+ORDER BY 1;
 
-create view mys_informa_schema.indexs as
-select
-    (select ns.nspname
-        from pg_namespace ns
-        where ns.oid = (select cl_sub.relnamespace
-                            from pg_class cl_sub
-                            where cl_sub.oid = ind.indrelid)
-        )::varchar(256) as schema_name,
-    (select cl_sub.relname
-        from pg_class cl_sub
-        where (cl_sub.oid = ind.indrelid)
-        )::varchar(256) as table_name,
-    (case when ind.indisunique = 1 then 0 else 1 end)::int as Non_unique,
-    mysql.index_key_name(ind.indexrelid)::varchar(256) as key_name,
-    (mysql.get_seq_in_index(att.attnum::pg_catalog.text, ind.indkey))::int as Seq_in_index,
-    att.attname::varchar(256) as Column_name,
-    'A'::varchar(256) as Collation,
-    0::int as Cardinality,
-    NULL::int as Sub_part,
-    NULL::varchar(256) as Packed,
-    (case when att.attnotnull then '' else 'YES' end) as _null,
-    pg_catalog.upper((select case when am.amname='mysql_prefix' then 'btree' else am.amname end
-        from pg_am am, pg_class cl_sub
-        where am.oid = cl_sub.relam and cl_sub.oid = ind.indexrelid
-        ))::varchar(256) as Index_type,
-    ''::varchar(256) as _comment,
-    (select ds.description
-        from pg_catalog.pg_description ds
-        where ds.objoid = cl.oid and ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass and ds.objsubid = 0
-        )::varchar(512) as Index_comment
-from pg_attribute att, pg_index ind, pg_class cl
-where (att.attnum = any(ind.indkey)) and (att.attrelid = cl.oid) and (ind.indrelid = cl.oid)
-union
-select
-    (select ns.nspname
-        from pg_namespace ns
-        where ns.oid = cons.connamespace
-        )::varchar(256) as schema_name,
-    (select cl.relname
-        from pg_class cl
-        where (cl.oid = cons.conrelid)
-        )::varchar(256) as table_name,
-    1::int as Non_unique,
-    cons.conname::varchar(256) as key_name,
-    1::int as Seq_in_index,
-    (select att.attname
-        from pg_attribute att
-        where (att.attnum = cons.conkey[1]) and (att.attrelid = cons.conrelid)
-        )::varchar(256) as Column_name,
-    'A'::varchar(256) as Collation,
-    0::int as Cardinality,
-    NULL::int as Sub_part,
-    NULL::varchar(256) as Packed,
-    '' as _null,
-    'BTREE'::varchar(256) as Index_type,
-    ''::varchar(256) as _comment,
-    ''::varchar(256) as Index_comment
-from pg_constraint cons
-where (cons.contype = 'f');
+CREATE VIEW mys_informa_schema.indexs AS
+SELECT
+    (SELECT ns.nspname
+        FROM pg_namespace ns
+        WHERE ns.oid = (SELECT cl_sub.relnamespace
+                            FROM pg_class cl_sub
+                            WHERE cl_sub.oid = ind.indrelid)
+        )::varchar(256) AS schema_name,
+    (SELECT cl_sub.relname
+        FROM pg_class cl_sub
+        WHERE (cl_sub.oid = ind.indrelid)
+        )::varchar(256) AS table_name,
+    (CASE WHEN ind.indisunique = 1 THEN 0 ELSE 1 END)::int AS Non_unique,
+    mysql.index_key_name(ind.indexrelid)::varchar(256) AS key_name,
+    (mysql.get_seq_in_index(att.attnum::pg_catalog.text, ind.indkey))::int AS Seq_in_index,
+    att.attname::varchar(256) AS Column_name,
+    'A'::varchar(256) AS Collation,
+    0::int AS Cardinality,
+    NULL::int AS Sub_part,
+    NULL::varchar(256) AS Packed,
+    (CASE WHEN att.attnotnull THEN '' ELSE 'YES' END) AS _null,
+    pg_catalog.upper((SELECT CASE WHEN am.amname='mysql_prefix' THEN 'btree' ELSE am.amname END
+        FROM pg_am am, pg_class cl_sub
+        WHERE am.oid = cl_sub.relam AND cl_sub.oid = ind.indexrelid
+        ))::varchar(256) AS Index_type,
+    ''::varchar(256) AS _comment,
+    (SELECT ds.description
+        FROM pg_catalog.pg_description ds
+        WHERE ds.objoid = cl.oid AND ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass AND ds.objsubid = 0
+        )::varchar(512) AS Index_comment
+FROM pg_attribute att, pg_index ind, pg_class cl
+WHERE (att.attnum = ANY(ind.indkey)) AND (att.attrelid = cl.oid) AND (ind.indrelid = cl.oid)
+UNION
+SELECT
+    (SELECT ns.nspname
+        FROM pg_namespace ns
+        WHERE ns.oid = cons.connamespace
+        )::varchar(256) AS schema_name,
+    (SELECT cl.relname
+        FROM pg_class cl
+        WHERE (cl.oid = cons.conrelid)
+        )::varchar(256) AS table_name,
+    1::int AS Non_unique,
+    cons.conname::varchar(256) AS key_name,
+    1::int AS Seq_in_index,
+    (SELECT att.attname
+        FROM pg_attribute att
+        WHERE (att.attnum = cons.conkey[1]) AND (att.attrelid = cons.conrelid)
+        )::varchar(256) AS Column_name,
+    'A'::varchar(256) AS Collation,
+    0::int AS Cardinality,
+    NULL::int AS Sub_part,
+    NULL::varchar(256) AS Packed,
+    '' AS _null,
+    'BTREE'::varchar(256) AS Index_type,
+    ''::varchar(256) AS _comment,
+    ''::varchar(256) AS Index_comment
+FROM pg_constraint cons
+WHERE (cons.contype = 'f');
 
 CREATE OR REPLACE VIEW mys_informa_schema.partitions AS
 SELECT
-'def'::varchar(512) as TABLE_CATALOG,
+'def'::varchar(512) AS TABLE_CATALOG,
 n.nspname::varchar(64) AS TABLE_SCHEMA,
 p.relname::varchar(64) AS TABLE_NAME,
 c.relname::varchar(64) AS PARTITION_NAME,
 NULL::varchar(64) AS SUBPARTITION_NAME,
-rank() over(partition by p.relname order by c.oid) AS PARTITION_ORDINAL_POSITION,
+rank() OVER(PARTITION BY p.relname ORDER BY c.oid) AS PARTITION_ORDINAL_POSITION,
 NULL::bigint AS SUBPARTITION_ORDINAL_POSITION,
 CASE pg_partitioned_table.partstrat
 WHEN 'r'::char THEN 'RANGE'::varchar(18)
@@ -156,7 +156,7 @@ NULL::mysql.datetime AS CHECK_TIME,
 NULL::bigint AS CHECKSUM,
 ''::varchar(80) AS PARTITION_COMMENT,
 'default'::varchar(12) AS NODEGROUP,
-coalesce(t.spcname::text, 'PG_DEFAULT')::varchar(64) as TABLESPACE_NAME
+COALESCE(t.spcname::text, 'PG_DEFAULT')::varchar(64) AS TABLESPACE_NAME
 FROM pg_inherits i
 JOIN pg_partitioned_table ON i.inhparent = pg_partitioned_table.partrelid
 JOIN pg_class p ON i.inhparent = p.oid
@@ -168,16 +168,16 @@ LEFT JOIN (SELECT parent.oid, parent.relname AS partitioned_table_name,
     LEFT JOIN pg_inherits ON pg_inherits.inhparent = parent.oid
     LEFT JOIN pg_class child ON pg_inherits.inhrelid = child.oid
     WHERE parent.relkind = 'p'
-    GROUP BY parent.oid, parent.relname, parent.relkind) par on par.oid = i.inhrelid
-LEFT JOIN pg_tablespace t on p.reltablespace = t.oid
-LEFT JOIN (select i.inhparent,  sum(c.relpages) as blocks
-    from pg_class c LEFT JOIN pg_inherits i ON c.oid=i.inhrelid
-    where c.relispartition is true group by 1) s on c.oid = s.inhparent
-LEFT JOIN (select schemaname, tablename, sum(avg_width) as stawidth
+    GROUP BY parent.oid, parent.relname, parent.relkind) par ON par.oid = i.inhrelid
+LEFT JOIN pg_tablespace t ON p.reltablespace = t.oid
+LEFT JOIN (SELECT i.inhparent,  sum(c.relpages) AS blocks
+    FROM pg_class c LEFT JOIN pg_inherits i ON c.oid=i.inhrelid
+    WHERE c.relispartition IS TRUE GROUP BY 1) s ON c.oid = s.inhparent
+LEFT JOIN (SELECT schemaname, tablename, sum(avg_width) AS stawidth
     FROM pg_catalog.pg_stats
-    group by schemaname, tablename) avg_row
-    on n.nspname = avg_row.schemaname and c.relname = avg_row.tablename
-WHERE p.relispartition = false AND p.relkind NOT IN ('i', 'I') order by 1, 2, 3;
+    GROUP BY schemaname, tablename) avg_row
+    ON n.nspname = avg_row.schemaname AND c.relname = avg_row.tablename
+WHERE p.relispartition = FALSE AND p.relkind NOT IN ('i', 'I') ORDER BY 1, 2, 3;
 
 -- The historical names are kept because the raw grammar references them.
 CREATE OR REPLACE VIEW mys_informa_schema.empty_session_variables AS
@@ -187,317 +187,317 @@ FROM mys_informa_schema.base_variables;
 
 CREATE OR REPLACE VIEW mys_informa_schema.empty_global_variables AS
 SELECT variable_name::varchar(128) AS variable_name,
-       mysql.show_system_variable(variable_name, false)::varchar(1024) AS value
+       mysql.show_system_variable(variable_name, FALSE)::varchar(1024) AS value
 FROM mys_informa_schema.base_variables WHERE sess_global_type IN (0, 1, 3);
 
-create view mys_informa_schema.tables as
-select
-    'def'::varchar(256) as TABLE_CATALOG,
-    (select ns.nspname from pg_catalog.pg_namespace ns where ns.oid = cl.relnamespace)::varchar(256) as Table_Schema,
-    cl.relname::varchar(256) as Table_Name,
-    (case when cl.relkind='v' then 'VIEW' else 'BASE TABLE' end)::varchar(256) as Table_Type,
-    (case when cl.relkind<>'v' then 'InnoDB' end)::varchar(256) as Engine,
-    (case when cl.relkind<>'v' then 10 end)::bigint as Version,
-    (case when cl.relkind<>'v' then 'Dynamic' end)::varchar(256) as Row_format,
-    (case when cl.relkind<>'v' then cl.reltuples end)::bigint as Table_Rows,
-    (case when cl.relkind<>'v' then 100 end)::bigint as Avg_row_length,
-    (case when cl.relkind<>'v' then 16384 end)::bigint as Data_length,
-    (case when cl.relkind<>'v' then 16384 end)::bigint as Max_data_length,
-    (case when cl.relkind<>'v' then 16384 end)::bigint as Index_length,
-    (case when cl.relkind<>'v' then 16384 end)::bigint as Data_free,
-    (case when cl.relkind<>'v' then (select count(*) from pg_class where relname like concat(cl.relname, '%') and relkind = 'S') end)::bigint as Auto_increment,
-    NULL::bigint as Create_time,
-    NULL::bigint as Update_time,
-    NULL::timestamp as Check_time,
-    (case when cl.relkind<>'v' then 'utf8mb4_general_ci' end)::varchar(256) as Table_Collation,
-    NULL::bigint as Checksum,
-    (case when cl.relkind<>'v' then '' end)::varchar(256) as Create_options,
-    (case when cl.relkind='v' then 'VIEW' else (select ds.description from pg_catalog.pg_description ds where ds.objoid = cl.oid and ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass and ds.objsubid = 0) end)::varchar(512) as Table_Comment
-from pg_catalog.pg_class cl
-where cl.oid >= 16384 and cl.relkind in ('r', 'p', 'v')
-order by 1;
+CREATE VIEW mys_informa_schema.tables AS
+SELECT
+    'def'::varchar(256) AS TABLE_CATALOG,
+    (SELECT ns.nspname FROM pg_catalog.pg_namespace ns WHERE ns.oid = cl.relnamespace)::varchar(256) AS Table_Schema,
+    cl.relname::varchar(256) AS Table_Name,
+    (CASE WHEN cl.relkind='v' THEN 'VIEW' ELSE 'BASE TABLE' END)::varchar(256) AS Table_Type,
+    (CASE WHEN cl.relkind<>'v' THEN 'InnoDB' END)::varchar(256) AS Engine,
+    (CASE WHEN cl.relkind<>'v' THEN 10 END)::bigint AS Version,
+    (CASE WHEN cl.relkind<>'v' THEN 'Dynamic' END)::varchar(256) AS Row_format,
+    (CASE WHEN cl.relkind<>'v' THEN cl.reltuples END)::bigint AS Table_Rows,
+    (CASE WHEN cl.relkind<>'v' THEN 100 END)::bigint AS Avg_row_length,
+    (CASE WHEN cl.relkind<>'v' THEN 16384 END)::bigint AS Data_length,
+    (CASE WHEN cl.relkind<>'v' THEN 16384 END)::bigint AS Max_data_length,
+    (CASE WHEN cl.relkind<>'v' THEN 16384 END)::bigint AS Index_length,
+    (CASE WHEN cl.relkind<>'v' THEN 16384 END)::bigint AS Data_free,
+    (CASE WHEN cl.relkind<>'v' THEN (SELECT count(*) FROM pg_class WHERE relname LIKE concat(cl.relname, '%') AND relkind = 'S') END)::bigint AS Auto_increment,
+    NULL::bigint AS Create_time,
+    NULL::bigint AS Update_time,
+    NULL::timestamp AS Check_time,
+    (CASE WHEN cl.relkind<>'v' THEN 'utf8mb4_general_ci' END)::varchar(256) AS Table_Collation,
+    NULL::bigint AS Checksum,
+    (CASE WHEN cl.relkind<>'v' THEN '' END)::varchar(256) AS Create_options,
+    (CASE WHEN cl.relkind='v' THEN 'VIEW' ELSE (SELECT ds.description FROM pg_catalog.pg_description ds WHERE ds.objoid = cl.oid AND ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass AND ds.objsubid = 0) END)::varchar(512) AS Table_Comment
+FROM pg_catalog.pg_class cl
+WHERE cl.oid >= 16384 AND cl.relkind IN ('r', 'p', 'v')
+ORDER BY 1;
 
 CREATE VIEW mys_informa_schema.functions AS
 SELECT
-    (select ns.nspname from pg_namespace ns where ns.oid = pc.pronamespace)::varchar(256) as Db,
-    pc.proname::varchar(256) as Name,
-    'FUNCTION'::varchar(256) as Type,
-    (mysql.get_func_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.prorettype, pc.proargtypes, pc.proargnames, pc.prosrc))::text as Define,
-    pg_catalog.pg_get_userbyid(pc.proowner)::varchar(256) as Definer,
-    null::varchar(256) as Modified,
-    null::varchar(256) as Created,
-    'DEFINER'::varchar(256) as Security_type,
-    ''::varchar(512) as Comment,
-    'utf8mb4'::varchar(128) as Character_set_client,
-    'utf8mb4_general_ci'::varchar(128) as Collation_connection,
-    'utf8mb4_general_ci'::varchar(128) as Database_Collation
+    (SELECT ns.nspname FROM pg_namespace ns WHERE ns.oid = pc.pronamespace)::varchar(256) AS Db,
+    pc.proname::varchar(256) AS name,
+    'FUNCTION'::varchar(256) AS Type,
+    (mysql.get_func_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.prorettype, pc.proargtypes, pc.proargnames, pc.prosrc))::text AS Define,
+    pg_catalog.pg_get_userbyid(pc.proowner)::varchar(256) AS DEFINER,
+    NULL::varchar(256) AS Modified,
+    NULL::varchar(256) AS Created,
+    'DEFINER'::varchar(256) AS Security_type,
+    ''::varchar(512) AS Comment,
+    'utf8mb4'::varchar(128) AS Character_set_client,
+    'utf8mb4_general_ci'::varchar(128) AS Collation_connection,
+    'utf8mb4_general_ci'::varchar(128) AS Database_Collation
 FROM pg_proc pc
-WHERE pc.prokind = 'f' and substring(pc.proname from 1 for 21) != 'func_reset_serial_for';
+WHERE pc.prokind = 'f' AND SUBSTRING(pc.proname FROM 1 FOR 21) != 'func_reset_serial_for';
 
 CREATE VIEW mys_informa_schema.procedures AS
 SELECT
-    (select ns.nspname from pg_namespace ns where ns.oid = pc.pronamespace)::varchar(256) as Db,
-    pc.proname::varchar(256) as Name,
-    'PROCEDURE'::varchar(256) as Type,
-    (mysql.get_proc_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.proargtypes, pc.proallargtypes, pc.proargmodes, pc.proargnames, pc.prosrc))::text as Define,
-    pg_catalog.pg_get_userbyid(pc.proowner)::varchar(256) as Definer,
-    '2022-10-21 10:20:30'::varchar(256) as Modified,
-    '2022-10-20 10:20:30'::varchar(256) as Created,
-    'DEFINER'::varchar(256) as Security_type,
-    ''::varchar(512) as Comment,
-    'utf8mb4'::varchar(128) as Character_set_client,
-    'utf8mb4_general_ci'::varchar(128) as Collation_connection,
-    'utf8mb4_general_ci'::varchar(128) as Database_Collation
+    (SELECT ns.nspname FROM pg_namespace ns WHERE ns.oid = pc.pronamespace)::varchar(256) AS Db,
+    pc.proname::varchar(256) AS name,
+    'PROCEDURE'::varchar(256) AS Type,
+    (mysql.get_proc_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.proargtypes, pc.proallargtypes, pc.proargmodes, pc.proargnames, pc.prosrc))::text AS Define,
+    pg_catalog.pg_get_userbyid(pc.proowner)::varchar(256) AS DEFINER,
+    '2022-10-21 10:20:30'::varchar(256) AS Modified,
+    '2022-10-20 10:20:30'::varchar(256) AS Created,
+    'DEFINER'::varchar(256) AS Security_type,
+    ''::varchar(512) AS Comment,
+    'utf8mb4'::varchar(128) AS Character_set_client,
+    'utf8mb4_general_ci'::varchar(128) AS Collation_connection,
+    'utf8mb4_general_ci'::varchar(128) AS Database_Collation
 FROM pg_proc pc
-WHERE pc.prokind = 'p' and substring(pc.proname from 1 for 21) != 'func_reset_serial_for';
+WHERE pc.prokind = 'p' AND SUBSTRING(pc.proname FROM 1 FOR 21) != 'func_reset_serial_for';
 
 CREATE OR REPLACE VIEW mys_informa_schema.columns AS
 SELECT
-    'def'::varchar(256) as TABLE_CATALOG,
-    ns.nspname::varchar(256) as TABLE_SCHEMA,
-    cl.relname::varchar(256) as TABLE_NAME,
-    att.attname::varchar(256) as COLUMN_NAME,
-    att.attnum::bigint as ORDINAL_POSITION,
-    (mysql.amend_def_val(pg_get_expr((select ad.adbin from pg_catalog.pg_attrdef ad where ad.adnum = att.attnum and ad.adrelid = att.attrelid and att.attgenerated = ''), att.attrelid)))::text as COLUMN_DEFAULT,
-    (case when att.attnotnull then 'NO' else 'YES' end)::varchar(8) as IS_NULLABLE,
-    split_part(split_part(ct.type_name,'(',1),' ',1)::varchar(64) as DATA_TYPE,
-    (select case when ty.typname in ('binary_n','varbinary_n') then att.atttypmod when ty.typname in ('varchar','bpchar') and att.atttypmod>=4 then (att.atttypmod-4) when ty.typname in ('text','blob') then 65535 end from pg_catalog.pg_type ty where ty.oid=att.atttypid)::bigint as CHARACTER_MAXIMUM_LENGTH,
-    (select case when ty.typname in ('binary_n','varbinary_n') then att.atttypmod when ty.typname in ('varchar','bpchar') and att.atttypmod>=4 then (att.atttypmod-4) * 4 when ty.typname in ('text','blob') then 65535 end from pg_catalog.pg_type ty where ty.oid=att.atttypid)::bigint as CHARACTER_OCTET_LENGTH,
-    (case when att.atttypid='pg_catalog.numeric'::pg_catalog.regtype then (mysql.decimal_ps(att.atttypmod))[1] end)::bigint as NUMERIC_PRECISION,
-    (case when att.atttypid='pg_catalog.numeric'::pg_catalog.regtype then (mysql.decimal_ps(att.atttypmod))[2] end)::bigint as NUMERIC_SCALE,
-    (case when att.atttypid in ('pg_catalog.time'::regtype,'pg_catalog.timestamp'::regtype,'mysql.datetime'::regtype) then case when att.atttypmod < 0 then 6 else att.atttypmod end end)::bigint as DATETIME_PRECISION,
-    (case when att.attcollation<>0 then 'utf8mb4' end)::varchar(256) as CHARACTER_SET_NAME,
-    (select
-        case
-            when ty.typname='tinyint' then NULL
-            when ty.typname='tinyint signed' then NULL
-            when ty.typname='tinyint unsigned' then NULL
-            when ty.typname='smallint' then NULL
-            when ty.typname='smallint signed' then NULL
-            when ty.typname='smallint unsigned' then NULL
-            when ty.typname='mediumint' then NULL
-            when ty.typname='mediumint signed' then NULL
-            when ty.typname='mediumint unsigned' then NULL
-            when ty.typname='int4' then NULL
-            when ty.typname='int signed' then NULL
-            when ty.typname='int unsigned' then NULL
-            when ty.typname='int8' then NULL
-            when ty.typname='bigint signed' then NULL
-            when ty.typname='bigint unsigned' then NULL
-            when ty.typname='date' then NULL
-            when ty.typname='time' then NULL
-            when ty.typname='datetime' then NULL
-            when ty.typname='timestamp' then NULL
-            when ty.typname='bit' then NULL
-            when ty.typname='varbit' then NULL
-            when ty.typname in ('binary','binary_n','varbinary_n') then NULL
-            when ty.typname='varbinary' then NULL
-            when ty.typname='tinyblob' then NULL
-            when ty.typname='blob' then NULL
-            when ty.typname='mediumblob' then NULL
-            when ty.typname='longblob' then NULL
-            when mysql.left(ty.typname, 5)='float' then NULL
-            when ty.typname='double' then NULL
-            when ty.typname='decimal' then NULL
-            when ty.typname='numeric' then NULL
-            when ty.typname='real' then NULL
-            when ty.typname='year_' then NULL
-            else 'utf8mb4_0900_ai_ci'
-        end
-        from pg_catalog.pg_type ty
-        where att.atttypid = ty.oid)::varchar(256) as COLLATION_NAME,
-    ct.type_name::text as COLUMN_TYPE,
-    (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) as COLUMN_KEY,
-    mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text as EXTRA,
-    'select,insert,update,references'::varchar(256) as PRIVILEGES,
-    col_description(att.attrelid, att.attnum)::varchar(512) as COLUMN_COMMENT,
-    (case when att.attgenerated <> '' then mysql.column_generation(att.attrelid, att.attnum)
-          else '' end)::text as GENERATION_EXPRESSION,
-    1::int as SRS_ID
+    'def'::varchar(256) AS TABLE_CATALOG,
+    ns.nspname::varchar(256) AS TABLE_SCHEMA,
+    cl.relname::varchar(256) AS TABLE_NAME,
+    att.attname::varchar(256) AS COLUMN_NAME,
+    att.attnum::bigint AS ORDINAL_POSITION,
+    (mysql.amend_def_val(pg_get_expr((SELECT ad.adbin FROM pg_catalog.pg_attrdef ad WHERE ad.adnum = att.attnum AND ad.adrelid = att.attrelid AND att.attgenerated = ''), att.attrelid)))::text AS COLUMN_DEFAULT,
+    (CASE WHEN att.attnotnull THEN 'NO' ELSE 'YES' END)::varchar(8) AS IS_NULLABLE,
+    split_part(split_part(ct.type_name,'(',1),' ',1)::varchar(64) AS DATA_TYPE,
+    (SELECT CASE WHEN ty.typname IN ('binary_n','varbinary_n') THEN att.atttypmod WHEN ty.typname IN ('varchar','bpchar') AND att.atttypmod>=4 THEN (att.atttypmod-4) WHEN ty.typname IN ('text','blob') THEN 65535 END FROM pg_catalog.pg_type ty WHERE ty.oid=att.atttypid)::bigint AS CHARACTER_MAXIMUM_LENGTH,
+    (SELECT CASE WHEN ty.typname IN ('binary_n','varbinary_n') THEN att.atttypmod WHEN ty.typname IN ('varchar','bpchar') AND att.atttypmod>=4 THEN (att.atttypmod-4) * 4 WHEN ty.typname IN ('text','blob') THEN 65535 END FROM pg_catalog.pg_type ty WHERE ty.oid=att.atttypid)::bigint AS CHARACTER_OCTET_LENGTH,
+    (CASE WHEN att.atttypid='pg_catalog.numeric'::pg_catalog.regtype THEN (mysql.decimal_ps(att.atttypmod))[1] END)::bigint AS NUMERIC_PRECISION,
+    (CASE WHEN att.atttypid='pg_catalog.numeric'::pg_catalog.regtype THEN (mysql.decimal_ps(att.atttypmod))[2] END)::bigint AS NUMERIC_SCALE,
+    (CASE WHEN att.atttypid IN ('pg_catalog.time'::regtype,'pg_catalog.timestamp'::regtype,'mysql.datetime'::regtype) THEN CASE WHEN att.atttypmod < 0 THEN 6 ELSE att.atttypmod END END)::bigint AS DATETIME_PRECISION,
+    (CASE WHEN att.attcollation<>0 THEN 'utf8mb4' END)::varchar(256) AS CHARACTER_SET_NAME,
+    (SELECT
+        CASE
+            WHEN ty.typname='tinyint' THEN NULL
+            WHEN ty.typname='tinyint signed' THEN NULL
+            WHEN ty.typname='tinyint unsigned' THEN NULL
+            WHEN ty.typname='smallint' THEN NULL
+            WHEN ty.typname='smallint signed' THEN NULL
+            WHEN ty.typname='smallint unsigned' THEN NULL
+            WHEN ty.typname='mediumint' THEN NULL
+            WHEN ty.typname='mediumint signed' THEN NULL
+            WHEN ty.typname='mediumint unsigned' THEN NULL
+            WHEN ty.typname='int4' THEN NULL
+            WHEN ty.typname='int signed' THEN NULL
+            WHEN ty.typname='int unsigned' THEN NULL
+            WHEN ty.typname='int8' THEN NULL
+            WHEN ty.typname='bigint signed' THEN NULL
+            WHEN ty.typname='bigint unsigned' THEN NULL
+            WHEN ty.typname='date' THEN NULL
+            WHEN ty.typname='time' THEN NULL
+            WHEN ty.typname='datetime' THEN NULL
+            WHEN ty.typname='timestamp' THEN NULL
+            WHEN ty.typname='bit' THEN NULL
+            WHEN ty.typname='varbit' THEN NULL
+            WHEN ty.typname IN ('binary','binary_n','varbinary_n') THEN NULL
+            WHEN ty.typname='varbinary' THEN NULL
+            WHEN ty.typname='tinyblob' THEN NULL
+            WHEN ty.typname='blob' THEN NULL
+            WHEN ty.typname='mediumblob' THEN NULL
+            WHEN ty.typname='longblob' THEN NULL
+            WHEN mysql.left(ty.typname, 5)='float' THEN NULL
+            WHEN ty.typname='double' THEN NULL
+            WHEN ty.typname='decimal' THEN NULL
+            WHEN ty.typname='numeric' THEN NULL
+            WHEN ty.typname='real' THEN NULL
+            WHEN ty.typname='year_' THEN NULL
+            ELSE 'utf8mb4_0900_ai_ci'
+        END
+        FROM pg_catalog.pg_type ty
+        WHERE att.atttypid = ty.oid)::varchar(256) AS COLLATION_NAME,
+    ct.type_name::text AS COLUMN_TYPE,
+    (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) AS COLUMN_KEY,
+    mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text AS EXTRA,
+    'select,insert,update,references'::varchar(256) AS PRIVILEGES,
+    col_description(att.attrelid, att.attnum)::varchar(512) AS COLUMN_COMMENT,
+    (CASE WHEN att.attgenerated <> '' THEN mysql.column_generation(att.attrelid, att.attnum)
+          ELSE '' END)::text AS GENERATION_EXPRESSION,
+    1::int AS SRS_ID
 FROM pg_catalog.pg_attribute att
 JOIN pg_catalog.pg_class cl ON cl.oid = att.attrelid
 JOIN pg_catalog.pg_namespace ns ON ns.oid = cl.relnamespace
 -- Both type fields share this result, including one precision warning per column.
 CROSS JOIN LATERAL (
     SELECT (SELECT type_name FROM mysql.column_type_row(
-        CASE WHEN att.attidentity <> '' THEN coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid)
+        CASE WHEN att.attidentity <> '' THEN COALESCE(mysql.column_domain(att.attrelid, att.attnum), att.atttypid)
              ELSE att.atttypid END, att.atttypmod)) AS type_name
     OFFSET 0
 ) ct
-WHERE 16384 <= att.attrelid and att.attname != 'tableoid' and att.attname != 'cmax' and
-      att.attname != 'xmax' and att.attname != 'cmin' and att.attname != 'xmin' and
-      att.attname != 'ctid' and att.attname not like '%pg.dropped.%'
-order by att.attnum;
+WHERE 16384 <= att.attrelid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
+      att.attname != 'xmax' AND att.attname != 'cmin' AND att.attname != 'xmin' AND
+      att.attname != 'ctid' AND att.attname NOT LIKE '%pg.dropped.%'
+ORDER BY att.attnum;
 
-create view mys_informa_schema.routines as
-    select
-        proname::varchar(64) as specific_name,
-        'def'::varchar(512) as routine_catalog,
-        pronamespace::regnamespace::varchar(64) as routine_schema,
-        proname::varchar(64) as routine_name,
-        (case when pg_proc.prokind = 'f'::text THEN 'FUNCTION'  else 'PROCEDURE' end)::varchar(9) as routine_type,
-        (case
-            when pg_proc.prokind = 'f'::text THEN
-                (select
-                    case
-                        when ty.typname='tinyint' then 'tinyint'
-                        when ty.typname='tinyint signed' then 'tinyint signed'
-                        when ty.typname='tinyint unsigned' then 'tinyint unsigned'
-                        when ty.typname='smallint' then 'smallint'
-                        when ty.typname='smallint signed' then 'smallint signed'
-                        when ty.typname='smallint unsigned' then 'smallint unsigned'
-                        when ty.typname='mediumint' then 'mediumint'
-                        when ty.typname='mediumint signed' then 'mediumint signed'
-                        when ty.typname='mediumint unsigned' then 'mediumint unsigned'
-                        when ty.typname='int4' then 'int'
-                        when ty.typname='int signed' then 'int signed'
-                        when ty.typname='int unsigned' then 'int unsigned'
-                        when ty.typname='int8' then 'bigint'
-                        when ty.typname='bigint signed' then 'bigint signed'
-                        when ty.typname='bigint unsigned' then 'bigint unsigned'
-                        when ty.typname='varchar' then 'varchar'
-                        when ty.typname='bpchar' then 'char'
-                        when ty.typname='text' then 'text'
-                        when ty.typname='date' then 'date'
-                        when ty.typname='time' then 'time'
-                        when ty.typname='datetime' then 'datetime'
-                        when ty.typname='timestamp' then 'timestamp'
-                        when ty.typname='bit' then 'bit'
-                        when ty.typname='varbit' then 'bit'
-                        when ty.typname='binary' then 'binary'
-                        when ty.typname='varbinary' then 'varbinary'
-                        when ty.typname='tinyblob' then 'tinyblob'
-                        when ty.typname='blob' then 'blob'
-                        when ty.typname='mediumblob' then 'mediumblob'
-                        when ty.typname='longblob' then 'longblob'
-                        when ty.typname='float8' then 'double'
-            when mysql.left(ty.typname, 5)='float' then 'float'
-                        when ty.typname='double' then 'double'
-                        when ty.typname='decimal' then 'decimal'
-                        when ty.typname='numeric' then 'decimal'
-                        when ty.typname='real' then 'double'
-                        when ty.typname='year_' then 'year'
-                        else ty.typname
-                    end
-                    from pg_catalog.pg_type ty
-                    where ty.oid = prorettype)
-            else ''
-        end)::varchar(64) as data_type,
-        null::int as CHARACTER_MAXIMUM_LENGTH,
-        null::int as CHARACTER_OCTET_LENGTH,
-        null::bigint as NUMERIC_PRECISION,
-        null::int as NUMERIC_SCALE,
-        null::bigint as DATETIME_PRECISION,
-        null::varchar(64) as CHARACTER_SET_NAME,
-        null::varchar(64) as COLLATION_NAME,
-        (case
-            when pg_proc.prokind = 'f'::text THEN
-                (select
-                    case
-                        when ty.typname='tinyint' then 'tinyint'
-                        when ty.typname='tinyint signed' then 'tinyint signed'
-                        when ty.typname='tinyint unsigned' then 'tinyint unsigned'
-                        when ty.typname='smallint' then 'smallint'
-                        when ty.typname='smallint signed' then 'smallint signed'
-                        when ty.typname='smallint unsigned' then 'smallint unsigned'
-                        when ty.typname='mediumint' then 'mediumint'
-                        when ty.typname='mediumint signed' then 'mediumint signed'
-                        when ty.typname='mediumint unsigned' then 'mediumint unsigned'
-                        when ty.typname='int4' then 'int'
-                        when ty.typname='int signed' then 'int signed'
-                        when ty.typname='int unsigned' then 'int unsigned'
-                        when ty.typname='int8' then 'bigint'
-                        when ty.typname='bigint signed' then 'bigint signed'
-                        when ty.typname='bigint unsigned' then 'bigint unsigned'
-                        when ty.typname='varchar' then 'varchar'
-                        when ty.typname='bpchar' then 'char'
-                        when ty.typname='text' then 'text'
-                        when ty.typname='date' then 'date'
-                        when ty.typname='time' then 'time'
-                        when ty.typname='datetime' then 'datetime'
-                        when ty.typname='timestamp' then 'timestamp'
-                        when ty.typname='bit' then 'bit'
-                        when ty.typname='varbit' then 'bit'
-                        when ty.typname='binary' then 'binary'
-                        when ty.typname='varbinary' then 'varbinary'
-                        when ty.typname='tinyblob' then 'tinyblob'
-                        when ty.typname='blob' then 'blob'
-                        when ty.typname='mediumblob' then 'mediumblob'
-                        when ty.typname='longblob' then 'longblob'
-                        when ty.typname='float8' then 'double'
-            when mysql.left(ty.typname, 5)='float' then 'float'
-                        when ty.typname='double' then 'double'
-                        when ty.typname='decimal' then 'decimal'
-                        when ty.typname='numeric' then 'decimal'
-                        when ty.typname='real' then 'double'
-                        when ty.typname='year_' then 'year'
-                        else ty.typname
-                    end
-                    from pg_catalog.pg_type ty
-                    where ty.oid = prorettype)
-            else ''
-        end)::text as DTD_IDENTIFIER,
-        'SQL'::varchar(8) as ROUTINE_BODY,
-        prosrc::text as ROUTINE_DEFINITION,
-        null::varchar(64) as EXTERNAL_NAME,
-        null::varchar(64) as EXTERNAL_LANGUAGE,
-        'SQL'::varchar(8) as PARAMETER_STYLE,
-        (case
-            when provolatile='i' then 'YES'
-            else 'NO'
-        end)::varchar(3) as IS_DETERMINISTIC,
-        'MODIFIES SQL DATA'::varchar(64) as SQL_DATA_ACCESS,
-        null::varchar(64) as SQL_PATH,
-        'DEFINER'::varchar(7) as SECURITY_TYPE,
-        '2024-1-1'::mysql.datetime as CREATED,
-        '2024-1-1'::mysql.datetime as LAST_ALTERED,
-        'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'::varchar(8192) as SQL_MODE,
-        ''::text as ROUTINE_COMMENT,
-        pg_catalog.concat(pg_get_userbyid(proowner), '@%')::varchar(93) as DEFINER,
-        'utf8mb4'::varchar(32) as CHARACTER_SET_CLIENT,
-        'utf8mb4_general_ci'::varchar(32) as COLLATION_CONNECTION,
-        'utf8_general_ci'::varchar(32) as DATABASE_COLLATION
-    from pg_proc
-    where pronamespace not in('pg_catalog'::regnamespace, 'mysql'::regnamespace) and
-          substring(proname from 1 for 21) != 'func_reset_serial_for' and
+CREATE VIEW mys_informa_schema.routines AS
+    SELECT
+        proname::varchar(64) AS specific_name,
+        'def'::varchar(512) AS routine_catalog,
+        pronamespace::regnamespace::varchar(64) AS routine_schema,
+        proname::varchar(64) AS routine_name,
+        (CASE WHEN pg_proc.prokind = 'f'::text THEN 'FUNCTION'  ELSE 'PROCEDURE' END)::varchar(9) AS routine_type,
+        (CASE
+            WHEN pg_proc.prokind = 'f'::text THEN
+                (SELECT
+                    CASE
+                        WHEN ty.typname='tinyint' THEN 'tinyint'
+                        WHEN ty.typname='tinyint signed' THEN 'tinyint signed'
+                        WHEN ty.typname='tinyint unsigned' THEN 'tinyint unsigned'
+                        WHEN ty.typname='smallint' THEN 'smallint'
+                        WHEN ty.typname='smallint signed' THEN 'smallint signed'
+                        WHEN ty.typname='smallint unsigned' THEN 'smallint unsigned'
+                        WHEN ty.typname='mediumint' THEN 'mediumint'
+                        WHEN ty.typname='mediumint signed' THEN 'mediumint signed'
+                        WHEN ty.typname='mediumint unsigned' THEN 'mediumint unsigned'
+                        WHEN ty.typname='int4' THEN 'int'
+                        WHEN ty.typname='int signed' THEN 'int signed'
+                        WHEN ty.typname='int unsigned' THEN 'int unsigned'
+                        WHEN ty.typname='int8' THEN 'bigint'
+                        WHEN ty.typname='bigint signed' THEN 'bigint signed'
+                        WHEN ty.typname='bigint unsigned' THEN 'bigint unsigned'
+                        WHEN ty.typname='varchar' THEN 'varchar'
+                        WHEN ty.typname='bpchar' THEN 'char'
+                        WHEN ty.typname='text' THEN 'text'
+                        WHEN ty.typname='date' THEN 'date'
+                        WHEN ty.typname='time' THEN 'time'
+                        WHEN ty.typname='datetime' THEN 'datetime'
+                        WHEN ty.typname='timestamp' THEN 'timestamp'
+                        WHEN ty.typname='bit' THEN 'bit'
+                        WHEN ty.typname='varbit' THEN 'bit'
+                        WHEN ty.typname='binary' THEN 'binary'
+                        WHEN ty.typname='varbinary' THEN 'varbinary'
+                        WHEN ty.typname='tinyblob' THEN 'tinyblob'
+                        WHEN ty.typname='blob' THEN 'blob'
+                        WHEN ty.typname='mediumblob' THEN 'mediumblob'
+                        WHEN ty.typname='longblob' THEN 'longblob'
+                        WHEN ty.typname='float8' THEN 'double'
+            WHEN mysql.left(ty.typname, 5)='float' THEN 'float'
+                        WHEN ty.typname='double' THEN 'double'
+                        WHEN ty.typname='decimal' THEN 'decimal'
+                        WHEN ty.typname='numeric' THEN 'decimal'
+                        WHEN ty.typname='real' THEN 'double'
+                        WHEN ty.typname='year_' THEN 'year'
+                        ELSE ty.typname
+                    END
+                    FROM pg_catalog.pg_type ty
+                    WHERE ty.oid = prorettype)
+            ELSE ''
+        END)::varchar(64) AS data_type,
+        NULL::int AS CHARACTER_MAXIMUM_LENGTH,
+        NULL::int AS CHARACTER_OCTET_LENGTH,
+        NULL::bigint AS NUMERIC_PRECISION,
+        NULL::int AS NUMERIC_SCALE,
+        NULL::bigint AS DATETIME_PRECISION,
+        NULL::varchar(64) AS CHARACTER_SET_NAME,
+        NULL::varchar(64) AS COLLATION_NAME,
+        (CASE
+            WHEN pg_proc.prokind = 'f'::text THEN
+                (SELECT
+                    CASE
+                        WHEN ty.typname='tinyint' THEN 'tinyint'
+                        WHEN ty.typname='tinyint signed' THEN 'tinyint signed'
+                        WHEN ty.typname='tinyint unsigned' THEN 'tinyint unsigned'
+                        WHEN ty.typname='smallint' THEN 'smallint'
+                        WHEN ty.typname='smallint signed' THEN 'smallint signed'
+                        WHEN ty.typname='smallint unsigned' THEN 'smallint unsigned'
+                        WHEN ty.typname='mediumint' THEN 'mediumint'
+                        WHEN ty.typname='mediumint signed' THEN 'mediumint signed'
+                        WHEN ty.typname='mediumint unsigned' THEN 'mediumint unsigned'
+                        WHEN ty.typname='int4' THEN 'int'
+                        WHEN ty.typname='int signed' THEN 'int signed'
+                        WHEN ty.typname='int unsigned' THEN 'int unsigned'
+                        WHEN ty.typname='int8' THEN 'bigint'
+                        WHEN ty.typname='bigint signed' THEN 'bigint signed'
+                        WHEN ty.typname='bigint unsigned' THEN 'bigint unsigned'
+                        WHEN ty.typname='varchar' THEN 'varchar'
+                        WHEN ty.typname='bpchar' THEN 'char'
+                        WHEN ty.typname='text' THEN 'text'
+                        WHEN ty.typname='date' THEN 'date'
+                        WHEN ty.typname='time' THEN 'time'
+                        WHEN ty.typname='datetime' THEN 'datetime'
+                        WHEN ty.typname='timestamp' THEN 'timestamp'
+                        WHEN ty.typname='bit' THEN 'bit'
+                        WHEN ty.typname='varbit' THEN 'bit'
+                        WHEN ty.typname='binary' THEN 'binary'
+                        WHEN ty.typname='varbinary' THEN 'varbinary'
+                        WHEN ty.typname='tinyblob' THEN 'tinyblob'
+                        WHEN ty.typname='blob' THEN 'blob'
+                        WHEN ty.typname='mediumblob' THEN 'mediumblob'
+                        WHEN ty.typname='longblob' THEN 'longblob'
+                        WHEN ty.typname='float8' THEN 'double'
+            WHEN mysql.left(ty.typname, 5)='float' THEN 'float'
+                        WHEN ty.typname='double' THEN 'double'
+                        WHEN ty.typname='decimal' THEN 'decimal'
+                        WHEN ty.typname='numeric' THEN 'decimal'
+                        WHEN ty.typname='real' THEN 'double'
+                        WHEN ty.typname='year_' THEN 'year'
+                        ELSE ty.typname
+                    END
+                    FROM pg_catalog.pg_type ty
+                    WHERE ty.oid = prorettype)
+            ELSE ''
+        END)::text AS DTD_IDENTIFIER,
+        'SQL'::varchar(8) AS ROUTINE_BODY,
+        prosrc::text AS ROUTINE_DEFINITION,
+        NULL::varchar(64) AS EXTERNAL_NAME,
+        NULL::varchar(64) AS EXTERNAL_LANGUAGE,
+        'SQL'::varchar(8) AS PARAMETER_STYLE,
+        (CASE
+            WHEN provolatile='i' THEN 'YES'
+            ELSE 'NO'
+        END)::varchar(3) AS IS_DETERMINISTIC,
+        'MODIFIES SQL DATA'::varchar(64) AS SQL_DATA_ACCESS,
+        NULL::varchar(64) AS SQL_PATH,
+        'DEFINER'::varchar(7) AS SECURITY_TYPE,
+        '2024-1-1'::mysql.datetime AS CREATED,
+        '2024-1-1'::mysql.datetime AS LAST_ALTERED,
+        'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'::varchar(8192) AS SQL_MODE,
+        ''::text AS ROUTINE_COMMENT,
+        pg_catalog.concat(pg_get_userbyid(proowner), '@%')::varchar(93) AS DEFINER,
+        'utf8mb4'::varchar(32) AS CHARACTER_SET_CLIENT,
+        'utf8mb4_general_ci'::varchar(32) AS COLLATION_CONNECTION,
+        'utf8_general_ci'::varchar(32) AS DATABASE_COLLATION
+    FROM pg_proc
+    WHERE pronamespace NOT IN('pg_catalog'::regnamespace, 'mysql'::regnamespace) AND
+          SUBSTRING(proname FROM 1 FOR 21) != 'func_reset_serial_for' AND
           prorettype != 2279;
 -- 2279: trigger
 
-create view mysql.proc as
-    select
-        pronamespace::regnamespace::char(64) as db,
-        proname::char(64) as name,
-        (case when pg_proc.prokind = 'f'::text THEN 'FUNCTION'  else 'PROCEDURE' end)::varchar(9) as type,
-        proname::char(64) as specific_name,
-        'SQL'::varchar(8) as language,
-        'MODIFIES_SQL_DATA'::varchar(64) as sql_data_access,
-        (case
-            when provolatile='i' then 'YES'
-            else 'NO'
-        end)::varchar(3) as is_deterministic,
-        'DEFINER'::varchar(7) as security_type,
-        pg_get_function_arguments(oid)::mysql.blob as param_list,
-        pg_get_function_result(oid)::mysql.blob as returns,
-        prosrc::mysql.blob as body,
-        pg_catalog.concat(pg_get_userbyid(proowner), '@%')::char(93) as definer,
-        '2024-1-1'::timestamptz as created,
-        '2024-1-1'::timestamptz as modified,
-        'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'::varchar(8192) as sql_mode,
-        ''::text as comment,
-        'utf8mb4'::char(32) as character_set_client,
-        'utf8mb4_general_ci'::char(32) as collation_connection,
-        'utf8_general_ci'::char(32) as db_collation,
-        prosrc::mysql.blob as body_utf8
-    from pg_proc
-    where pronamespace not in('pg_catalog'::regnamespace, 'mysql'::regnamespace) and
-          substring(proname from 1 for 21) != 'func_reset_serial_for' and
+CREATE VIEW mysql.proc AS
+    SELECT
+        pronamespace::regnamespace::char(64) AS db,
+        proname::char(64) AS name,
+        (CASE WHEN pg_proc.prokind = 'f'::text THEN 'FUNCTION'  ELSE 'PROCEDURE' END)::varchar(9) AS type,
+        proname::char(64) AS specific_name,
+        'SQL'::varchar(8) AS LANGUAGE,
+        'MODIFIES_SQL_DATA'::varchar(64) AS sql_data_access,
+        (CASE
+            WHEN provolatile='i' THEN 'YES'
+            ELSE 'NO'
+        END)::varchar(3) AS is_deterministic,
+        'DEFINER'::varchar(7) AS security_type,
+        pg_get_function_arguments(oid)::mysql.blob AS param_list,
+        pg_get_function_result(oid)::mysql.blob AS RETURNS,
+        prosrc::mysql.blob AS body,
+        pg_catalog.concat(pg_get_userbyid(proowner), '@%')::char(93) AS DEFINER,
+        '2024-1-1'::timestamptz AS created,
+        '2024-1-1'::timestamptz AS modified,
+        'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'::varchar(8192) AS sql_mode,
+        ''::text AS comment,
+        'utf8mb4'::char(32) AS character_set_client,
+        'utf8mb4_general_ci'::char(32) AS collation_connection,
+        'utf8_general_ci'::char(32) AS db_collation,
+        prosrc::mysql.blob AS body_utf8
+    FROM pg_proc
+    WHERE pronamespace NOT IN('pg_catalog'::regnamespace, 'mysql'::regnamespace) AND
+          SUBSTRING(proname FROM 1 FOR 21) != 'func_reset_serial_for' AND
           prorettype != 2279;
 -- 2279: trigger
 
-CREATE view mys_informa_schema.parameters as
-    select *
-        from mysql.get_funcs_procs_parameters()
-            as (
+CREATE VIEW mys_informa_schema.parameters AS
+    SELECT *
+        FROM mysql.get_funcs_procs_parameters()
+            AS (
                 SPECIFIC_CATALOG varchar(256),
                 SPECIFIC_SCHEMA varchar(256),
                 SPECIFIC_NAME varchar(256),
@@ -516,7 +516,7 @@ CREATE view mys_informa_schema.parameters as
                 ROUTINE_TYPE varchar(256)
             );
 
-create or replace view mys_informa_schema.triggers as
+CREATE OR REPLACE VIEW mys_informa_schema.triggers AS
 SELECT 'def'::varchar AS trigger_catalog,
         n.nspname::varchar AS trigger_schema,
         t.tgname::varchar AS trigger_name,
@@ -525,8 +525,8 @@ SELECT 'def'::varchar AS trigger_catalog,
         n.nspname::varchar AS event_object_schema,
         c.relname::varchar AS event_object_table,
         rank() OVER (PARTITION BY (n.nspname::information_schema.sql_identifier), (c.relname::information_schema.sql_identifier), em.num, (t.tgtype::integer & 1), (t.tgtype::integer & 66) ORDER BY t.tgname)::pg_catalog.int4 AS action_order,
-        null::varchar AS action_condition,
-        (select prosrc from pg_proc where oid=t.tgfoid)::text as action_statement,
+        NULL::varchar AS action_condition,
+        (SELECT prosrc FROM pg_proc WHERE oid=t.tgfoid)::text AS action_statement,
         CASE t.tgtype::integer & 1
             WHEN 1 THEN 'ROW'::text
             ELSE 'STATEMENT'::text
@@ -536,16 +536,16 @@ SELECT 'def'::varchar AS trigger_catalog,
             WHEN 64 THEN 'INSTEAD OF'::text
             ELSE 'AFTER'::text
         END::varchar AS action_timing,
-        null::varchar AS action_reference_old_table,
-        null::varchar AS action_reference_new_table,
+        NULL::varchar AS action_reference_old_table,
+        NULL::varchar AS action_reference_new_table,
         'OLD'::varchar AS action_reference_old_row,
         'NEW'::varchar AS action_reference_new_row,
         NULL::mysql.datetime AS created,
-        'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'::varchar as sql_mode,
-        pg_get_userbyid(c.relowner)::varchar as definer,
-        'utf8mb4'::varchar as character_set_client,
-        mysql.get_system_session_variable('collation_connection')::varchar as collation_connection,
-        mysql.get_system_session_variable('collation_database')::varchar as database_collation
+        'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'::varchar AS sql_mode,
+        pg_get_userbyid(c.relowner)::varchar AS DEFINER,
+        'utf8mb4'::varchar AS character_set_client,
+        mysql.get_system_session_variable('collation_connection')::varchar AS collation_connection,
+        mysql.get_system_session_variable('collation_database')::varchar AS database_collation
     FROM pg_namespace n,
          pg_class c,
          pg_trigger t,

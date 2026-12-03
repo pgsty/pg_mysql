@@ -24,13 +24,13 @@ SET LOCAL search_path = mysql, pg_catalog, public;
 -- ---------------------------------------------------------------------------
 CREATE TYPE mysql.hexlit;
 CREATE FUNCTION mysql.hexlit_in(cstring) RETURNS mysql.hexlit
-    AS 'byteain' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteain';
 CREATE FUNCTION mysql.hexlit_out(mysql.hexlit) RETURNS cstring
-    AS 'byteaout' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteaout';
 CREATE FUNCTION mysql.hexlit_recv(internal) RETURNS mysql.hexlit
-    AS 'bytearecv' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'bytearecv';
 CREATE FUNCTION mysql.hexlit_send(mysql.hexlit) RETURNS bytea
-    AS 'byteasend' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteasend';
 CREATE TYPE mysql.hexlit (
     INPUT = mysql.hexlit_in, OUTPUT = mysql.hexlit_out,
     RECEIVE = mysql.hexlit_recv, SEND = mysql.hexlit_send,
@@ -39,9 +39,9 @@ COMMENT ON TYPE mysql.hexlit IS 'MySQL hexadecimal / bit-value literal: a binary
 
 -- the integer (more than 8 significant bytes: 2^64 - 1, as in MySQL)
 CREATE FUNCTION mysql.hexlit_numeric(mysql.hexlit) RETURNS numeric
-    AS '$libdir/pg_mysql', 'mys_hexlit_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_numeric';
 CREATE FUNCTION mysql.hexlit_int8(mysql.hexlit) RETURNS int8
-    AS '$libdir/pg_mysql', 'mys_hexlit_int8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_int8';
 CREATE FUNCTION mysql.hexlit_int4(mysql.hexlit) RETURNS int4
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hexlit_int8($1)::pg_catalog.int4';
 CREATE FUNCTION mysql.hexlit_int2(mysql.hexlit) RETURNS int2
@@ -51,25 +51,25 @@ CREATE FUNCTION mysql.hexlit_float8(mysql.hexlit) RETURNS float8
 CREATE FUNCTION mysql.hexlit_float4(mysql.hexlit) RETURNS float4
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hexlit_numeric($1)::pg_catalog.float4';
 CREATE FUNCTION mysql.hexlit_bool(mysql.hexlit) RETURNS bool
-    AS '$libdir/pg_mysql', 'mys_hexlit_bool' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_bool';
 
 -- the bytes as text: an error (1366) unless valid in the database encoding
 CREATE FUNCTION mysql.hexlit_text(mysql.hexlit) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_text';
 CREATE FUNCTION mysql.hexlit_varchar(mysql.hexlit) RETURNS varchar
-    AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_text';
 CREATE FUNCTION mysql.hexlit_bpchar(mysql.hexlit) RETURNS bpchar
-    AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_text';
 
 -- BIT(n): the low n bits; more significant bits are an error (1406)
 CREATE FUNCTION mysql.hexlit_varbit(mysql.hexlit, int4, bool) RETURNS varbit
-    AS '$libdir/pg_mysql', 'mys_hexlit_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_varbit';
 CREATE FUNCTION mysql.hexlit_bit(mysql.hexlit, int4, bool) RETURNS bit
-    AS '$libdir/pg_mysql', 'mys_hexlit_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_varbit';
 
 -- the unsigned value of a BIT column
 CREATE FUNCTION mysql.varbit_numeric(varbit) RETURNS numeric
-    AS '$libdir/pg_mysql', 'mys_varbit_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_varbit_numeric';
 
 CREATE CAST (mysql.hexlit AS bytea) WITHOUT FUNCTION AS IMPLICIT;
 CREATE CAST (mysql.hexlit AS int8) WITH FUNCTION mysql.hexlit_int8(mysql.hexlit) AS ASSIGNMENT;
@@ -87,9 +87,9 @@ CREATE CAST (mysql.hexlit AS bit) WITH FUNCTION mysql.hexlit_bit(mysql.hexlit, i
 
 -- bit operations on unsigned 64-bit integers, as MySQL's & | ^ << >> ~
 CREATE FUNCTION mysql.mys_uint64_bitop(numeric, numeric, "char") RETURNS int8
-    AS '$libdir/pg_mysql', 'mys_uint64_bitop' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_uint64_bitop';
 CREATE FUNCTION mysql.mys_uint64_bitnot(numeric) RETURNS numeric
-    AS '$libdir/pg_mysql', 'mys_uint64_bitnot' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_uint64_bitnot';
 
 -- Literal against literal, BLOB, string: the bytes.  Literal against literal
 -- uses bytea's functions and makes the btree and hash operator classes below
@@ -109,16 +109,16 @@ BEGIN
             ['>=', 'ge', 'byteage', '<=', '<', 'scalargesel', 'scalargejoinsel']] LOOP
         sel := format('RESTRICT = %s, JOIN = %s', c[6], c[7]);
         EXECUTE format($f$CREATE FUNCTION mysql.hexlit_%s(mysql.hexlit, mysql.hexlit) RETURNS bool
-            AS %L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, c[2], c[3]);
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %L$f$, c[2], c[3]);
         EXECUTE format('CREATE OPERATOR mysql.%s (FUNCTION = mysql.hexlit_%s, LEFTARG = mysql.hexlit, '
                        'RIGHTARG = mysql.hexlit, COMMUTATOR = OPERATOR(mysql.%s), NEGATOR = OPERATOR(mysql.%s), %s%s)',
                        c[1], c[2], c[4], c[5], sel,
                        CASE WHEN c[1] = '=' THEN ', HASHES, MERGES' ELSE '' END);
         -- a string, compared byte for byte (MySQL compares binary strings so)
         EXECUTE format($f$CREATE FUNCTION mysql.text_%s_hexlit(text, mysql.hexlit) RETURNS bool
-            AS %L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, c[2], c[3]);
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %L$f$, c[2], c[3]);
         EXECUTE format($f$CREATE FUNCTION mysql.hexlit_%s_text(mysql.hexlit, text) RETURNS bool
-            AS %L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, c[2], c[3]);
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %L$f$, c[2], c[3]);
         EXECUTE format('CREATE OPERATOR mysql.%s (FUNCTION = mysql.text_%s_hexlit, LEFTARG = text, '
                        'RIGHTARG = mysql.hexlit, COMMUTATOR = OPERATOR(mysql.%s), %s)', c[1], c[2], c[4], sel);
         EXECUTE format('CREATE OPERATOR mysql.%s (FUNCTION = mysql.hexlit_%s_text, LEFTARG = mysql.hexlit, '
@@ -138,11 +138,11 @@ END
 $do$;
 
 CREATE FUNCTION mysql.hexlit_cmp(mysql.hexlit, mysql.hexlit) RETURNS int4
-    AS 'byteacmp' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteacmp';
 CREATE FUNCTION mysql.hexlit_hash(mysql.hexlit) RETURNS int4
-    AS 'hashvarlena' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'hashvarlena';
 CREATE FUNCTION mysql.hexlit_hash_extended(mysql.hexlit, int8) RETURNS int8
-    AS 'hashvarlenaextended' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'hashvarlenaextended';
 CREATE OPERATOR CLASS mysql.hexlit_ops DEFAULT FOR TYPE mysql.hexlit USING btree AS
     OPERATOR 1 mysql.<, OPERATOR 2 mysql.<=, OPERATOR 3 mysql.=, OPERATOR 4 mysql.>=,
     OPERATOR 5 mysql.>, FUNCTION 1 mysql.hexlit_cmp(mysql.hexlit, mysql.hexlit);
@@ -158,14 +158,14 @@ DECLARE
 BEGIN
     FOREACH c SLICE 1 IN ARRAY ARRAY[['~~', 'like', 'bytealike'], ['!~~', 'nlike', 'byteanlike']] LOOP
         EXECUTE format($f$CREATE FUNCTION mysql.hexlit_%s(mysql.hexlit, mysql.hexlit) RETURNS bool
-            AS %L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, c[2], c[3]);
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %L$f$, c[2], c[3]);
         EXECUTE format('CREATE OPERATOR mysql.%s (FUNCTION = mysql.hexlit_%s, LEFTARG = mysql.hexlit, '
                        'RIGHTARG = mysql.hexlit)', c[1], c[2]);
         FOREACH t IN ARRAY ARRAY['text', 'bytea'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%2$s_%1$s_hexlit(%2$s, mysql.hexlit) RETURNS bool
-                AS %3$L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, c[2], t, c[3]);
+                LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %3$L$f$, c[2], t, c[3]);
             EXECUTE format($f$CREATE FUNCTION mysql.hexlit_%1$s_%2$s(mysql.hexlit, %2$s) RETURNS bool
-                AS %3$L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, c[2], t, c[3]);
+                LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %3$L$f$, c[2], t, c[3]);
             EXECUTE format('CREATE OPERATOR mysql.%1$s (FUNCTION = mysql.%3$s_%2$s_hexlit, '
                            'LEFTARG = %3$s, RIGHTARG = mysql.hexlit)', c[1], c[2], t);
             EXECUTE format('CREATE OPERATOR mysql.%1$s (FUNCTION = mysql.hexlit_%2$s_%3$s, '
@@ -321,16 +321,16 @@ CREATE FUNCTION mysql.hexlit_not(mysql.hexlit) RETURNS numeric LANGUAGE sql IMMU
 CREATE OPERATOR mysql.~ (FUNCTION = mysql.hexlit_not, RIGHTARG = mysql.hexlit);
 
 -- DIV
-CREATE FUNCTION mysql.int_div(mysql.hexlit, numeric) RETURNS int8 LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED
-    AS 'SELECT mysql.int_div(mysql.hexlit_numeric($1), $2)';
-CREATE FUNCTION mysql.int_div(numeric, mysql.hexlit) RETURNS int8 LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED
-    AS 'SELECT mysql.int_div($1, mysql.hexlit_numeric($2))';
+CREATE FUNCTION mysql.int_div(mysql.hexlit, numeric) RETURNS int8
+    LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.int_div(mysql.hexlit_numeric($1), $2)';
+CREATE FUNCTION mysql.int_div(numeric, mysql.hexlit) RETURNS int8
+    LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.int_div($1, mysql.hexlit_numeric($2))';
 CREATE FUNCTION mysql.int_div(mysql.hexlit, mysql.hexlit) RETURNS int8 LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED
     AS 'SELECT mysql.int_div(mysql.hexlit_numeric($1), mysql.hexlit_numeric($2))';
 
 -- IFNULL() of BLOBs, binary strings and literals (pg_mysql has it for other types)
 CREATE FUNCTION mysql.ifnull(bytea, bytea) RETURNS bytea
-    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT coalesce($1, $2)';
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE AS 'SELECT COALESCE($1, $2)';
 
 -- ---------------------------------------------------------------------------
 -- HEX(): two digits per byte of a string or BLOB (a literal is one); a
@@ -339,27 +339,27 @@ CREATE FUNCTION mysql.ifnull(bytea, bytea) RETURNS bytea
 -- bytes, NULL with warning 1411 for a character that is not a digit.
 -- ---------------------------------------------------------------------------
 CREATE FUNCTION mysql.hex(text) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_bytes';
 CREATE FUNCTION mysql.hex(bytea) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_bytes';
 CREATE FUNCTION mysql.hex(int8) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hex_int8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_int8';
 CREATE FUNCTION mysql.hex(int4) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hex($1::pg_catalog.int8)';
 CREATE FUNCTION mysql.hex(int2) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS 'SELECT mysql.hex($1::pg_catalog.int8)';
 CREATE FUNCTION mysql.hex(numeric) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hex_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_numeric';
 CREATE FUNCTION mysql.hex(float8) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hex_float8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_float8';
 CREATE FUNCTION mysql.hex(varbit) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_hex_varbit' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_varbit';
 CREATE FUNCTION mysql.hex(bool) RETURNS text
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT CASE WHEN $1 THEN '1' ELSE '0' END $$;
 CREATE FUNCTION mysql.unhex(text) RETURNS bytea
-    AS '$libdir/pg_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_unhex';
 CREATE FUNCTION mysql.unhex(bytea) RETURNS bytea
-    AS '$libdir/pg_mysql', 'mys_unhex' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_unhex';
 CREATE FUNCTION mysql.unhex(int8) RETURNS bytea
     LANGUAGE sql STABLE STRICT PARALLEL RESTRICTED AS 'SELECT mysql.unhex($1::pg_catalog.text)';
 
@@ -374,17 +374,17 @@ BEGIN
     FOREACH t IN ARRAY ARRAY['binary_n', 'varbinary_n'] LOOP
         EXECUTE format('CREATE TYPE mysql.%I', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(cstring, oid, int4) RETURNS mysql.%2$I
-            AS '$libdir/pg_mysql', 'mys_binary_in' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$, t || '_in', t);
+            LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_binary_in'$f$, t || '_in', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(mysql.%2$I) RETURNS cstring
-            AS 'byteaout' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_out', t);
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteaout'$f$, t || '_out', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(internal, oid, int4) RETURNS mysql.%2$I
-            AS '$libdir/pg_mysql', 'mys_binary_recv' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$, t || '_recv', t);
+            LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_binary_recv'$f$, t || '_recv', t);
         EXECUTE format($f$CREATE FUNCTION mysql.%1$I(mysql.%2$I) RETURNS bytea
-            AS 'byteasend' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_send', t);
-        EXECUTE format($f$CREATE FUNCTION mysql.%I(cstring[]) RETURNS int4
-            AS '$libdir/pg_mysql', 'mys_binary_typmodin' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_typmodin');
-        EXECUTE format($f$CREATE FUNCTION mysql.%I(int4) RETURNS cstring
-            AS '$libdir/pg_mysql', 'mys_binary_typmodout' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$, t || '_typmodout');
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteasend'$f$, t || '_send', t);
+        EXECUTE format($f$CREATE FUNCTION mysql.%I(cstring[]) RETURNS int4 LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE
+            AS '$libdir/pg_mysql', 'mys_binary_typmodin'$f$, t || '_typmodin');
+        EXECUTE format($f$CREATE FUNCTION mysql.%I(int4) RETURNS cstring LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE
+            AS '$libdir/pg_mysql', 'mys_binary_typmodout'$f$, t || '_typmodout');
         EXECUTE format('CREATE TYPE mysql.%1$I (INPUT=mysql.%2$I, OUTPUT=mysql.%3$I,
             RECEIVE=mysql.%4$I, SEND=mysql.%5$I, TYPMOD_IN=mysql.%6$I, TYPMOD_OUT=mysql.%7$I,
             LIKE=pg_catalog.bytea, CATEGORY=''U'')', t,t||'_in',t||'_out',t||'_recv',t||'_send',t||'_typmodin',t||'_typmodout');
@@ -400,7 +400,7 @@ BEGIN
         FOREACH src IN ARRAY ARRAY['bytea', 'text', 'varchar', 'bpchar', 'mysql.hexlit',
                                    'mysql.binary_n', 'mysql.varbinary_n'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%1$I(%2$s, int4, bool) RETURNS mysql.%3$I
-                AS '$libdir/pg_mysql', %4$L LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,
+                LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', %4$L$f$,
                 t, src, t, cfun);
             EXECUTE format('CREATE CAST (%1$s AS mysql.%2$I) WITH FUNCTION mysql.%2$I(%1$s, int4, bool) AS ASSIGNMENT', src, t);
         END LOOP;
@@ -408,7 +408,7 @@ BEGIN
         -- escape syntax. Keep these out of implicit operator resolution.
         FOREACH dst IN ARRAY ARRAY['text','varchar','bpchar'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%1$I(mysql.%2$I) RETURNS %3$s
-                AS '$libdir/pg_mysql', 'mys_hexlit_text' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_text'$f$,
                 t||'_'||dst,t,dst);
             EXECUTE format('CREATE CAST (mysql.%1$I AS %2$s) WITH FUNCTION mysql.%3$I(mysql.%1$I) AS ASSIGNMENT',
                 t,dst,t||'_'||dst);
@@ -418,23 +418,23 @@ END $casts$;
 
 -- Only the MySQL CAST/CONVERT grammar calls these overloads. In particular,
 -- the native PG bytea -> int8 cast must keep its binary-integer semantics.
-CREATE FUNCTION mysql.cast_numeric_source(anyelement,int4) RETURNS anyelement
-    AS '$libdir/pg_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
-CREATE FUNCTION mysql.cast_numeric_source(text,int4) RETURNS text
-    AS '$libdir/pg_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
-CREATE FUNCTION mysql.cast_numeric_source(mysql.hexlit,int4) RETURNS mysql.hexlit
-    AS '$libdir/pg_mysql','mys_cast_source_identity' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+CREATE FUNCTION mysql.cast_numeric_source(anyelement, int4) RETURNS anyelement
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_cast_source_identity';
+CREATE FUNCTION mysql.cast_numeric_source(text, int4) RETURNS text
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_cast_source_identity';
+CREATE FUNCTION mysql.cast_numeric_source(mysql.hexlit, int4) RETURNS mysql.hexlit
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_cast_source_identity';
 DO $numeric_sources$
 DECLARE t text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.binary_n','mysql.varbinary_n'] LOOP
-        EXECUTE format($f$CREATE FUNCTION mysql.cast_numeric_source(%s,int4) RETURNS numeric
-            AS '$libdir/pg_mysql','mys_cast_binary_number' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,t);
+        EXECUTE format($f$CREATE FUNCTION mysql.cast_numeric_source(%s, int4) RETURNS numeric
+            LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_cast_binary_number'$f$,t);
     END LOOP;
 END $numeric_sources$;
 
 CREATE FUNCTION mysql.hexlit_cmp_support(internal) RETURNS internal
-    AS '$libdir/pg_mysql', 'mys_hexlit_cmp_support' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hexlit_cmp_support';
 DO $support$
 DECLARE t text; op text;
 BEGIN
@@ -449,20 +449,20 @@ END $support$;
 -- Type resolution takes place at every concat_one/concat_pair node. Binary
 -- dominates character. No bytea -> text cast.
 CREATE FUNCTION mysql.concat_one("any") RETURNS text
-    AS '$libdir/pg_mysql', 'mys_concat_one' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_concat_one';
 DO $concat$
 DECLARE t text; u text; rt text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['text','bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         rt := CASE WHEN t='text' THEN 'text' ELSE 'bytea' END;
         EXECUTE format($f$CREATE FUNCTION mysql.concat_one(%s) RETURNS %s
-            AS '$libdir/pg_mysql', 'mys_concat_one' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t,rt);
+            LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_concat_one'$f$,t,rt);
     END LOOP;
     FOREACH t IN ARRAY ARRAY['text','bytea'] LOOP
         FOREACH u IN ARRAY ARRAY['text','bytea'] LOOP
             rt := CASE WHEN 'bytea' IN (t,u) THEN 'bytea' ELSE 'text' END;
-            EXECUTE format($f$CREATE FUNCTION mysql.concat_pair(%s,%s) RETURNS %s
-                AS 'byteacat' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,t,u,rt);
+            EXECUTE format($f$CREATE FUNCTION mysql.concat_pair(%s, %s) RETURNS %s
+                LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteacat'$f$,t,u,rt);
         END LOOP;
     END LOOP;
 END $concat$;
@@ -473,25 +473,25 @@ BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         rt := 'bytea';
         FOREACH fn IN ARRAY ARRAY['left','right'] LOOP
-            EXECUTE format($f$CREATE FUNCTION mysql.%I(%s,int4) RETURNS %s
-                AS '$libdir/pg_mysql', %L LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,
+            EXECUTE format($f$CREATE FUNCTION mysql.%I(%s, int4) RETURNS %s
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', %L$f$,
                 fn,t,rt,'mys_binary_'||fn);
         END LOOP;
         FOREACH fn IN ARRAY ARRAY['substr','substring'] LOOP
-            EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s,int4,int4) RETURNS %s
-                AS '$libdir/pg_mysql', 'mys_string_substr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
-            EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s,int4) RETURNS %s
-                AS '$libdir/pg_mysql', 'mys_string_substr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
+            EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s, int4, int4) RETURNS %s
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_substr'$f$,fn,t,rt);
+            EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s, int4) RETURNS %s
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_substr'$f$,fn,t,rt);
         END LOOP;
         EXECUTE format($f$CREATE FUNCTION mysql.ascii(%s) RETURNS int4
-            AS '$libdir/pg_mysql', 'mys_binary_ascii' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
+            LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_binary_ascii'$f$,t);
         FOREACH fn IN ARRAY ARRAY['length','octet_length','char_length','character_length'] LOOP
                 EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s) RETURNS int4
-                    AS 'byteaoctetlen' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t);
+                    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteaoctetlen'$f$,fn,t);
         END LOOP;
         IF t <> 'bytea' THEN
             EXECUTE format($f$CREATE FUNCTION mysql.hex(%s) RETURNS text
-                AS '$libdir/pg_mysql', 'mys_hex_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_hex_bytes'$f$,t);
         END IF;
     END LOOP;
 END $functions$;
@@ -505,12 +505,12 @@ BEGIN
             ['=','eq','byteaeq','=','eqsel','eqjoinsel'],['<>','ne','byteane','<>','neqsel','neqjoinsel'],
             ['<','lt','bytealt','>','scalarltsel','scalarltjoinsel'],['<=','le','byteale','>=','scalarlesel','scalarlejoinsel'],
             ['>','gt','byteagt','<','scalargtsel','scalargtjoinsel'],['>=','ge','byteage','<=','scalargesel','scalargejoinsel']] LOOP
-                EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I,mysql.%I) RETURNS bool
-                    AS %L LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,t||'_'||c[2],t,t,c[3]);
+                EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I, mysql.%I) RETURNS bool
+                    LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS %L$f$,t||'_'||c[2],t,t,c[3]);
             EXECUTE format('CREATE OPERATOR mysql.%s (LEFTARG=mysql.%I, RIGHTARG=mysql.%I, FUNCTION=mysql.%I, COMMUTATOR=OPERATOR(mysql.%s), RESTRICT=%s, JOIN=%s%s)',c[1],t,t,t||'_'||c[2],c[4],c[5],c[6],CASE WHEN c[1]='=' THEN ', HASHES, MERGES' ELSE '' END);
         END LOOP;
-            EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I,mysql.%I) RETURNS int4
-                AS 'byteacmp' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,t||'_cmp',t,t);
+            EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I, mysql.%I) RETURNS int4
+                LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteacmp'$f$,t||'_cmp',t,t);
         EXECUTE format('CREATE OPERATOR CLASS mysql.%I DEFAULT FOR TYPE mysql.%I USING btree %s AS
             OPERATOR 1 mysql.<, OPERATOR 2 mysql.<=, OPERATOR 3 mysql.=,
             OPERATOR 4 mysql.>=, OPERATOR 5 mysql.>, FUNCTION 1 mysql.%I(mysql.%I,mysql.%I)',t||'_ops',t,'FAMILY pg_catalog.bytea_ops',t||'_cmp',t,t);
@@ -527,8 +527,8 @@ BEGIN
         FOREACH b IN ARRAY ARRAY['bytea','mysql.binary_n','mysql.varbinary_n'] LOOP
             IF a=b THEN CONTINUE; END IF;
             fn := replace(a,'mysql.','') || '_cmp_' || replace(b,'mysql.','');
-            EXECUTE format($f$CREATE FUNCTION mysql.%I(%s,%s) RETURNS int4
-                AS 'byteacmp' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,fn,a,b);
+            EXECUTE format($f$CREATE FUNCTION mysql.%I(%s, %s) RETURNS int4
+                LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'byteacmp'$f$,fn,a,b);
             EXECUTE format('ALTER OPERATOR FAMILY pg_catalog.bytea_ops USING btree
                 ADD FUNCTION 1 (%s,%s) mysql.%I(%s,%s)',a,b,fn,a,b);
         END LOOP;
@@ -536,9 +536,9 @@ BEGIN
 END $binary_cross_cmp$;
 
 CREATE FUNCTION mysql.raw_bytes("any") RETURNS bytea
-    AS '$libdir/pg_mysql', 'mys_raw_bytes' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_raw_bytes';
 CREATE FUNCTION mysql.binary_truth("any") RETURNS bool
-    AS '$libdir/pg_mysql', 'mys_binary_truth' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_binary_truth';
 
 -- LOWER() / UPPER() leave a binary string as it is
 DO $more$
@@ -546,33 +546,33 @@ DECLARE t text; fn text; rt text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         rt := 'bytea';
-            EXECUTE format($f$CREATE FUNCTION mysql.replace(%s,"any","any") RETURNS bytea
-                AS '$libdir/pg_mysql', 'mys_string_replace' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,t);
+            EXECUTE format($f$CREATE FUNCTION mysql.replace(%s, "any", "any") RETURNS bytea
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_replace'$f$,t);
         FOREACH fn IN ARRAY ARRAY['btrim','ltrim','rtrim'] LOOP
             EXECUTE format($f$CREATE FUNCTION mysql.%I(%s) RETURNS %s
-                AS '$libdir/pg_mysql', 'mys_string_trim' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
-                EXECUTE format($f$CREATE FUNCTION mysql.%I(%s,"any") RETURNS %s
-                    AS '$libdir/pg_mysql', 'mys_string_trim' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t,rt);
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_trim'$f$,fn,t,rt);
+                EXECUTE format($f$CREATE FUNCTION mysql.%I(%s, "any") RETURNS %s
+                    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_trim'$f$,fn,t,rt);
         END LOOP;
         FOREACH fn IN ARRAY ARRAY['lower','upper','lcase','ucase'] LOOP
                 EXECUTE format($f$CREATE OR REPLACE FUNCTION mysql.%I(%s) RETURNS bytea
-                    AS '$libdir/pg_mysql', 'mys_raw_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,fn,t);
+                    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_raw_bytes'$f$,fn,t);
         END LOOP;
     END LOOP;
 END $more$;
 
 -- MySQL REPLACE is case-sensitive even under a case-insensitive collation.
-CREATE FUNCTION mysql.replace(text,text,text) RETURNS text
-    AS '$libdir/pg_mysql', 'mys_string_replace' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+CREATE FUNCTION mysql.replace(text, text, text) RETURNS text
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_replace';
 
 DO $binary_hash$
 DECLARE t text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['binary_n','varbinary_n'] LOOP
         EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I) RETURNS int4
-            AS 'hashvarlena' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,t||'_hash',t);
-        EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I,int8) RETURNS int8
-            AS 'hashvarlenaextended' LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE$f$,t||'_hash_extended',t);
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'hashvarlena'$f$,t||'_hash',t);
+        EXECUTE format($f$CREATE FUNCTION mysql.%I(mysql.%I, int8) RETURNS int8
+            LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'hashvarlenaextended'$f$,t||'_hash_extended',t);
         EXECUTE format('CREATE OPERATOR CLASS mysql.%I DEFAULT FOR TYPE mysql.%I USING hash
             FAMILY pg_catalog.bytea_ops AS OPERATOR 1 mysql.=,
             FUNCTION 1 mysql.%I(mysql.%I), FUNCTION 2 mysql.%I(mysql.%I,int8)',
@@ -586,12 +586,12 @@ BEGIN
     FOREACH a IN ARRAY ARRAY['text','bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
         FOREACH b IN ARRAY ARRAY['text','bytea','mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
             IF a='text' AND b='text' THEN CONTINUE; END IF;
-            EXECUTE format($f$CREATE FUNCTION mysql.locate(%s,%s) RETURNS int4
-                AS '$libdir/pg_mysql','mys_string_locate' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,a,b);
-            EXECUTE format($f$CREATE FUNCTION mysql.locate(%s,%s,int4) RETURNS int4
-                AS '$libdir/pg_mysql','mys_string_locate' LANGUAGE C IMMUTABLE PARALLEL SAFE$f$,a,b);
-            EXECUTE format($f$CREATE FUNCTION mysql.instr(%s,%s) RETURNS int4
-                AS '$libdir/pg_mysql','mys_string_instr' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE$f$,a,b);
+            EXECUTE format($f$CREATE FUNCTION mysql.locate(%s, %s) RETURNS int4
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_locate'$f$,a,b);
+            EXECUTE format($f$CREATE FUNCTION mysql.locate(%s, %s, int4) RETURNS int4
+                LANGUAGE C IMMUTABLE PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_locate'$f$,a,b);
+            EXECUTE format($f$CREATE FUNCTION mysql.instr(%s, %s) RETURNS int4
+                LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_string_instr'$f$,a,b);
         END LOOP;
     END LOOP;
 END $string_search$;
@@ -600,17 +600,17 @@ END $string_search$;
 -- and ELT. The NULL first argument fixes the result OID before its parent
 -- expression is analyzed; bytea data never masquerades as native PG text.
 CREATE FUNCTION mysql.string_result(anyelement, "any") RETURNS anyelement
-    AS '$libdir/pg_mysql', 'mys_string_result' LANGUAGE C STABLE PARALLEL RESTRICTED;
+    LANGUAGE C STABLE PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_string_result';
 CREATE FUNCTION mysql.concat_ws_bytes(VARIADIC "any") RETURNS bytea
-    AS '$libdir/pg_mysql', 'mys_concat_ws_bytes' LANGUAGE C STABLE PARALLEL RESTRICTED;
+    LANGUAGE C STABLE PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_concat_ws_bytes';
 CREATE FUNCTION mysql.elt_index("any") RETURNS int4
-    AS '$libdir/pg_mysql', 'mys_elt_index' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_elt_index';
 
 -- Used only by the MySQL grammar; native PostgreSQL CAST is unchanged.
-CREATE FUNCTION mysql.cast_char("any",int4) RETURNS text
-    AS '$libdir/pg_mysql','mys_cast_char' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
-CREATE FUNCTION mysql.convert_using("any",text) RETURNS text
-    AS '$libdir/pg_mysql','mys_convert_using' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+CREATE FUNCTION mysql.cast_char("any", int4) RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_cast_char';
+CREATE FUNCTION mysql.convert_using("any", text) RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_convert_using';
 
 -- GROUP_CONCAT arrays preserve their element payload and binary result type.
 -- Include the old bytea domains: upgraded application columns keep those OIDs.
@@ -619,22 +619,22 @@ DECLARE t text;
 BEGIN
     FOREACH t IN ARRAY ARRAY['bytea','mysql.blob','mysql.binary','mysql.varbinary',
                              'mysql.hexlit','mysql.binary_n','mysql.varbinary_n'] LOOP
-        EXECUTE format($f$CREATE FUNCTION mysql.array_to_string_for_mysql(%s[],text) RETURNS bytea
-            AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED$f$,t);
+        EXECUTE format($f$CREATE FUNCTION mysql.array_to_string_for_mysql(%s[], text) RETURNS bytea
+            LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_group_concat_binary'$f$,t);
     END LOOP;
 END $group_concat$;
 
 -- CHAR arguments observe the writer/session PAD_CHAR_TO_FULL_LENGTH setting.
 CREATE FUNCTION mysql.hex(bpchar) RETURNS text
-    AS '$libdir/pg_mysql','mys_hex_bytes' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
-CREATE FUNCTION mysql.array_to_string_for_mysql(bpchar[],text) RETURNS text
-    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_hex_bytes';
+CREATE FUNCTION mysql.array_to_string_for_mysql(bpchar[], text) RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_group_concat_binary';
 CREATE FUNCTION mysql.concat_one(bpchar) RETURNS text
-    AS '$libdir/pg_mysql','mys_concat_one' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
-CREATE FUNCTION mysql.array_to_string_for_mysql(text[],text) RETURNS text
-    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
-CREATE FUNCTION mysql.array_to_string_for_mysql(varchar[],text) RETURNS text
-    AS '$libdir/pg_mysql','mys_group_concat_binary' LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_concat_one';
+CREATE FUNCTION mysql.array_to_string_for_mysql(text[], text) RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_group_concat_binary';
+CREATE FUNCTION mysql.array_to_string_for_mysql(varchar[], text) RETURNS text
+    LANGUAGE C STABLE STRICT PARALLEL RESTRICTED AS '$libdir/pg_mysql', 'mys_group_concat_binary';
 
 -- MySQL booleans are the integers 1 and 0. PG has no boolean casts to
 -- numeric, floating point or binary strings, so a predicate, IF() or
@@ -644,17 +644,17 @@ CREATE FUNCTION mysql.array_to_string_for_mysql(varchar[],text) RETURNS text
 -- operator resolution is unchanged. Domains (DOUBLE, REAL, BLOB, ...) use
 -- their base type's cast.
 CREATE FUNCTION mysql.cast_boolean_to_numeric(pg_catalog.bool) RETURNS pg_catalog.numeric
-    AS '$libdir/pg_mysql','mys_bool_numeric' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_bool_numeric';
 CREATE FUNCTION mysql.cast_boolean_to_float4(pg_catalog.bool) RETURNS pg_catalog.float4
-    AS '$libdir/pg_mysql','mys_bool_float4' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_bool_float4';
 CREATE FUNCTION mysql.cast_boolean_to_float8(pg_catalog.bool) RETURNS pg_catalog.float8
-    AS '$libdir/pg_mysql','mys_bool_float8' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_bool_float8';
 CREATE FUNCTION mysql.cast_boolean_to_bytea(pg_catalog.bool) RETURNS pg_catalog.bytea
-    AS '$libdir/pg_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_bool_bytes';
 CREATE FUNCTION mysql.cast_boolean_to_binary_n(pg_catalog.bool) RETURNS mysql.binary_n
-    AS '$libdir/pg_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_bool_bytes';
 CREATE FUNCTION mysql.cast_boolean_to_varbinary_n(pg_catalog.bool) RETURNS mysql.varbinary_n
-    AS '$libdir/pg_mysql','mys_bool_bytes' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_bool_bytes';
 DO $bool_casts$
 DECLARE c text[];
 BEGIN

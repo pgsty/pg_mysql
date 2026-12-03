@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Adversarial self-review & end-to-end acceptance suite for PG_MySQL.
+"""Adversarial self-review & end-to-end acceptance suite for pg_mysql.
 
 Covers:
   1. Flex scanner (-Cfe) safety on _binary high-byte / embedded-NUL normalization
@@ -1043,7 +1043,7 @@ def test_replace_view_wco_and_cross_partition_update_ignore(pg, schema):
 
 
 def test_ga_release_audit_fixes(pg, schema):
-    """Regression coverage for the PG_MySQL release audit blockers."""
+    """Regression coverage for the pg_mysql release audit blockers."""
     c = my_conn(database=schema)
     role_u = f'ga_u_{uuid.uuid4().hex[:8]}'
     role_r = f'ga_r_{uuid.uuid4().hex[:8]}'
@@ -1290,7 +1290,7 @@ def test_ga_release_audit_fixes(pg, schema):
         finally:
             query(c, 'SET GLOBAL read_only = 0')
 
-        print('PASS PG_MySQL release audit regression suite', flush=True)
+        print('PASS pg_mysql release audit regression suite', flush=True)
     finally:
         if cu:
             cu.close()

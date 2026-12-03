@@ -5,28 +5,28 @@ SET LOCAL search_path = pg_catalog, mysql, public;
 -- The prefix index access method depends on the binary types and the hooks in
 -- src/mys_prefix.c. Existing indexes retain their original comparison rules.
 CREATE COLLATION mysql.utf8mb4_general_ci
-    (provider = icu, locale = 'und-u-ks-level1', deterministic = false, version = 'pg_mysql-general-ci-1');
+    (PROVIDER = icu, LOCALE = 'und-u-ks-level1', DETERMINISTIC = FALSE, VERSION = 'pg_mysql-general-ci-1');
 COMMENT ON COLLATION mysql.utf8mb4_general_ci IS
     'MySQL 5.7 simple general_ci weights and PAD SPACE; pg_mysql comparison methods';
 CREATE COLLATION mysql.utf8mb4_bin
-    (provider = icu, locale = 'und', deterministic = false, version = 'pg_mysql-bin-1');
+    (PROVIDER = icu, LOCALE = 'und', DETERMINISTIC = FALSE, VERSION = 'pg_mysql-bin-1');
 COMMENT ON COLLATION mysql.utf8mb4_bin IS
     'MySQL UTF-8 codepoint order and PAD SPACE; pg_mysql comparison methods';
 
 CREATE FUNCTION mysql.prefix_handler(internal) RETURNS index_am_handler
-    AS '$libdir/pg_mysql', 'mys_prefix_handler' LANGUAGE C STRICT;
+    LANGUAGE C STRICT AS '$libdir/pg_mysql', 'mys_prefix_handler';
 CREATE ACCESS METHOD mysql_prefix TYPE INDEX HANDLER mysql.prefix_handler;
 CREATE FUNCTION mysql.prefix_options(internal) RETURNS void
-    AS '$libdir/pg_mysql', 'mys_prefix_options' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_prefix_options';
 
-CREATE FUNCTION mysql.prefix_like(text,text) RETURNS boolean
-    AS '$libdir/pg_mysql', 'mys_prefix_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
-CREATE FUNCTION mysql.prefix_not_like(text,text) RETURNS boolean
-    AS '$libdir/pg_mysql', 'mys_prefix_not_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
-CREATE FUNCTION mysql.prefix_like(bpchar,text) RETURNS boolean
-    AS '$libdir/pg_mysql', 'mys_prefix_char_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
-CREATE FUNCTION mysql.prefix_not_like(bpchar,text) RETURNS boolean
-    AS '$libdir/pg_mysql', 'mys_prefix_char_not_like' LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE;
+CREATE FUNCTION mysql.prefix_like(text, text) RETURNS boolean
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_prefix_like';
+CREATE FUNCTION mysql.prefix_not_like(text, text) RETURNS boolean
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_prefix_not_like';
+CREATE FUNCTION mysql.prefix_like(bpchar, text) RETURNS boolean
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_prefix_char_like';
+CREATE FUNCTION mysql.prefix_not_like(bpchar, text) RETURNS boolean
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mys_prefix_char_not_like';
 CREATE OPERATOR mysql.~#~ (LEFTARG=text, RIGHTARG=text, FUNCTION=mysql.prefix_like,
     RESTRICT=likesel, JOIN=likejoinsel);
 CREATE OPERATOR mysql.!~#~ (LEFTARG=text, RIGHTARG=text, FUNCTION=mysql.prefix_not_like,
@@ -40,8 +40,7 @@ CREATE OPERATOR mysql.!~#~ (LEFTARG=bpchar, RIGHTARG=text, FUNCTION=mysql.prefix
 -- btree operators exist. The binary worker can call this for each new type.
 -- Ordinary scalar opclasses are copied as independent families; nothing is
 -- added to PostgreSQL's existing operator classes or families.
-CREATE FUNCTION mysql.register_prefix_type(t regtype, string_storage boolean)
-RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $body$
+CREATE FUNCTION mysql.register_prefix_type(t regtype, string_storage boolean) RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE
     c record; p record;
     statements text[] := '{}'; family_name text;
@@ -69,8 +68,8 @@ BEGIN
         WHERE a.amopfamily=c.opcfamily AND a.amoplefttype=t AND a.amoprighttype=t
               AND a.amopstrategy BETWEEN 1 AND 5;
     IF string_storage THEN
-        EXECUTE format('CREATE FUNCTION mysql.%I(%s,%s) RETURNS int4 '
-                       'AS %L,%L LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE',
+        EXECUTE format('CREATE FUNCTION mysql.%I(%s, %s) RETURNS int4 '
+                       'LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS %L, %L',
                        family_name || '_cmp', t, t, '$libdir/pg_mysql', 'mys_prefix_compare');
         statements := array_append(statements, format('FUNCTION 1 mysql.%I(%s,%s)', family_name || '_cmp', t, t));
         statements := array_append(statements, 'FUNCTION 5 mysql.prefix_options(internal)');
@@ -87,7 +86,8 @@ BEGIN
                        'OPERATOR 6 mysql.~#~ (%s,text), OPERATOR 7 pg_catalog.~~ (%s,text)',
                        family_name, t, t);
     END IF;
-END $body$;
+END
+$$;
 
 -- Integration order: binary types first, then this fragment. Optional here
 -- so the AM can also be tested independently against unmodified PostgreSQL.
@@ -96,18 +96,18 @@ DECLARE name text; t regtype;
 BEGIN
     FOREACH name IN ARRAY ARRAY['mysql.binary_n','mysql.varbinary_n'] LOOP
         t := to_regtype(name);
-        IF t IS NOT NULL THEN PERFORM mysql.register_prefix_type(t, true); END IF;
+        IF t IS NOT NULL THEN PERFORM mysql.register_prefix_type(t, TRUE); END IF;
     END LOOP;
 END $body$;
 
 REVOKE ALL ON FUNCTION mysql.register_prefix_type(regtype, boolean) FROM PUBLIC;
 CREATE FUNCTION mysql.register_prefix_binary(t regtype) RETURNS void
-    LANGUAGE sql SET search_path=pg_catalog AS 'SELECT mysql.register_prefix_type(t, true)';
+    LANGUAGE sql SET search_path=pg_catalog AS 'SELECT mysql.register_prefix_type(t, TRUE)';
 REVOKE ALL ON FUNCTION mysql.register_prefix_binary(regtype) FROM PUBLIC;
 
-SELECT mysql.register_prefix_type('text', true);
-SELECT mysql.register_prefix_type('bpchar', true);
-SELECT mysql.register_prefix_type('bytea', true);
+SELECT mysql.register_prefix_type('text', TRUE);
+SELECT mysql.register_prefix_type('bpchar', TRUE);
+SELECT mysql.register_prefix_type('bytea', TRUE);
 DO $body$
 DECLARE t regtype;
 BEGIN
@@ -115,5 +115,5 @@ BEGIN
         'int8'::regtype, 'float4'::regtype, 'float8'::regtype, 'numeric'::regtype,
         'date'::regtype, 'time'::regtype, 'timestamp'::regtype, 'timestamptz'::regtype,
         'interval'::regtype, 'oid'::regtype, 'uuid'::regtype, 'bit'::regtype, 'varbit'::regtype]
-    LOOP PERFORM mysql.register_prefix_type(t, false); END LOOP;
+    LOOP PERFORM mysql.register_prefix_type(t, FALSE); END LOOP;
 END $body$;

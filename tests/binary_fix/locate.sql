@@ -5,9 +5,9 @@ SET search_path=mysql,pg_catalog;
 -- Load the private module and its locale hooks before planner constant folding.
 SELECT mysql.hex(''::text);
 CREATE COLLATION mysql.utf8mb4_general_ci
-    (provider=icu,locale='und-u-ks-level1',deterministic=false);
+    (PROVIDER=icu,LOCALE='und-u-ks-level1',DETERMINISTIC=FALSE);
 CREATE COLLATION mysql.utf8mb4_bin
-    (provider=icu,locale='und',deterministic=false);
+    (PROVIDER=icu,LOCALE='und',DETERMINISTIC=FALSE);
 SELECT review_fix_binary.assert('a'::text COLLATE mysql.utf8mb4_general_ci = 'a '::text,'fixture uses PAD SPACE general_ci');
 SELECT review_fix_binary.assert('a'::text COLLATE mysql.utf8mb4_bin = 'a '::text,'fixture uses PAD SPACE bin');
 
@@ -29,7 +29,7 @@ DO $$DECLARE coll text; actual int; r record; BEGIN
       ('ab'::text,'aaab'::text,4,0),
       (''::text,'é界'::text,3,3),(''::text,'é界'::text,4,0),
       ('a'::text,'abc'::text,0,0),('a'::text,''::text,1,0)
-    ) v(needle,haystack,start,expected) LOOP
+    ) v(needle,haystack,START,expected) LOOP
       EXECUTE format('SELECT mysql.locate($1::text,$2::text COLLATE mysql.%I,$3)',coll)
         INTO actual USING r.needle,r.haystack,r.start;
       PERFORM review_fix_binary.assert(actual=r.expected,format('%s %s/%s start %s: %s',coll,r.needle,r.haystack,r.start,actual));
@@ -55,7 +55,7 @@ SELECT review_fix_binary.assert(locate('😀'::text,'x😁'::text COLLATE mysql.
 SELECT review_fix_binary.assert(locate('\x65'::hexlit,'É'::text COLLATE mysql.utf8mb4_general_ci)=0,'binary operand bypasses character weights');
 
 -- Generic ICU still supports expansion/contraction and significant spaces.
-CREATE COLLATION review_fix_binary.locate_icu (provider=icu,locale='und-u-ks-level1',deterministic=false);
+CREATE COLLATION review_fix_binary.locate_icu (PROVIDER=icu,LOCALE='und-u-ks-level1',DETERMINISTIC=FALSE);
 SELECT review_fix_binary.assert(locate('ss'::text,'xßz'::text COLLATE review_fix_binary.locate_icu)=2,'generic ICU expansion survives');
 SELECT review_fix_binary.assert(locate('a '::text,'a'::text COLLATE review_fix_binary.locate_icu)=0,'generic ICU keeps trailing space');
 

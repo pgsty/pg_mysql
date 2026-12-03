@@ -4,264 +4,234 @@
 SET LOCAL search_path = mysql, pg_catalog, public;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 mysql.smallint, arg2 mysql.smallint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 int, arg2 int)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 bigint, arg2 bigint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 char, arg2 char)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 varchar, arg2 varchar)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 text, arg2 text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 name, arg2 name)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 time, arg2 time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 timestamp, arg2 timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.is_and_eq(arg1 date, arg2 date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if arg1 is null then
-        if arg2 is null then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if arg2 is null then
-            return false;
-        else
-            if arg1 = arg2 then
-                return true;
-            else
-                return false;
-            end if;
-        end if;
-    end if;
+    IF arg1 IS NULL THEN
+        IF arg2 IS NULL THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF arg2 IS NULL THEN
+            RETURN FALSE;
+        ELSE
+            IF arg1 = arg2 THEN
+                RETURN TRUE;
+            ELSE
+                RETURN FALSE;
+            END IF;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 
 CREATE OPERATOR mysql.<=> (
     FUNCTION = mysql.is_and_eq,
@@ -323,761 +293,658 @@ CREATE OPERATOR mysql.<=> (
     RIGHTARG = date
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4EqBool(int, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4eqbool(int, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = 1) and ($2 = true) then
-        return true;
-    elsif ($1 = 0) and ($2 = false) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 = 1) AND ($2 = TRUE) THEN
+        RETURN TRUE;
+    ELSIF ($1 = 0) AND ($2 = FALSE) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.= (
-    FUNCTION = mysql.int4EqBool,
+    FUNCTION = mysql.int4eqbool,
     LEFTARG = int,
     RIGHTARG = pg_catalog.bool
 );
 
-CREATE OR REPLACE FUNCTION mysql.boolEqInt4(pg_catalog.bool, int)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.booleqint4(pg_catalog.bool, int)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = true) and ($2 = 1) then
-        return true;
-    elsif ($1 = false) and ($2 = 0) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 = TRUE) AND ($2 = 1) THEN
+        RETURN TRUE;
+    ELSIF ($1 = FALSE) AND ($2 = 0) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.= (
-    FUNCTION = mysql.boolEqInt4,
+    FUNCTION = mysql.booleqint4,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = int
 );
 
-CREATE OR REPLACE FUNCTION mysql.int4NeBool(int, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int4nebool(int, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = 1) and ($2 = true) then
-        return false;
-    elsif ($1 = 0) and ($2 = false) then
-        return false;
-    else
-        return true;
-    end if;
+    IF ($1 = 1) AND ($2 = TRUE) THEN
+        RETURN FALSE;
+    ELSIF ($1 = 0) AND ($2 = FALSE) THEN
+        RETURN FALSE;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.<> (
-    FUNCTION = mysql.int4NeBool,
+    FUNCTION = mysql.int4nebool,
     LEFTARG = int,
     RIGHTARG = pg_catalog.bool
 );
 
-CREATE OR REPLACE FUNCTION mysql.boolNeInt4(pg_catalog.bool, int)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.boolneint4(pg_catalog.bool, int)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = true) and ($2 = 1) then
-        return false;
-    elsif ($1 = false) and ($2 = 0) then
-        return false;
-    else
-        return true;
-    end if;
+    IF ($1 = TRUE) AND ($2 = 1) THEN
+        RETURN FALSE;
+    ELSIF ($1 = FALSE) AND ($2 = 0) THEN
+        RETURN FALSE;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.<> (
-    FUNCTION = mysql.boolNeInt4,
+    FUNCTION = mysql.boolneint4,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = int
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8EqBool(bigint, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8eqbool(bigint, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = 1) and ($2 = true) then
-        return true;
-    elsif ($1 = 0) and ($2 = false) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 = 1) AND ($2 = TRUE) THEN
+        RETURN TRUE;
+    ELSIF ($1 = 0) AND ($2 = FALSE) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.= (
-    FUNCTION = mysql.int8EqBool,
+    FUNCTION = mysql.int8eqbool,
     LEFTARG = bigint,
     RIGHTARG = pg_catalog.bool
 );
 
-CREATE OR REPLACE FUNCTION mysql.boolEqInt8(pg_catalog.bool, bigint)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.booleqint8(pg_catalog.bool, bigint)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = true) and ($2 = 1) then
-        return true;
-    elsif ($1 = false) and ($2 = 0) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 = TRUE) AND ($2 = 1) THEN
+        RETURN TRUE;
+    ELSIF ($1 = FALSE) AND ($2 = 0) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.= (
-    FUNCTION = mysql.boolEqInt8,
+    FUNCTION = mysql.booleqint8,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = bigint
 );
 
-CREATE OR REPLACE FUNCTION mysql.int8NeBool(bigint, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int8nebool(bigint, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = 1) and ($2 = true) then
-        return false;
-    elsif ($1 = 0) and ($2 = false) then
-        return false;
-    else
-        return true;
-    end if;
+    IF ($1 = 1) AND ($2 = TRUE) THEN
+        RETURN FALSE;
+    ELSIF ($1 = 0) AND ($2 = FALSE) THEN
+        RETURN FALSE;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.<> (
-    FUNCTION = mysql.int8NeBool,
+    FUNCTION = mysql.int8nebool,
     LEFTARG = bigint,
     RIGHTARG = pg_catalog.bool
 );
 
-CREATE OR REPLACE FUNCTION mysql.boolNeInt8(pg_catalog.bool, bigint)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.boolneint8(pg_catalog.bool, bigint)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = true) and ($2 = 1) then
-        return false;
-    elsif ($1 = false) and ($2 = 0) then
-        return false;
-    else
-        return true;
-    end if;
+    IF ($1 = TRUE) AND ($2 = 1) THEN
+        RETURN FALSE;
+    ELSIF ($1 = FALSE) AND ($2 = 0) THEN
+        RETURN FALSE;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 CREATE OPERATOR mysql.<> (
-    FUNCTION = mysql.boolNeInt8,
+    FUNCTION = mysql.boolneint8,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = bigint
 );
 
-CREATE OR REPLACE FUNCTION mysql.convert_digit_text_to_text_for_mysql(text)
-RETURNS text
-AS '$libdir/pg_mysql', 'convert_digit_text_to_text_for_mysql'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.convert_digit_text_to_text_for_mysql(text) RETURNS text
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'convert_digit_text_to_text_for_mysql';
 
-CREATE OR REPLACE FUNCTION mysql.convert_text_to_digit_text_for_mysql(text)
-RETURNS text
-AS '$libdir/pg_mysql', 'convert_text_to_digit_text_for_mysql'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.convert_text_to_digit_text_for_mysql(text) RETURNS text
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'convert_text_to_digit_text_for_mysql';
 
 -- operators for text and smallint
 CREATE OR REPLACE FUNCTION mysql.smallintbgtext(mysql.smallint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::mysql.smallint;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 -- operators for text and integer
 CREATE OR REPLACE FUNCTION mysql.integerbgtext(integer, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::integer;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 -- operators for text and bigint
 CREATE OR REPLACE FUNCTION mysql.bigintbgtext(bigint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::bigint;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgsmallint(text, mysql.smallint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::mysql.smallint;
         tmp2 = $2;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbginteger(text, integer)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::integer;
         tmp2 = $2;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgbigint(text, bigint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::bigint;
         tmp2 = $2;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.smallintbgeqtext(mysql.smallint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::mysql.smallint;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.integerbgeqtext(integer, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::integer;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.bigintbgeqtext(bigint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::bigint;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgeqsmallint(text, mysql.smallint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::mysql.smallint;
         tmp2 = $2;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgeqinteger(text, integer)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::integer;
         tmp2 = $2;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgeqbigint(text, bigint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::bigint;
         tmp2 = $2;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.smallintletext(mysql.smallint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::mysql.smallint;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.integerletext(integer, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::integer;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.bigintletext(bigint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::bigint;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textlesmallint(text, mysql.smallint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::mysql.smallint;
         tmp2 = $2;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textleinteger(text, integer)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::integer;
         tmp2 = $2;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textlebigint(text, bigint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::bigint;
         tmp2 = $2;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.smallintleeqtext(mysql.smallint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::mysql.smallint;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.integerleeqtext(integer, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::integer;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.bigintleeqtext(bigint, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::bigint;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textleeqsmallint(text, mysql.smallint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 mysql.smallint;
     tmp2 mysql.smallint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::mysql.smallint;
         tmp2 = $2;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textleeqinteger(text, integer)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 integer;
     tmp2 integer;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::integer;
         tmp2 = $2;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textleeqbigint(text, bigint)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 bigint;
     tmp2 bigint;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::bigint;
         tmp2 = $2;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.numericeqtext(numeric, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 text;
     tmp2 text;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_digit_text_to_text_for_mysql($1::text);
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2);
-        if tmp1 = tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 = tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.numericeqtext,
     LEFTARG = numeric,
@@ -1085,92 +952,69 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timeeqtext(time, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 = str_to_date($2, '%H:%i:%s');
+    RETURN $1 = str_to_date($2, '%H:%i:%s');
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.dateeqtext(date, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 = str_to_date($2, '%Y-%m-%d');
+    RETURN $1 = str_to_date($2, '%Y-%m-%d');
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.timestampeqtext(timestamp, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 = str_to_date($2, '%Y-%m-%d %H:%i:%s');
+    RETURN $1 = str_to_date($2, '%Y-%m-%d %H:%i:%s');
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.texteqtime(text, time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return str_to_date($1, '%H:%i:%s') = $2;
+    RETURN str_to_date($1, '%H:%i:%s') = $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.texteqdate(text, date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return (str_to_date($1, '%Y-%m-%d')) = $2;
+    RETURN (str_to_date($1, '%Y-%m-%d')) = $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.texteqtimestamp(text, timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return str_to_date($1, '%Y-%m-%d %H:%i:%s') = $2;
+    RETURN str_to_date($1, '%Y-%m-%d %H:%i:%s') = $2;
 END
-$$
-language 'plpgsql';
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.textne(text, text)
-returns pg_catalog.bool
-AS '$libdir/pg_mysql', 'textne_mys'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.textne(text, text) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'textne_mys';
 
 CREATE OR REPLACE FUNCTION mysql.numericnetext(numeric, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 text;
     tmp2 text;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_digit_text_to_text_for_mysql($1::text);
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2);
-        if tmp1 != tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 != tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.numericnetext,
     LEFTARG = numeric,
@@ -1178,57 +1022,45 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timenetext(time, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 != str_to_date($2, '%H:%i:%s');
+    RETURN $1 != str_to_date($2, '%H:%i:%s');
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.datenetext(date, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 != str_to_date($2, '%Y-%m-%d');
+    RETURN $1 != str_to_date($2, '%Y-%m-%d');
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.timestampnetext(timestamp, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return $1 != str_to_date($2, '%Y-%m-%d %H:%i:%s');
+    RETURN $1 != str_to_date($2, '%Y-%m-%d %H:%i:%s');
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textnenumeric(text, numeric)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 text;
     tmp2 text;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1);
         tmp2 = mysql.convert_digit_text_to_text_for_mysql($2::text);
-        if tmp1 != tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 != tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.textnenumeric,
     LEFTARG = text,
@@ -1236,248 +1068,210 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.textlenumeric(text, numeric)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::numeric;
         tmp2 = $2;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textleeqnumeric(text, numeric)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::numeric;
         tmp2 = $2;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgnumeric(text, numeric)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::numeric;
         tmp2 = $2;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textbgeqnumeric(text, numeric)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::numeric;
         tmp2 = $2;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.numericletext(numeric, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::numeric;
-        if tmp1 < tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 < tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.numericleeqtext(numeric, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::numeric;
-        if tmp1 <= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 <= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.numericbgtext(numeric, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::numeric;
-        if tmp1 > tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 > tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.numericbgeqtext(numeric, text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = $1;
         tmp2 = mysql.convert_text_to_digit_text_for_mysql($2)::numeric;
-        if tmp1 >= tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 >= tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textnetime(text, time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return str_to_date($1, '%H:%i:%s') != $2;
+    RETURN str_to_date($1, '%H:%i:%s') != $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textnedate(text, date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return str_to_date($1, '%Y-%m-%d') != $2;
+    RETURN str_to_date($1, '%Y-%m-%d') != $2;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.textnetimestamp(text, timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    return str_to_date($1, '%Y-%m-%d %H:%i:%s') != $2;
+    RETURN str_to_date($1, '%Y-%m-%d %H:%i:%s') != $2;
 END
-$$
-language 'plpgsql';
+$$;
 
--- 为了date_format自定义函数中，比较时一定会区分大小写
-CREATE OR REPLACE FUNCTION mysql.char_eq_char_for_date_format(character, character)
-returns pg_catalog.bool
-AS '$libdir/pg_mysql', 'char_eq_char_for_date_format'
-LANGUAGE C STRICT IMMUTABLE;
+-- Compare DATE_FORMAT specifiers case-sensitively.
+CREATE OR REPLACE FUNCTION mysql.char_eq_char_for_date_format(character, character) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'char_eq_char_for_date_format';
 
 -- operators for text and numeric
 CREATE OR REPLACE FUNCTION mysql.texteqnumeric(text, numeric)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 numeric;
     tmp2 numeric;
 BEGIN
-    if $1 is not null and $2 is not null then
+    IF $1 IS NOT NULL AND $2 IS NOT NULL THEN
         tmp1 = mysql.convert_text_to_digit_text_for_mysql($1)::numeric;
         tmp2 = $2;
-        if tmp1 = tmp2 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        return null;
-    end if;
+        IF tmp1 = tmp2 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        RETURN NULL;
+    END IF;
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.=# (
     FUNCTION = mysql.char_eq_char_for_date_format,
@@ -1683,203 +1477,168 @@ CREATE OPERATOR mysql.<= (
     RIGHTARG = bigint
 );
 
-create or replace function mysql.byteaGtBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaGtByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteagtbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaGtByteaCImp';
 
-create operator mysql.> (
-    function = mysql.byteaGtBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.> (
+    FUNCTION = mysql.byteagtbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaGeBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaGeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteagebytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaGeByteaCImp';
 
-create operator mysql.>= (
-    function = mysql.byteaGeBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.>= (
+    FUNCTION = mysql.byteagebytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaLtBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaLtByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytealtbytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaLtByteaCImp';
 
-create operator mysql.< (
-    function = mysql.byteaLtBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.< (
+    FUNCTION = mysql.bytealtbytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaLeBytea(bytea, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaLeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytealebytea(bytea, bytea) RETURNS pg_catalog.bool
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaLeByteaCImp';
 
-create operator mysql.<= (
-    function = mysql.byteaLeBytea,
-    leftarg = bytea,
-    rightarg = bytea
+CREATE OPERATOR mysql.<= (
+    FUNCTION = mysql.bytealebytea,
+    LEFTARG = bytea,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.anycompatibleEqBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleEqByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatibleeqbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleEqByteaCImp';
 
-create operator mysql.= (
-    function = mysql.anycompatibleEqBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.= (
+    FUNCTION = mysql.anycompatibleeqbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaEqAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaEqAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteaeqanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaEqAnycompatibleCImp';
 
-create operator mysql.= (
-    function = mysql.byteaEqAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.= (
+    FUNCTION = mysql.byteaeqanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleNeBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleNeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblenebytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleNeByteaCImp';
 
-create operator mysql.<> (
-    function = mysql.anycompatibleNeBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.<> (
+    FUNCTION = mysql.anycompatiblenebytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaNeAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaNeAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteaneanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaNeAnycompatibleCImp';
 
-create operator mysql.<> (
-    function = mysql.byteaNeAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.<> (
+    FUNCTION = mysql.byteaneanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleGtBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleGtByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblegtbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleGtByteaCImp';
 
-create operator mysql.> (
-    function = mysql.anycompatibleGtBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.> (
+    FUNCTION = mysql.anycompatiblegtbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaGtAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaGtAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteagtanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaGtAnycompatibleCImp';
 
-create operator mysql.> (
-    function = mysql.byteaGtAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.> (
+    FUNCTION = mysql.byteagtanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleGeBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleGeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblegebytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleGeByteaCImp';
 
-create operator mysql.>= (
-    function = mysql.anycompatibleGeBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.>= (
+    FUNCTION = mysql.anycompatiblegebytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaGeAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaGeAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.byteageanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaGeAnycompatibleCImp';
 
-create operator mysql.>= (
-    function = mysql.byteaGeAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.>= (
+    FUNCTION = mysql.byteageanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleLtBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleLtByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatibleltbytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleLtByteaCImp';
 
-create operator mysql.< (
-    function = mysql.anycompatibleLtBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.< (
+    FUNCTION = mysql.anycompatibleltbytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaLtAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaLtAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytealtanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaLtAnycompatibleCImp';
 
-create operator mysql.< (
-    function = mysql.byteaLtAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.< (
+    FUNCTION = mysql.bytealtanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
-create or replace function mysql.anycompatibleLeBytea(pg_catalog.anycompatible, bytea)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'anycompatibleLeByteaCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.anycompatiblelebytea(pg_catalog.anycompatible, bytea)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'anycompatibleLeByteaCImp';
 
-create operator mysql.<= (
-    function = mysql.anycompatibleLeBytea,
-    leftarg = pg_catalog.anycompatible,
-    rightarg = bytea
+CREATE OPERATOR mysql.<= (
+    FUNCTION = mysql.anycompatiblelebytea,
+    LEFTARG = pg_catalog.anycompatible,
+    RIGHTARG = bytea
 );
 
-create or replace function mysql.byteaLeAnycompatible(bytea, pg_catalog.anycompatible)
-returns pg_catalog.bool
-as '$libdir/pg_mysql', 'byteaLeAnycompatibleCImp'
-language c immutable strict;
+CREATE OR REPLACE FUNCTION mysql.bytealeanycompatible(bytea, pg_catalog.anycompatible)
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'byteaLeAnycompatibleCImp';
 
-create operator mysql.<= (
-    function = mysql.byteaLeAnycompatible,
-    leftarg = bytea,
-    rightarg = pg_catalog.anycompatible
+CREATE OPERATOR mysql.<= (
+    FUNCTION = mysql.bytealeanycompatible,
+    LEFTARG = bytea,
+    RIGHTARG = pg_catalog.anycompatible
 );
 
 CREATE OR REPLACE FUNCTION mysql.bit_eq_boolean(pg_catalog.bit, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $2 = true THEN
-        if pg_catalog.int8($1) = 1 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if pg_catalog.int8($1) = 0 then
-            return true;
-        else
-            return false;
-        end if;
-    end if;
+    IF $2 = TRUE THEN
+        IF pg_catalog.int8($1) = 1 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF pg_catalog.int8($1) = 0 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.bit_eq_boolean,
     LEFTARG = pg_catalog.bit,
@@ -1887,26 +1646,23 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.boolean_eq_bit(pg_catalog.bool, pg_catalog.bit)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 = true THEN
-        if pg_catalog.int8($2) = 1 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if pg_catalog.int8($2) = 0 then
-            return true;
-        else
-            return false;
-        end if;
-    end if;
+    IF $1 = TRUE THEN
+        IF pg_catalog.int8($2) = 1 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF pg_catalog.int8($2) = 0 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.boolean_eq_bit,
     LEFTARG = pg_catalog.bool,
@@ -1914,26 +1670,23 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.varbit_eq_boolean(pg_catalog.varbit, pg_catalog.bool)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $2 = true THEN
-        if pg_catalog.int8($1) = 1 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if pg_catalog.int8($1) = 0 then
-            return true;
-        else
-            return false;
-        end if;
-    end if;
+    IF $2 = TRUE THEN
+        IF pg_catalog.int8($1) = 1 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF pg_catalog.int8($1) = 0 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.varbit_eq_boolean,
     LEFTARG = pg_catalog.varbit,
@@ -1941,109 +1694,91 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.boolean_eq_varbit(pg_catalog.bool, pg_catalog.varbit)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 = true THEN
-        if pg_catalog.int8($2) = 1 then
-            return true;
-        else
-            return false;
-        end if;
-    else
-        if pg_catalog.int8($2) = 0 then
-            return true;
-        else
-            return false;
-        end if;
-    end if;
+    IF $1 = TRUE THEN
+        IF pg_catalog.int8($2) = 1 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    ELSE
+        IF pg_catalog.int8($2) = 0 THEN
+            RETURN TRUE;
+        ELSE
+            RETURN FALSE;
+        END IF;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.boolean_eq_varbit,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = pg_catalog.varbit
 );
 
-CREATE OR REPLACE FUNCTION mysql.int2EqBool(pg_catalog.int2, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2eqbool(pg_catalog.int2, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = 1) and ($2 = true) then
-        return true;
-    elsif ($1 = 0) and ($2 = false) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 = 1) AND ($2 = TRUE) THEN
+        RETURN TRUE;
+    ELSIF ($1 = 0) AND ($2 = FALSE) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.boolEqInt2(pg_catalog.bool, pg_catalog.int2)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.booleqint2(pg_catalog.bool, pg_catalog.int2)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = true) and ($2 = 1) then
-        return true;
-    elsif ($1 = false) and ($2 = 0) then
-        return true;
-    else
-        return false;
-    end if;
+    IF ($1 = TRUE) AND ($2 = 1) THEN
+        RETURN TRUE;
+    ELSIF ($1 = FALSE) AND ($2 = 0) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.int2NeBool(pg_catalog.int2, pg_catalog.bool)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.int2nebool(pg_catalog.int2, pg_catalog.bool)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = 1) and ($2 = true) then
-        return false;
-    elsif ($1 = 0) and ($2 = false) then
-        return false;
-    else
-        return true;
-    end if;
+    IF ($1 = 1) AND ($2 = TRUE) THEN
+        RETURN FALSE;
+    ELSIF ($1 = 0) AND ($2 = FALSE) THEN
+        RETURN FALSE;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 
-CREATE OR REPLACE FUNCTION mysql.boolNeInt2(pg_catalog.bool, pg_catalog.int2)
-RETURNS pg_catalog.bool
-AS
-$$
+CREATE OR REPLACE FUNCTION mysql.boolneint2(pg_catalog.bool, pg_catalog.int2)
+    RETURNS pg_catalog.bool LANGUAGE plpgsql STRICT AS $$
 BEGIN
-    if ($1 = true) and ($2 = 1) then
-        return false;
-    elsif ($1 = false) and ($2 = 0) then
-        return false;
-    else
-        return true;
-    end if;
+    IF ($1 = TRUE) AND ($2 = 1) THEN
+        RETURN FALSE;
+    ELSIF ($1 = FALSE) AND ($2 = 0) THEN
+        RETURN FALSE;
+    ELSE
+        RETURN TRUE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql STRICT;
+$$;
 
 CREATE OR REPLACE FUNCTION mysql.varbit_eq_int4(pg_catalog.varbit, pg_catalog.int4)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if pg_catalog.int8($1) = $2::pg_catalog.int8 then
-        return true;
-    else
-        return false;
-    end if;
+    IF pg_catalog.int8($1) = $2::pg_catalog.int8 THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.varbit_eq_int4,
     LEFTARG = pg_catalog.varbit,
@@ -2051,18 +1786,15 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int4_eq_varbit(pg_catalog.int4, pg_catalog.varbit)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $1::pg_catalog.int8 = pg_catalog.int8($2) THEN
-        return true;
-    else
-        return false;
-    end if;
+    IF $1::pg_catalog.int8 = pg_catalog.int8($2) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.int4_eq_varbit,
     LEFTARG = pg_catalog.int4,
@@ -2070,18 +1802,15 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.varbit_eq_int2(pg_catalog.varbit, pg_catalog.int2)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if pg_catalog.int8($1) = $2::pg_catalog.int8 then
-        return true;
-    else
-        return false;
-    end if;
+    IF pg_catalog.int8($1) = $2::pg_catalog.int8 THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.varbit_eq_int2,
     LEFTARG = pg_catalog.varbit,
@@ -2089,18 +1818,15 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int2_eq_varbit(pg_catalog.int2, pg_catalog.varbit)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $1::pg_catalog.int8 = pg_catalog.int8($2) THEN
-        return true;
-    else
-        return false;
-    end if;
+    IF $1::pg_catalog.int8 = pg_catalog.int8($2) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.int2_eq_varbit,
     LEFTARG = pg_catalog.int2,
@@ -2108,18 +1834,15 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.varbit_eq_int8(pg_catalog.varbit, pg_catalog.int8)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if pg_catalog.int8($1) = $2 then
-        return true;
-    else
-        return false;
-    end if;
+    IF pg_catalog.int8($1) = $2 THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.varbit_eq_int8,
     LEFTARG = pg_catalog.varbit,
@@ -2127,18 +1850,15 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.int8_eq_varbit(pg_catalog.int8, pg_catalog.varbit)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 BEGIN
-    if $1 = pg_catalog.int8($2) THEN
-        return true;
-    else
-        return false;
-    end if;
+    IF $1 = pg_catalog.int8($2) THEN
+        RETURN TRUE;
+    ELSE
+        RETURN FALSE;
+    END IF;
 END;
-$$
-LANGUAGE plpgsql;
+$$;
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.int8_eq_varbit,
     LEFTARG = pg_catalog.int8,
@@ -2146,54 +1866,47 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OPERATOR mysql.= (
-    FUNCTION = mysql.int2EqBool,
+    FUNCTION = mysql.int2eqbool,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.bool
 );
 
 CREATE OPERATOR mysql.= (
-    FUNCTION = mysql.boolEqInt2,
+    FUNCTION = mysql.booleqint2,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = pg_catalog.int2
 );
 
 CREATE OPERATOR mysql.<> (
-    FUNCTION = mysql.int2NeBool,
+    FUNCTION = mysql.int2nebool,
     LEFTARG = pg_catalog.int2,
     RIGHTARG = pg_catalog.bool
 );
 
 CREATE OPERATOR mysql.<> (
-    FUNCTION = mysql.boolNeInt2,
+    FUNCTION = mysql.boolneint2,
     LEFTARG = pg_catalog.bool,
     RIGHTARG = pg_catalog.int2
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_gt_text(pg_catalog.timestamp, pg_catalog.text)
-RETURNS pg_catalog.bool
-AS '$libdir/pg_mysql', 'mys_timestampGtText'
-LANGUAGE C
-STRICT
-IMMUTABLE;
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'mys_timestampGtText';
 
 CREATE OR REPLACE FUNCTION mysql.timestamptz_gt_text(pg_catalog.timestamptz, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamptz;
 BEGIN
     tmp2 := $2::pg_catalog.timestamptz;
-    return ($1 > tmp2);
+    RETURN ($1 > tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 > $2);
+            RETURN (tmp1 > $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.timestamptz_gt_text,
@@ -2202,51 +1915,32 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_ge_text(pg_catalog.timestamp, pg_catalog.text)
-RETURNS pg_catalog.bool
-AS '$libdir/pg_mysql', 'mys_timestampGeText'
-LANGUAGE C
-STRICT
-IMMUTABLE;
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'mys_timestampGeText';
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_lt_text(pg_catalog.timestamp, pg_catalog.text)
-RETURNS pg_catalog.bool
-AS '$libdir/pg_mysql', 'mys_timestampLtText'
-LANGUAGE C
-STRICT
-IMMUTABLE;
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'mys_timestampLtText';
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_le_text(pg_catalog.timestamp, pg_catalog.text)
-RETURNS pg_catalog.bool
-AS '$libdir/pg_mysql', 'mys_timestampLeText'
-LANGUAGE C
-STRICT
-IMMUTABLE;
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'mys_timestampLeText';
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_eq_text(pg_catalog.timestamp, pg_catalog.text)
-returns pg_catalog.bool
-AS '$libdir/pg_mysql', 'mys_timestampEqText'
-LANGUAGE C
-STRICT
-IMMUTABLE;
+    RETURNS pg_catalog.bool LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'mys_timestampEqText';
 
 CREATE OR REPLACE FUNCTION mysql.timestamp_ne_text(pg_catalog.timestamp, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamp;
 BEGIN
     tmp2 := $2::pg_catalog.timestamp;
-    return ($1 != tmp2);
+    RETURN ($1 != tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 != $2);
+            RETURN (tmp1 != $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.timestamp_ne_text,
@@ -2255,23 +1949,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamptz_ge_text(pg_catalog.timestamptz, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamptz;
 BEGIN
     tmp2 := $2::pg_catalog.timestamptz;
-    return ($1 >= tmp2);
+    RETURN ($1 >= tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 >= $2);
+            RETURN (tmp1 >= $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.timestamptz_ge_text,
@@ -2280,23 +1971,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamptz_lt_text(pg_catalog.timestamptz, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamptz;
 BEGIN
     tmp2 := $2::pg_catalog.timestamptz;
-    return ($1 < tmp2);
+    RETURN ($1 < tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 < $2);
+            RETURN (tmp1 < $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.timestamptz_lt_text,
@@ -2305,23 +1993,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamptz_le_text(pg_catalog.timestamptz, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamptz;
 BEGIN
     tmp2 := $2::pg_catalog.timestamptz;
-    return ($1 <= tmp2);
+    RETURN ($1 <= tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 <= $2);
+            RETURN (tmp1 <= $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.timestamptz_le_text,
@@ -2330,23 +2015,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamptz_eq_text(pg_catalog.timestamptz, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamptz;
 BEGIN
     tmp2 := $2::pg_catalog.timestamptz;
-    return ($1 = tmp2);
+    RETURN ($1 = tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 = $2);
+            RETURN (tmp1 = $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.timestamptz_eq_text,
@@ -2355,23 +2037,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.timestamptz_ne_text(pg_catalog.timestamptz, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.timestamptz;
 BEGIN
     tmp2 := $2::pg_catalog.timestamptz;
-    return ($1 != tmp2);
+    RETURN ($1 != tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 != $2);
+            RETURN (tmp1 != $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.timestamptz_ne_text,
@@ -2380,23 +2059,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.time_gt_text(pg_catalog.time, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.time;
 BEGIN
     tmp2 := $2::pg_catalog.time;
-    return ($1 > tmp2);
+    RETURN ($1 > tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 > $2);
+            RETURN (tmp1 > $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.time_gt_text,
@@ -2405,23 +2081,20 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.time_ge_text(pg_catalog.time, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.time;
 BEGIN
     tmp2 := $2::pg_catalog.time;
-    return ($1 >= tmp2);
+    RETURN ($1 >= tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 >= $2);
+            RETURN (tmp1 >= $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.time_ge_text,
@@ -2430,23 +2103,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.time_lt_text(pg_catalog.time, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.time;
 BEGIN
     tmp2 := $2::pg_catalog.time;
-    return ($1 < tmp2);
+    RETURN ($1 < tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 < $2);
+            RETURN (tmp1 < $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.time_lt_text,
@@ -2455,23 +2125,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.time_le_text(pg_catalog.time, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.time;
 BEGIN
     tmp2 := $2::pg_catalog.time;
-    return ($1 <= tmp2);
+    RETURN ($1 <= tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 <= $2);
+            RETURN (tmp1 <= $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.time_le_text,
@@ -2480,23 +2147,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.time_eq_text(pg_catalog.time, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.time;
 BEGIN
     tmp2 := $2::pg_catalog.time;
-    return ($1 = tmp2);
+    RETURN ($1 = tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 = $2);
+            RETURN (tmp1 = $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.time_eq_text,
@@ -2505,23 +2169,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.time_ne_text(pg_catalog.time, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.time;
 BEGIN
     tmp2 := $2::pg_catalog.time;
-    return ($1 != tmp2);
+    RETURN ($1 != tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 != $2);
+            RETURN (tmp1 != $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.time_ne_text,
@@ -2530,23 +2191,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.date_gt_text(pg_catalog.date, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.date;
 BEGIN
     tmp2 := $2::pg_catalog.date;
-    return ($1 > tmp2);
+    RETURN ($1 > tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 > $2);
+            RETURN (tmp1 > $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.date_gt_text,
@@ -2555,23 +2213,20 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.date_ge_text(pg_catalog.date, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.date;
 BEGIN
     tmp2 := $2::pg_catalog.date;
-    return ($1 >= tmp2);
+    RETURN ($1 >= tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 >= $2);
+            RETURN (tmp1 >= $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.date_ge_text,
@@ -2580,23 +2235,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.date_lt_text(pg_catalog.date, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.date;
 BEGIN
     tmp2 := $2::pg_catalog.date;
-    return ($1 < tmp2);
+    RETURN ($1 < tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 < $2);
+            RETURN (tmp1 < $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.date_lt_text,
@@ -2605,23 +2257,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.date_le_text(pg_catalog.date, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.date;
 BEGIN
     tmp2 := $2::pg_catalog.date;
-    return ($1 <= tmp2);
+    RETURN ($1 <= tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 <= $2);
+            RETURN (tmp1 <= $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.date_le_text,
@@ -2630,23 +2279,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.date_eq_text(pg_catalog.date, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.date;
 BEGIN
     tmp2 := $2::pg_catalog.date;
-    return ($1 = tmp2);
+    RETURN ($1 = tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 = $2);
+            RETURN (tmp1 = $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.date_eq_text,
@@ -2655,23 +2301,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.date_ne_text(pg_catalog.date, pg_catalog.text)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.text;
     tmp2 pg_catalog.date;
 BEGIN
     tmp2 := $2::pg_catalog.date;
-    return ($1 != tmp2);
+    RETURN ($1 != tmp2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp1 := $1::pg_catalog.text;
-            return (tmp1 != $2);
+            RETURN (tmp1 != $2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.date_ne_text,
@@ -2680,23 +2323,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_gt_timestamp(pg_catalog.text, pg_catalog.timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamp;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamp;
-    return (tmp1 > $2);
+    RETURN (tmp1 > $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 > tmp2);
+            RETURN ($1 > tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.text_gt_timestamp,
@@ -2705,23 +2345,20 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ge_timestamp(pg_catalog.text, pg_catalog.timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamp;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamp;
-    return (tmp1 >= $2);
+    RETURN (tmp1 >= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 >= tmp2);
+            RETURN ($1 >= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.text_ge_timestamp,
@@ -2730,23 +2367,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_lt_timestamp(pg_catalog.text, pg_catalog.timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamp;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamp;
-    return (tmp1 < $2);
+    RETURN (tmp1 < $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 < tmp2);
+            RETURN ($1 < tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.text_lt_timestamp,
@@ -2755,23 +2389,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_le_timestamp(pg_catalog.text, pg_catalog.timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamp;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamp;
-    return (tmp1 <= $2);
+    RETURN (tmp1 <= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 <= tmp2);
+            RETURN ($1 <= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.text_le_timestamp,
@@ -2780,23 +2411,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_eq_timestamp(pg_catalog.text, pg_catalog.timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamp;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamp;
-    return (tmp1 = $2);
+    RETURN (tmp1 = $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 = tmp2);
+            RETURN ($1 = tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.text_eq_timestamp,
@@ -2805,23 +2433,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ne_timestamp(pg_catalog.text, pg_catalog.timestamp)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamp;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamp;
-    return (tmp1 != $2);
+    RETURN (tmp1 != $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 != tmp2);
+            RETURN ($1 != tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.text_ne_timestamp,
@@ -2830,23 +2455,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_gt_timestamptz(pg_catalog.text, pg_catalog.timestamptz)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamptz;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamptz;
-    return (tmp1 > $2);
+    RETURN (tmp1 > $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 > tmp2);
+            RETURN ($1 > tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.text_gt_timestamptz,
@@ -2855,23 +2477,20 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ge_timestamptz(pg_catalog.text, pg_catalog.timestamptz)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamptz;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamptz;
-    return (tmp1 >= $2);
+    RETURN (tmp1 >= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 >= tmp2);
+            RETURN ($1 >= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.text_ge_timestamptz,
@@ -2880,23 +2499,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_lt_timestamptz(pg_catalog.text, pg_catalog.timestamptz)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamptz;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamptz;
-    return (tmp1 < $2);
+    RETURN (tmp1 < $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 < tmp2);
+            RETURN ($1 < tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.text_lt_timestamptz,
@@ -2905,23 +2521,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_le_timestamptz(pg_catalog.text, pg_catalog.timestamptz)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamptz;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamptz;
-    return (tmp1 <= $2);
+    RETURN (tmp1 <= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 <= tmp2);
+            RETURN ($1 <= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.text_le_timestamptz,
@@ -2930,23 +2543,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_eq_timestamptz(pg_catalog.text, pg_catalog.timestamptz)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamptz;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamptz;
-    return (tmp1 = $2);
+    RETURN (tmp1 = $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 = tmp2);
+            RETURN ($1 = tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.text_eq_timestamptz,
@@ -2955,23 +2565,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ne_timestamptz(pg_catalog.text, pg_catalog.timestamptz)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.timestamptz;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.timestamptz;
-    return (tmp1 != $2);
+    RETURN (tmp1 != $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 != tmp2);
+            RETURN ($1 != tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.text_ne_timestamptz,
@@ -2980,23 +2587,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_gt_time(pg_catalog.text, pg_catalog.time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.time;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.time;
-    return (tmp1 > $2);
+    RETURN (tmp1 > $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 > tmp2);
+            RETURN ($1 > tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.text_gt_time,
@@ -3005,23 +2609,20 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ge_time(pg_catalog.text, pg_catalog.time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.time;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.time;
-    return (tmp1 >= $2);
+    RETURN (tmp1 >= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 >= tmp2);
+            RETURN ($1 >= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.text_ge_time,
@@ -3030,23 +2631,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_lt_time(pg_catalog.text, pg_catalog.time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.time;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.time;
-    return (tmp1 < $2);
+    RETURN (tmp1 < $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 < tmp2);
+            RETURN ($1 < tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.text_lt_time,
@@ -3055,23 +2653,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_le_time(pg_catalog.text, pg_catalog.time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.time;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.time;
-    return (tmp1 <= $2);
+    RETURN (tmp1 <= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 <= tmp2);
+            RETURN ($1 <= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.text_le_time,
@@ -3080,23 +2675,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_eq_time(pg_catalog.text, pg_catalog.time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.time;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.time;
-    return (tmp1 = $2);
+    RETURN (tmp1 = $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 = tmp2);
+            RETURN ($1 = tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.text_eq_time,
@@ -3105,23 +2697,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ne_time(pg_catalog.text, pg_catalog.time)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.time;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.time;
-    return (tmp1 != $2);
+    RETURN (tmp1 != $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 != tmp2);
+            RETURN ($1 != tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.text_ne_time,
@@ -3130,23 +2719,20 @@ CREATE OPERATOR mysql.!= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_gt_date(pg_catalog.text, pg_catalog.date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.date;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.date;
-    return (tmp1 > $2);
+    RETURN (tmp1 > $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 > tmp2);
+            RETURN ($1 > tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.> (
     FUNCTION = mysql.text_gt_date,
@@ -3155,23 +2741,20 @@ CREATE OPERATOR mysql.> (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ge_date(pg_catalog.text, pg_catalog.date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.date;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.date;
-    return (tmp1 >= $2);
+    RETURN (tmp1 >= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 >= tmp2);
+            RETURN ($1 >= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.>= (
     FUNCTION = mysql.text_ge_date,
@@ -3180,23 +2763,20 @@ CREATE OPERATOR mysql.>= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_lt_date(pg_catalog.text, pg_catalog.date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.date;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.date;
-    return (tmp1 < $2);
+    RETURN (tmp1 < $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 < tmp2);
+            RETURN ($1 < tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.< (
     FUNCTION = mysql.text_lt_date,
@@ -3205,23 +2785,20 @@ CREATE OPERATOR mysql.< (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_le_date(pg_catalog.text, pg_catalog.date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.date;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.date;
-    return (tmp1 <= $2);
+    RETURN (tmp1 <= $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 <= tmp2);
+            RETURN ($1 <= tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.<= (
     FUNCTION = mysql.text_le_date,
@@ -3230,23 +2807,20 @@ CREATE OPERATOR mysql.<= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_eq_date(pg_catalog.text, pg_catalog.date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.date;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.date;
-    return (tmp1 = $2);
+    RETURN (tmp1 = $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 = tmp2);
+            RETURN ($1 = tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.= (
     FUNCTION = mysql.text_eq_date,
@@ -3255,23 +2829,20 @@ CREATE OPERATOR mysql.= (
 );
 
 CREATE OR REPLACE FUNCTION mysql.text_ne_date(pg_catalog.text, pg_catalog.date)
-returns pg_catalog.bool
-AS
-$$
+    RETURNS pg_catalog.bool LANGUAGE plpgsql AS $$
 DECLARE
     tmp1 pg_catalog.date;
     tmp2 pg_catalog.text;
 BEGIN
     tmp1 := $1::pg_catalog.date;
-    return (tmp1 != $2);
+    RETURN (tmp1 != $2);
 
     EXCEPTION
-        WHEN others THEN
+        WHEN OTHERS THEN
             tmp2 := $2::pg_catalog.text;
-            return ($1 != tmp2);
+            RETURN ($1 != tmp2);
 END
-$$
-language 'plpgsql';
+$$;
 
 CREATE OPERATOR mysql.!= (
     FUNCTION = mysql.text_ne_date,
@@ -3309,17 +2880,11 @@ CREATE OPERATOR mysql.= (
     RIGHTARG = pg_catalog.text
 );
 
-CREATE OR REPLACE FUNCTION mysql.convert_time_to_float8(time)
-RETURNS float8
-AS '$libdir/pg_mysql', 'convertTimeToDouble'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.convert_time_to_float8(time) RETURNS float8
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'convertTimeToDouble';
 
-CREATE OR REPLACE FUNCTION mysql.convert_date_to_float8(date)
-RETURNS float8
-AS '$libdir/pg_mysql', 'convertDateToDouble'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.convert_date_to_float8(date) RETURNS float8
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'convertDateToDouble';
 
-CREATE OR REPLACE FUNCTION mysql.convert_timestamp_to_float8(timestamp)
-RETURNS float8
-AS '$libdir/pg_mysql', 'convertTimestampToDouble'
-LANGUAGE C STRICT IMMUTABLE;
+CREATE OR REPLACE FUNCTION mysql.convert_timestamp_to_float8(timestamp) RETURNS float8
+    LANGUAGE C IMMUTABLE STRICT AS '$libdir/pg_mysql', 'convertTimestampToDouble';

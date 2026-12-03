@@ -126,7 +126,7 @@ class ReleaseChecks(Checks):
                 self.both('INSERT INTO bd_like(id) VALUES(1)')
                 self.both('SELECT t,f,q FROM bd_like')
                 self.both('DROP TABLE bd_like')
-                # Replay PG_MySQL SHOW CREATE on both engines.
+                # Replay pg_mysql SHOW CREATE on both engines.
                 ddl = self.target.q('SHOW CREATE TABLE bd')[0][1]
                 self.both('DROP TABLE bd')
                 self.both(ddl)

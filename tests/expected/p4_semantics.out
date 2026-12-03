@@ -44,7 +44,7 @@
 |    7 |    7 |    1 |
 +------+------+------+
 --------------
-insert into ci values (2, "ALICE", "x", "y")
+INSERT INTO ci VALUES (2, "ALICE", "x", "y")
 --------------
 
 ERROR 1062 (23505) at line 19: duplicate key value violates unique constraint "uk_name"
@@ -91,7 +91,7 @@ ERROR 1062 (23505) at line 19: duplicate key value violates unique constraint "u
 | 2001 |    7 |
 +------+------+
 --------------
-insert into ns values ("12abc", 300, -5, 12345.678, "1.5e2x", "toolongvalue", "abcdef")
+INSERT INTO ns VALUES ("12abc", 300, -5, 12345.678, "1.5e2x", "toolongvalue", "abcdef")
 --------------
 
 ERROR 1366 (22P02) at line 60: invalid input syntax for type integer: "12abc"
@@ -103,7 +103,7 @@ ERROR 1366 (22P02) at line 60: invalid input syntax for type integer: "12abc"
 |   12 |  127 |    0 | 999.99 |  150 | toolo           | abc  |
 +------+------+------+--------+------+-----------------+------+
 --------------
-insert into ns (i) values (1/0)
+INSERT INTO ns (i) VALUES (1/0)
 --------------
 
 ERROR 1365 (22012) at line 67: Division by 0

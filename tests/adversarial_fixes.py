@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Deterministic regression suite for PG_MySQL review & hardening fixes.
+"""Deterministic regression suite for pg_mysql review & hardening fixes.
 
 Uses PG*/MYSQL_* fixture variables (PGBIN, PGHOST, PGPORT, PGUSER, PGPASSWORD,
 MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD). Creates disposable objects

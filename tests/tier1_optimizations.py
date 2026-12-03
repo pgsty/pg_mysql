@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Deterministic regression & benchmark suite for PG_MySQL Tier-1 optimizations.
+"""Deterministic regression & benchmark suite for pg_mysql Tier-1 optimizations.
 
 Covers:
   1-A: stored INSERT IGNORE in CREATE RULE / BEGIN ATOMIC
@@ -329,8 +329,8 @@ def test_1a_1b_serialization_and_acl(pg, schema):
         query(my, 'CREATE RULE r_ins_ign AS ON INSERT TO rule_src DO ALSO INSERT IGNORE INTO rule_dst VALUES (NEW.id, NEW.v)')
         query(
             my,
-            f'CREATE FUNCTION {schema}.fn_ins_ign(p_id INT, p_v INT) RETURNS INT '
-            f'LANGUAGE SQL BEGIN ATOMIC '
+            f'CREATE FUNCTION {schema}.fn_ins_ign(p_id int, p_v int) RETURNS int '
+            f'LANGUAGE sql BEGIN ATOMIC '
             f'INSERT IGNORE INTO {schema}.rule_dst VALUES (p_id, p_v); '
             f'RETURN 1; END'
         )

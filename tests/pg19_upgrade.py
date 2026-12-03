@@ -126,7 +126,7 @@ def main():
                 sql(conn, statement)
             before = snapshot(conn)
         pgsql(old, args.old_pg_port, """CREATE FUNCTION pg19_upgrade.bump() RETURNS integer
-            LANGUAGE SQL BEGIN ATOMIC
+            LANGUAGE sql BEGIN ATOMIC
             INSERT INTO pg19_upgrade.parent(id,code,n) VALUES(100,'Café',8)
             ON CONFLICT(id) DO UPDATE SET n=EXCLUDED.n RETURNING n; END;""")
         stop(old)

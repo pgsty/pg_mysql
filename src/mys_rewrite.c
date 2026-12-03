@@ -4,7 +4,7 @@
  *	  Raw parse tree rewriting between the MySQL grammar and the stock
  *	  PostgreSQL 19 analyzer.
  *
- * PG_MySQL rewrites the raw parse tree immediately after parsing.
+ * pg_mysql rewrites the raw parse tree immediately after parsing.
  * exec_simple_query parses inside a transaction, so catalog lookups are
  * allowed here:
  *
