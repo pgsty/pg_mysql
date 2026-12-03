@@ -78,6 +78,9 @@ def check(suite):
             assert f"ENCRYPTION='{option}'" in ddl, ddl
             qualified = query(session, f'SHOW CREATE TABLE {schema}.{name}')[0][1]
             assert qualified.startswith('CREATE TABLE ') and f"ENCRYPTION='{permanent}'" in qualified, qualified
+            assert '`id`' in qualified and '`session_id`' not in qualified, qualified
+            query(session, f'CREATE TABLE qualified_{name} LIKE {schema}.{name}')
+            assert encrypted('qualified_' + name) == (permanent == 'Y')
             copied = 'tmp_' + name
             query(session, ddl.replace(f'`{name}`', f'`{copied}`', 1))
             actual = query(session, f'SELECT {tde}(pg_catalog.to_regclass(%s))', ('pg_temp.' + copied,))

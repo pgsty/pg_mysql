@@ -20,7 +20,6 @@
 #include "utils/builtins.h"
 #include "mys_prefix.h"
 
-#ifndef PG_LOCALE_CREATE_HOOK
 int mys_test_collation_kind(Oid collid);
 
 int
@@ -47,7 +46,6 @@ mys_test_collation_kind(Oid collid)
 	ReleaseSysCache(tuple);
 	return kind;
 }
-#endif
 
 /* Deliberately bypass text input validation in this private test module.
  * Production character input rejects NUL; the AM must still be defensive. */

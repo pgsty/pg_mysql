@@ -113,6 +113,8 @@ typedef enum MysTxnKind
 	MYS_TXN_END,				/* COMMIT / ROLLBACK */
 	MYS_TXN_CHAIN,				/* COMMIT / ROLLBACK AND CHAIN */
 	MYS_TXN_IMPLICIT_COMMIT,	/* DDL and friends */
+	MYS_TXN_LOCK_TABLES,
+	MYS_TXN_UNLOCK_TABLES,
 	MYS_TXN_SET_AUTOCOMMIT,		/* SET autocommit = ... */
 	MYS_TXN_SAVEPOINT			/* SAVEPOINT / RELEASE / ROLLBACK TO */
 } MysTxnKind;
@@ -194,6 +196,10 @@ typedef struct MysStmtInfo
 /* mysql_proto.c */
 extern MysStmtInfo *mys_current_stmt_info(void);
 extern void mys_fk_owner_warning(Oid relid);
+extern void mys_unlock_tables(void);
+extern bool mys_has_table_locks(void);
+extern void mys_add_note(uint16 code, const char *message);
+extern void mys_route_qualified_temp(RangeVar *rv);
 extern void mys_add_warning(uint16 code, const char *message);
 extern uint64 mys_upsert_row(struct TupleTableSlot *oldslot,
 							 struct TupleTableSlot *newslot, uint64 deleted);
@@ -241,6 +247,9 @@ extern const char *mys_table_default_collation(Oid relid);
 #define MYS_GENERATED_VIRTUAL	"virtual"
 /* IMMUTABLE SQL function computing a generated column PostgreSQL finds mutable */
 #define MYS_GENERATOR_PREFIX	"pg_mysql_gen_"
+extern int mys_server_id;
+extern Oid mys_identity_guard(Oid relid, int attnum, Oid *domain);
+extern char *mys_guard_name(const char *column);
 #define MYS_DOMAIN_GUARD_PREFIX	"pg_mysql_domain_"
 extern Node *mys_unwrap_generator(Node *expr);
 /* mysql.generated_column(name, expr): a generated column read by another */
@@ -312,7 +321,8 @@ extern Node *mys_sql_ps_marker(Node *stmt, const char *rest);
 extern bool mys_sql_ps_utility(Node *parsetree, const char *queryString);
 
 /* mysql_proto.c: queries to run before the next command is read */
-extern void mys_queue_query(const char *query, const MysTextMap *map, const char *rest);
+extern void mys_queue_query(const char *query, const MysTextMap *map, const char *rest, const char *database);
+extern void mys_enter_prepared_database(const char *database);
 
 /* SHOW CREATE metadata, called by mys_rewrite_raw_stmts inside a transaction. */
 extern Node *mys_rewrite_show_create(Node *stmt);

@@ -1,7 +1,7 @@
 # pg_mysql
 
 `pg_mysql` brings the MySQL wire protocol and SQL dialect to PostgreSQL 19.0
-with the Mimus `002-mysql.patch` kernel hooks.
+with the MySQL kernel hooks in the Mimus unified kernel.
 
 The local tag `upstream/openhalo-19.0.0` identifies the original extension
 tree and its 63 path-specific upstream commits. Use
@@ -9,8 +9,10 @@ tree and its 63 path-specific upstream commits. Use
 
 ## Build and enable
 
-Apply the kernel patch to PostgreSQL `REL_19_0`, then build and install the
-kernel with ICU. Enable OpenSSL for TLS and RSA password exchange. The extension
+In the Mimus workspace, apply the kernel patches listed in
+`patch/current/series.json` to a clean PostgreSQL `REL_19_0` in order.
+Use the pg_mysql revision and companion diff from that series, then build the
+kernel with ICU and install it. Enable OpenSSL for TLS and RSA password exchange. The extension
 uses GNU make, Bison, Flex and Perl. Build against that installation's headers
 and PGXS so the node layouts and protocol callbacks match.
 
@@ -303,8 +305,25 @@ explicit product choice.
 - Deferred DML forms: `DELETE target FROM ... JOIN ...` (including comma joins and orphan
   cleanup with LEFT JOIN) and true multi-target UPDATE/DELETE. The supported single-target
   `DELETE FROM target USING ...` form does not imply support for those spellings.
-- `LOCK TABLES` / `UNLOCK TABLES` are accepted as compatibility no-ops (no table-level lock
-  is held and no implicit commit is triggered) to avoid breaking dump scripts and legacy tools.
+- For a MySQL logical backup of standalone tables, `LOCK TABLES ... READ [LOCAL]` holds a
+  shared PostgreSQL relation lock across statements. `WRITE` takes an exclusive lock.
+  `UNLOCK TABLES`, an explicit `START TRANSACTION`, and disconnect release the locks.
+  After a full transaction abort, restart a locked backup from the beginning. PostgreSQL
+  checks native table-lock privileges. Use `pg_dump` for partitions and table inheritance.
+  For a mixed-encryption partition
+  tree with a parent primary key, use a verified restore list or a physical backup.
+  Use PostgreSQL backup tools for row policies, security-barrier views and native trigger functions.
+  Restore a MySQL view under its named `DEFINER`. Logical dumps of views use
+  `--single-transaction` on a source with stable DDL.
+- Temporary table creation and deletion follow PostgreSQL transaction and savepoint semantics.
+  A temporary cleanup can only remove tables in the connection's temporary schema.
+  Use explicit schema names for persistent tables when switching logical databases.
+- Set `mysql.server_id` at server startup to a distinct value from 0 to 255 on every node
+  that generates `UUID_SHORT()` values (default 1). As in MySQL 5.7, uniqueness also
+  requires increasing startup times on each node and an average below 2²⁴ calls per second.
+- Run `SECTIONS=dump-fidelity tests/run.sh` on a disposable release fixture with both Oracle
+  client pairs, a MySQL 5.7.44 reference, and the `MYSQL_*` and `PG*` settings described in
+  `tests/dump_fidelity.py`. The runner returns 2 when the full comparison is unavailable.
 - Plain `UPDATE` reports matched-row counts (`CLIENT_FOUND_ROWS` style) rather than changed-row
   counts to avoid the extra full-row comparison overhead on OLTP updates.
 - This release supports a fresh `pg_mysql 1.0` installation in a new cluster.
@@ -381,7 +400,7 @@ Use a disposable instance for each debug or release build. `tests/run.sh` recrea
 
 ```sh
 tests/kernel_instance.sh <prefix> <pgdata> <pgport> <mysqlport>   # instance, user dbuser_mysql, schema test
-PGBIN=<prefix>/bin PGPORT=<pgport> MYSQL_PORT=<mysqlport> tests/run.sh
+PGUSER=dbuser_mysql PGPASSWORD=Mysql.123 PGBIN=<prefix>/bin PGPORT=<pgport> MYSQL_PORT=<mysqlport> tests/run.sh
 MYSQL_PORT=<mysqlport> tests/sysbench.sh
 ECO_ROOT=/tmp/eco ECO_PRELOAD=pg_mysql tests/ecosystem/eco_check.sh <name> <prefix> <port>
 ```

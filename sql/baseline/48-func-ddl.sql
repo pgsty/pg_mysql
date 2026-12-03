@@ -39,6 +39,13 @@ RETURNS pg_catalog.text
 AS '$libdir/pg_mysql', 'mys_column_default'
 LANGUAGE C STABLE STRICT;
 
+CREATE FUNCTION mysql.string_literal(text) RETURNS text
+AS '$libdir/pg_mysql', 'mys_string_literal' LANGUAGE C STABLE STRICT;
+CREATE FUNCTION mysql.check_expression(oid) RETURNS text
+AS '$libdir/pg_mysql', 'mys_check_expression' LANGUAGE C STABLE STRICT;
+CREATE FUNCTION mysql.auto_increment_value(oid, integer) RETURNS bigint
+AS '$libdir/pg_mysql', 'mys_auto_increment_value' LANGUAGE C STABLE STRICT;
+
 CREATE OR REPLACE FUNCTION mysql.pending_fk_guard()
 RETURNS trigger AS '$libdir/pg_mysql','mys_pending_fk_guard'
 LANGUAGE C;
@@ -48,7 +55,7 @@ RETURNS SETOF pg_catalog.text LANGUAGE sql STABLE SET search_path=pg_catalog AS 
 SELECT 'CONSTRAINT `' || replace(f.constraint_name,'`','``') || '` FOREIGN KEY (' ||
        (SELECT string_agg('`'||replace(col,'`','``')||'`',', ' ORDER BY ord)
         FROM unnest(f.column_names) WITH ORDINALITY x(col,ord)) || ') REFERENCES `' ||
-       replace(f.referenced_table_schema,'`','``') || '`.`' ||
+       CASE WHEN f.referenced_table_schema = f.table_schema THEN '' ELSE replace(f.referenced_table_schema,'`','``') || '`.`' END ||
        replace(f.referenced_table_name,'`','``') || '`' ||
        CASE WHEN cardinality(f.referenced_column_names)>0 THEN ' (' ||
             (SELECT string_agg('`'||replace(col,'`','``')||'`',', ' ORDER BY ord)

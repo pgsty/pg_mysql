@@ -31,6 +31,8 @@
 #include <unistd.h>
 
 #include "access/printtup.h"
+#include "access/htup_details.h"
+#include "utils/syscache.h"
 #include "access/xact.h"
 #include "catalog/namespace.h"
 #include "catalog/pg_namespace.h"
@@ -101,6 +103,7 @@ uint16		mys_warning_count = 0;
 static struct
 {
 	bool		error;
+	bool		note;
 	uint16		code;
 	char	   *message;
 } diagnostics[MYS_MAX_DIAGNOSTICS];
@@ -157,6 +160,7 @@ mys_record_diagnostic(bool error, uint16 code, const char *message)
 	if (ndiagnostics < MYS_MAX_DIAGNOSTICS)
 	{
 		diagnostics[ndiagnostics].error = error;
+		diagnostics[ndiagnostics].note = false;
 		diagnostics[ndiagnostics].code = code;
 		diagnostics[ndiagnostics].message = MemoryContextStrdup(diagnostics_context, message);
 		ndiagnostics++;
@@ -178,7 +182,7 @@ mys_show_diagnostics(PG_FUNCTION_ARGS)
 
 		if (errors_only && !diagnostics[i].error)
 			continue;
-		values[0] = CStringGetTextDatum(diagnostics[i].error ? "Error" : "Warning");
+		values[0] = CStringGetTextDatum(diagnostics[i].error ? "Error" : diagnostics[i].note ? "Note" : "Warning");
 		values[1] = Int32GetDatum(diagnostics[i].code);
 		values[2] = CStringGetTextDatum(diagnostics[i].message);
 		tuplestore_putvalues(rsinfo->setResult, rsinfo->setDesc, values, nulls);
@@ -253,6 +257,18 @@ mys_add_warning(uint16 code, const char *message)
 		mys_record_diagnostic(false, code, message);
 }
 
+void
+mys_add_note(uint16 code, const char *message)
+{
+	int before;
+	if (diagnostics_pending)
+		mys_clear_diagnostics();
+	before = ndiagnostics;
+	mys_add_warning(code, message);
+	if (ndiagnostics > before)
+		diagnostics[before].note = true;
+}
+
 /*
  * Queries that run before the next command is read, as parts of the current
  * one: the statement of an EXECUTE, then the rest of its packet (mys_stmt.c).
@@ -261,6 +277,7 @@ mys_add_warning(uint16 code, const char *message)
 typedef struct MysQueuedQuery
 {
 	char	   *query;
+	char       *database;
 	MysTextMap *map;			/* EXECUTE: names columns after the text with '?' */
 } MysQueuedQuery;
 
@@ -286,7 +303,7 @@ copy_text_map(const MysTextMap *map)
 
 /* run query (then rest, if any) before anything queued so far */
 void
-mys_queue_query(const char *query, const MysTextMap *map, const char *rest)
+mys_queue_query(const char *query, const MysTextMap *map, const char *rest, const char *database)
 {
 	MemoryContext oldcxt;
 	MysQueuedQuery *q;
@@ -298,6 +315,7 @@ mys_queue_query(const char *query, const MysTextMap *map, const char *rest)
 	oldcxt = MemoryContextSwitchTo(queue_context);
 	q = palloc0(sizeof(MysQueuedQuery));
 	q->query = pstrdup(query);
+	q->database = database ? pstrdup(database) : NULL;
 	if (map)
 		q->map = copy_text_map(map);
 	add = list_make1(q);
@@ -703,6 +721,8 @@ mys_sqlstate(int sqlerrcode)
 			return "40001";
 		case MYS_ERRCODE_NO_DB_ERROR:
 			return "3D000";
+		case MAKE_SQLSTATE('M','1','0','5','1'):
+			return "42S02";
 		case MYS_ERRCODE_PACKET_TOO_LARGE:
 			return "08S01";
 		case MYS_ERRCODE_PS_MANY_PARAM:
@@ -1382,7 +1402,7 @@ mys_apply_selected_search_path(void)
 		const char *cat_db = mys_catalog_schema_name(selected_db);
 
 		initStringInfo(&path);
-		appendStringInfo(&path, "%s, mysql, pg_catalog, \"$user\", public",
+		appendStringInfo(&path, "%s, mysql, pg_catalog",
 						 quote_identifier(cat_db));
 		SetConfigOption("search_path", path.data, PGC_USERSET, PGC_S_SESSION);
 		pfree(path.data);
@@ -1516,6 +1536,43 @@ bool
 mys_select_database(const char *db, bool raise)
 {
 	return mys_select_database_impl(db, raise, NULL, NULL);
+}
+
+/* A prepared execution can span the fast path, a rendered simple query or a
+ * separately queued SQL EXECUTE. Restore at the common command boundary,
+ * after both normal completion and the backend error recovery. */
+static bool executing_prepared;
+static char *caller_database;
+static const char *queued_database;
+static bool queued_prepared;
+
+void
+mys_enter_prepared_database(const char *database)
+{
+	if (executing_prepared)
+		elog(ERROR, "nested MySQL prepared database context");
+	caller_database = selected_db;
+	selected_db = NULL;
+	executing_prepared = true;
+	if (database && !IsAbortedTransactionBlockState())
+		mys_select_database(database, true);
+	else
+	{
+		mys_set_selected_db_name(database);
+		mys_apply_selected_search_path();
+	}
+}
+
+static void
+leave_prepared_database(void)
+{
+	if (!executing_prepared)
+		return;
+	mys_set_selected_db_name(NULL);
+	selected_db = caller_database;
+	caller_database = NULL;
+	executing_prepared = false;
+	mys_apply_selected_search_path();
 }
 
 void
@@ -1662,6 +1719,8 @@ mys_read_command(StringInfo inBuf)
 {
 	uint8		cmd;
 
+	leave_prepared_database();
+	queued_prepared = false;
 	pending_stmt_execute = false;
 	mys_txn_clear_fallback_stmt_timeout();
 	if (deferred_error != NULL)
@@ -1688,7 +1747,11 @@ mys_read_command(StringInfo inBuf)
 		if (wire != q->query)
 			pfree(wire);
 		if (q->map)
+		{
 			mys_text_map = copy_text_map(q->map);
+			queued_prepared = true;
+			queued_database = q->database ? pstrdup(q->database) : NULL;
+		}
 		queued_queries = list_delete_first(queued_queries);
 		if (queued_queries == NIL)
 			MemoryContextReset(queue_context);
@@ -1798,6 +1861,8 @@ mys_process_command(int firstchar, StringInfo inBuf)
 {
 	int			cmd;
 
+	if (firstchar == PqMsg_Query && queued_prepared)
+		mys_enter_prepared_database(queued_database);
 	if (firstchar == PqMsg_Query && pending_stmt_execute)
 	{
 		pending_stmt_execute = false;
@@ -1844,6 +1909,7 @@ mys_process_command(int firstchar, StringInfo inBuf)
 				PushActiveSnapshot(GetTransactionSnapshot());
 				/* GET_LOCK() locks (DISCARD ALL drops every advisory lock) */
 				(void) mys_release_user_locks();
+				mys_unlock_tables();
 				discard.type = T_DiscardStmt;
 				discard.target = DISCARD_ALL;
 				DiscardCommand(&discard, true);
@@ -2372,6 +2438,42 @@ mys_type_info(Oid typid, int32 typmod, uint8 *mtype, uint32 *len,
 	*decimals = 0;
 	*charset = MYS_CHARSET_BINARY;
 
+	if (typid >= FirstNormalObjectId)
+	{
+		HeapTuple tup = SearchSysCache1(TYPEOID, ObjectIdGetDatum(typid));
+		if (HeapTupleIsValid(tup))
+		{
+			Form_pg_type type = (Form_pg_type) GETSTRUCT(tup);
+			const char *name = NameStr(type->typname);
+			static const struct { const char *name; uint8 code; uint8 length; } integers[] = {
+				{"tinyint1", MYSQL_TYPE_TINY, 1}, {"tinyint", MYSQL_TYPE_TINY, 4},
+				{"smallint", MYSQL_TYPE_SHORT, 6}, {"mediumint", MYSQL_TYPE_INT24, 9},
+				{"int", MYSQL_TYPE_LONG, 11}, {"bigint", MYSQL_TYPE_LONGLONG, 20}
+			};
+			if (type->typtype == TYPTYPE_DOMAIN && type->typnamespace == get_namespace_oid("mysql", true))
+				for (size_t i = 0; i < lengthof(integers); i++)
+				{
+					size_t n = strlen(integers[i].name);
+					const char *suffix;
+					bool unsign;
+					if (strncmp(name, integers[i].name, n) != 0)
+						continue;
+					suffix = name + n;
+					unsign = strcmp(suffix, " unsigned") == 0;
+					if (*suffix && !unsign && strcmp(suffix, " signed") != 0)
+						continue;
+					*mtype = integers[i].code;
+					*len = integers[i].length;
+					if (unsign && *len > 1 && *mtype != MYSQL_TYPE_LONGLONG)
+						(*len)--;
+					*flags = NUM_FLAG | BINARY_FLAG | (unsign ? UNSIGNED_FLAG : 0);
+					ReleaseSysCache(tup);
+					return;
+				}
+			ReleaseSysCache(tup);
+		}
+	}
+
 	/* pg_mysql models tinyint, datetime, ... as domains */
 	typid = getBaseTypeAndTypmod(typid, &typmod);
 	if (mys_binary_base_type(typid) != typid)
@@ -2491,7 +2593,7 @@ mys_type_info(Oid typid, int32 typmod, uint8 *mtype, uint32 *len,
 	}
 }
 
-void
+uint8
 mys_send_coldef(Form_pg_attribute attr, TargetEntry *tle)
 {
 	StringInfoData b;
@@ -2503,6 +2605,9 @@ mys_send_coldef(Form_pg_attribute attr, TargetEntry *tle)
 	char	   *schema = "";
 	char	   *table = "";
 	char	   *orgcol = "";
+
+	Oid typid = attr->atttypid;
+	bool notnull = attr->attnotnull;
 
 	if (tle && OidIsValid(tle->resorigtbl))
 	{
@@ -2516,16 +2621,27 @@ mys_send_coldef(Form_pg_attribute attr, TargetEntry *tle)
 			table = t;
 		if (tle->resorigcol > 0)
 		{
-			char	   *c = get_attname(tle->resorigtbl, tle->resorigcol, true);
-
-			if (c)
-				orgcol = c;
+			HeapTuple tup = SearchSysCache2(ATTNUM, ObjectIdGetDatum(tle->resorigtbl),
+										Int16GetDatum(tle->resorigcol));
+			if (HeapTupleIsValid(tup))
+			{
+				Form_pg_attribute origin = (Form_pg_attribute) GETSTRUCT(tup);
+				Oid domain;
+				orgcol = pstrdup(NameStr(origin->attname));
+				if (origin->attidentity && typid == origin->atttypid &&
+					OidIsValid(mys_identity_guard(tle->resorigtbl, tle->resorigcol, &domain)))
+					typid = domain;
+				if (tle->expr && IsA(tle->expr, Var) &&
+					bms_is_empty(((Var *) tle->expr)->varnullingrels))
+					notnull = origin->attnotnull;
+				ReleaseSysCache(tup);
+			}
 		}
 	}
 
-	mys_type_info(attr->atttypid, attr->atttypmod, &mtype, &len, &flags,
+	mys_type_info(typid, attr->atttypmod, &mtype, &len, &flags,
 				  &decimals, &charset);
-	if (attr->attnotnull)
+	if (notnull)
 		flags |= NOT_NULL_FLAG;
 
 	initStringInfo(&b);
@@ -2544,6 +2660,7 @@ mys_send_coldef(Form_pg_attribute attr, TargetEntry *tle)
 	put_int2(&b, 0);
 	mys_send_packet(b.data, b.len);
 	pfree(b.data);
+	return mtype;
 }
 
 static void
@@ -2593,10 +2710,6 @@ mys_dr_startup(DestReceiver *self, int operation, TupleDesc typeinfo)
 		TargetEntry *tle = NULL;
 		MysColumn  *col = &dr->cols[i];
 		Oid			typoutput;
-		uint32		len;
-		uint16		flags,
-					charset;
-		uint8		decimals;
 
 		/* skip junk entries */
 		while (tlc && ((TargetEntry *) lfirst(tlc))->resjunk)
@@ -2608,13 +2721,12 @@ mys_dr_startup(DestReceiver *self, int operation, TupleDesc typeinfo)
 		}
 
 		col->typid = mys_binary_base_type(attr->atttypid);
-		mys_type_info(attr->atttypid, attr->atttypmod, &col->mtype, &len,
-					  &flags, &decimals, &charset);
+
 		getTypeOutputInfo(attr->atttypid, &typoutput, &col->typisvarlena);
 		fmgr_info(typoutput, &col->finfo);
 
 		if (!dr->discard)
-			mys_send_coldef(attr, tle);
+			col->mtype = mys_send_coldef(attr, tle);
 	}
 
 	if (dr->discard)
@@ -2742,23 +2854,29 @@ mys_append_binary(StringInfo row, MysColumn *col, Datum value)
 		case BOOLOID:
 			put_int1(row, DatumGetBool(value) ? 1 : 0);
 			return;
-		case INT2OID:
-			put_int2(row, (uint16) DatumGetInt16(value));
-			return;
-		case INT4OID:
-			put_int4(row, (uint32) DatumGetInt32(value));
-			return;
 		case OIDOID:
-			put_int4(row, (uint32) DatumGetObjectId(value));
+			put_int4(row, DatumGetObjectId(value));
 			return;
+		case INT2OID:
+		case INT4OID:
 		case INT8OID:
+		{
+			uint64 v = col->typid == INT2OID ? DatumGetInt16(value) :
+				col->typid == INT4OID ? DatumGetInt32(value) : DatumGetInt64(value);
+			switch (col->mtype)
 			{
-				uint64		v = (uint64) DatumGetInt64(value);
-
-				put_int4(row, (uint32) (v & 0xffffffff));
-				put_int4(row, (uint32) (v >> 32));
-				return;
+				case MYSQL_TYPE_TINY: put_int1(row, (uint8) v); break;
+				case MYSQL_TYPE_SHORT: put_int2(row, (uint16) v); break;
+				case MYSQL_TYPE_LONG:
+				case MYSQL_TYPE_INT24: put_int4(row, (uint32) v); break;
+				case MYSQL_TYPE_LONGLONG:
+					put_int4(row, (uint32) v);
+					put_int4(row, (uint32) (v >> 32));
+					break;
+				default: elog(ERROR, "unexpected MySQL integer field type %u", col->mtype);
 			}
+			return;
+		}
 		case FLOAT4OID:
 			{
 				float4		f = DatumGetFloat4(value);

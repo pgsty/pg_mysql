@@ -31,6 +31,10 @@
 #include "catalog/namespace.h"
 #include "catalog/partition.h"
 #include "catalog/pg_class.h"
+#include "catalog/pg_constraint.h"
+#include "catalog/pg_sequence.h"
+#include "common/hashfn.h"
+#include "common/int.h"
 #include "catalog/pg_proc.h"
 #include "catalog/pg_type.h"
 #include "commands/defrem.h"
@@ -1056,11 +1060,47 @@ mys_column_extra(PG_FUNCTION_ARGS)
  * type names); a backslash in a string literal is doubled unless
  * NO_BACKSLASH_ESCAPES.
  */
+static void
+append_literal_char(StringInfo buf, char c)
+{
+	if (!(mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES))
+	{
+		if (c == '\r' || c == '\n' || c == '\\')
+		{
+			appendStringInfoChar(buf, '\\');
+			appendStringInfoChar(buf, c == '\r' ? 'r' : c == '\n' ? 'n' : c);
+			return;
+		}
+	}
+	if (c == '\'')
+		appendStringInfoChar(buf, c);
+	appendStringInfoChar(buf, c);
+}
+
+static char *
+mysql_literal(const char *value)
+{
+	StringInfoData buf;
+
+	initStringInfo(&buf);
+	appendStringInfoChar(&buf, '\'');
+	while (*value)
+		append_literal_char(&buf, *value++);
+	appendStringInfoChar(&buf, '\'');
+	return buf.data;
+}
+
+PG_FUNCTION_INFO_V1(mys_string_literal);
+Datum
+mys_string_literal(PG_FUNCTION_ARGS)
+{
+	PG_RETURN_TEXT_P(cstring_to_text(mysql_literal(text_to_cstring(PG_GETARG_TEXT_PP(0)))));
+}
+
 static char *
 mysql_expression_text(const char *s, TupleDesc desc, List *display_calls)
 {
 	StringInfoData buf;
-	bool		backslash_escapes = !(mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES);
 
 	initStringInfo(&buf);
 	while (*s)
@@ -1111,10 +1151,8 @@ mysql_expression_text(const char *s, TupleDesc desc, List *display_calls)
 				if (*s == '\'' && s[1] != '\'')
 					break;
 				if (*s == '\'')
-					appendStringInfoChar(&buf, *s++);
-				else if (*s == '\\' && backslash_escapes)
-					appendStringInfoChar(&buf, '\\');
-				appendStringInfoChar(&buf, *s);
+					s++;
+				append_literal_char(&buf, *s);
 			}
 			if (*s)
 				appendStringInfoChar(&buf, *s++);
@@ -1672,12 +1710,33 @@ mys_column_default(PG_FUNCTION_ARGS)
 	}
 	/* A column default already has its destination's character/binary type.
 	 * X'...' preserves NUL and non-UTF8 bytes across SHOW and replay. */
-	if (mys_binary_base_type(exprType(expr)) == BYTEAOID)
 	{
-		Node *constant = strip_implicit_coercions(eval_const_expressions(NULL, expr));
+		Node *constant = strip_implicit_coercions(expr);
 
 		while (IsA(constant, CoerceToDomain))
 			constant = strip_implicit_coercions((Node *) ((CoerceToDomain *) constant)->arg);
+		if (IsA(constant, Const))
+		{
+			Const *c = (Const *) constant;
+			char category;
+			bool preferred;
+
+			get_type_category_preferred(c->consttype, &category, &preferred);
+			if (c->constisnull || category == TYPCATEGORY_STRING || category == TYPCATEGORY_DATETIME)
+			{
+				result = "NULL";
+				if (!c->constisnull)
+				{
+					Oid output;
+					bool varlena;
+
+					getTypeOutputInfo(c->consttype, &output, &varlena);
+					result = mysql_literal(OidOutputFunctionCall(output, c->constvalue));
+				}
+				relation_close(rel, AccessShareLock);
+				PG_RETURN_TEXT_P(cstring_to_text(result));
+			}
+		}
 		if (IsA(constant, Const) && !((Const *) constant)->constisnull &&
 			mys_binary_base_type(((Const *) constant)->consttype) == BYTEAOID)
 		{
@@ -1704,6 +1763,198 @@ mys_column_default(PG_FUNCTION_ARGS)
 	result = mysql_expression_text(result, RelationGetDescr(rel), NIL);
 	relation_close(rel, AccessShareLock);
 	PG_RETURN_TEXT_P(cstring_to_text(result));
+}
+
+/* Match the exact expression emitted by make_identity_column. A user's CHECK
+ * may depend on the same domain or share the generated-name prefix. */
+char *
+mys_guard_name(const char *column)
+{
+	return psprintf(MYS_DOMAIN_GUARD_PREFIX "%08x",
+					hash_bytes((const unsigned char *) column, strlen(column)));
+}
+
+Oid
+mys_identity_guard(Oid relid, int attnum, Oid *domain)
+{
+	char *column;
+	Oid conoid;
+	HeapTuple tup;
+	Datum bin;
+	bool isnull;
+	Oid result = InvalidOid;
+
+	HeapTuple att = SearchSysCache2(ATTNUM, ObjectIdGetDatum(relid), Int16GetDatum(attnum));
+	bool identity = HeapTupleIsValid(att) && ((Form_pg_attribute) GETSTRUCT(att))->attidentity;
+
+	if (HeapTupleIsValid(att))
+		ReleaseSysCache(att);
+	if (!identity)
+		return InvalidOid;
+	column = get_attname(relid, attnum, true);
+	if (!column)
+		return InvalidOid;
+	conoid = get_relation_constraint_oid(relid, mys_guard_name(column), true);
+	tup = SearchSysCache1(CONSTROID, ObjectIdGetDatum(conoid));
+	if (!HeapTupleIsValid(tup))
+		return InvalidOid;
+	bin = SysCacheGetAttr(CONSTROID, tup, Anum_pg_constraint_conbin, &isnull);
+	if (!isnull && ((Form_pg_constraint) GETSTRUCT(tup))->conenforced)
+	{
+		Node *expr = stringToNode(TextDatumGetCString(bin));
+		if (IsA(expr, NullTest) && ((NullTest *) expr)->nulltesttype == IS_NOT_NULL &&
+			IsA(((NullTest *) expr)->arg, CoerceToDomain))
+		{
+			CoerceToDomain *cast = (CoerceToDomain *) ((NullTest *) expr)->arg;
+			Node *arg = (Node *) cast->arg;
+			if (IsA(arg, Var) && ((Var *) arg)->varattno == attnum)
+			{
+				if (domain)
+					*domain = cast->resulttype;
+				result = conoid;
+			}
+		}
+	}
+	ReleaseSysCache(tup);
+	return result;
+}
+
+PG_FUNCTION_INFO_V1(mys_column_domain);
+Datum
+mys_column_domain(PG_FUNCTION_ARGS)
+{
+	Oid domain;
+	if (!OidIsValid(mys_identity_guard(PG_GETARG_OID(0), PG_GETARG_INT32(1), &domain)))
+		PG_RETURN_NULL();
+	PG_RETURN_OID(domain);
+}
+
+PG_FUNCTION_INFO_V1(mys_domain_guard_oid);
+Datum
+mys_domain_guard_oid(PG_FUNCTION_ARGS)
+{
+	Oid guard = mys_identity_guard(PG_GETARG_OID(0), PG_GETARG_INT32(1), NULL);
+	if (!OidIsValid(guard))
+		PG_RETURN_NULL();
+	PG_RETURN_OID(guard);
+}
+
+PG_FUNCTION_INFO_V1(mys_check_expression);
+Datum
+mys_check_expression(PG_FUNCTION_ARGS)
+{
+	HeapTuple tup = SearchSysCache1(CONSTROID, PG_GETARG_DATUM(0));
+	Oid relid;
+	Relation rel;
+	Node *expr;
+	char *sql;
+	bool save_quote = quote_all_identifiers;
+
+	if (!HeapTupleIsValid(tup))
+		PG_RETURN_NULL();
+	if (((Form_pg_constraint) GETSTRUCT(tup))->contype != CONSTRAINT_CHECK)
+	{
+		ReleaseSysCache(tup);
+		PG_RETURN_NULL();
+	}
+	relid = ((Form_pg_constraint) GETSTRUCT(tup))->conrelid;
+	if (!OidIsValid(relid))
+	{
+		ReleaseSysCache(tup);
+		PG_RETURN_NULL();
+	}
+	expr = stringToNode(TextDatumGetCString(SysCacheGetAttrNotNull(CONSTROID, tup, Anum_pg_constraint_conbin)));
+	ReleaseSysCache(tup);
+	rel = relation_open(relid, AccessShareLock);
+	PG_TRY();
+	{
+		quote_all_identifiers = true;
+		sql = deparse_expression(expr, deparse_context_for(RelationGetRelationName(rel), relid), false, false);
+	}
+	PG_FINALLY();
+	{
+		quote_all_identifiers = save_quote;
+	}
+	PG_END_TRY();
+	sql = mysql_expression_text(sql, RelationGetDescr(rel), NIL);
+	relation_close(rel, AccessShareLock);
+	PG_RETURN_TEXT_P(cstring_to_text(sql));
+}
+
+PG_FUNCTION_INFO_V1(mys_auto_increment_value);
+Datum
+mys_auto_increment_value(PG_FUNCTION_ARGS)
+{
+	Oid relid = PG_GETARG_OID(0);
+	int attnum = PG_GETARG_INT32(1);
+	Relation rel = relation_open(relid, AccessShareLock);
+	Oid seqid = InvalidOid;
+	Relation seq;
+	HeapTuple params;
+	int64 increment, maximum, value;
+	Oid userid;
+	int security;
+	HeapTupleHeader data;
+	bool isnull;
+
+	if (attnum > 0 && attnum <= RelationGetDescr(rel)->natts)
+	{
+		Form_pg_attribute att = TupleDescAttr(RelationGetDescr(rel), attnum - 1);
+		if (att->attidentity)
+			seqid = getIdentitySequence(rel, attnum, false);
+		else if (att->atthasdef && !att->attgenerated)
+		{
+			Node *expr = strip_implicit_coercions(build_column_default(rel, attnum));
+			if (IsA(expr, FuncExpr) && ((FuncExpr *) expr)->funcid == F_NEXTVAL)
+			{
+				Node *arg = linitial(((FuncExpr *) expr)->args);
+				Oid owner;
+				int32 col;
+				if (IsA(arg, Const) && !((Const *) arg)->constisnull &&
+					sequenceIsOwned(DatumGetObjectId(((Const *) arg)->constvalue), DEPENDENCY_AUTO, &owner, &col) &&
+					owner == relid && col == attnum)
+					seqid = DatumGetObjectId(((Const *) arg)->constvalue);
+			}
+		}
+	}
+	if (!OidIsValid(seqid))
+	{
+		relation_close(rel, AccessShareLock);
+		PG_RETURN_NULL();
+	}
+	if (pg_class_aclmask(relid, GetUserId(), ACL_ALL_RIGHTS_RELATION, ACLMASK_ANY) == 0)
+		aclcheck_error(ACLCHECK_NO_PRIV, OBJECT_TABLE, get_rel_name(relid));
+	seq = relation_open(seqid, AccessShareLock);
+	params = SearchSysCache1(SEQRELID, ObjectIdGetDatum(seqid));
+	if (!HeapTupleIsValid(params))
+		elog(ERROR, "missing sequence parameters for %u", seqid);
+	increment = ((Form_pg_sequence) GETSTRUCT(params))->seqincrement;
+	maximum = ((Form_pg_sequence) GETSTRUCT(params))->seqmax;
+	if (increment != 1 || ((Form_pg_sequence) GETSTRUCT(params))->seqcycle ||
+		((Form_pg_sequence) GETSTRUCT(params))->seqcache != 1)
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						errmsg("use pg_dump for a sequence with a custom increment, cache or cycle")));
+	ReleaseSysCache(params);
+	GetUserIdAndSecContext(&userid, &security);
+	PG_TRY();
+	{
+		SetUserIdAndSecContext(seq->rd_rel->relowner, security | SECURITY_LOCAL_USERID_CHANGE | SECURITY_RESTRICTED_OPERATION);
+		data = DatumGetHeapTupleHeader(DirectFunctionCall1(pg_get_sequence_data, ObjectIdGetDatum(seqid)));
+	}
+	PG_FINALLY();
+	{
+		SetUserIdAndSecContext(userid, security);
+	}
+	PG_END_TRY();
+	relation_close(seq, AccessShareLock);
+	relation_close(rel, AccessShareLock);
+	value = DatumGetInt64(GetAttributeByNum(data, 1, &isnull));
+	if (isnull || increment <= 0)
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED), errmsg("cannot represent sequence state in MySQL DDL")));
+	if (DatumGetBool(GetAttributeByNum(data, 2, &isnull)) &&
+		(pg_add_s64_overflow(value, increment, &value) || value > maximum))
+		value = maximum;
+	PG_RETURN_INT64(value);
 }
 
 /* Domain-to-bytea relabels are representation-only casts inserted by PG for
@@ -1746,13 +1997,18 @@ mys_show_create_view(PG_FUNCTION_ARGS)
 	StringInfoData buf;
 	bool save_quote = quote_all_identifiers;
 	bool security_invoker;
-
+	const char *check_option;
 
 	if (cl->relkind != RELKIND_VIEW)
 		ereport(ERROR, (errcode(ERRCODE_WRONG_OBJECT_TYPE), errmsg("%s is not a view", name)));
 	ReleaseSysCache(tuple);
 	view = relation_open(relid, AccessShareLock);
 	security_invoker = RelationHasSecurityInvoker(view);
+	if (RelationIsSecurityView(view))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						errmsg("use pg_dump for a PostgreSQL security barrier view")));
+	check_option = RelationHasLocalCheckOption(view) ? " WITH LOCAL CHECK OPTION" :
+		RelationHasCascadedCheckOption(view) ? " WITH CASCADED CHECK OPTION" : "";
 	query = (Query *) view_display_casts((Node *) get_view_query(view), NULL);
 	/* ALTER VIEW RENAME COLUMN changes the descriptor, not the stored target
 	 * aliases. pg_get_querydef has no result-descriptor argument. */
@@ -1793,6 +2049,7 @@ mys_show_create_view(PG_FUNCTION_ARGS)
 	if (*definition && definition[strlen(definition) - 1] == ';')
 		definition[strlen(definition) - 1] = '\0';
 	appendStringInfoString(&buf, mysql_expression_text(definition, NULL, NIL));
+	appendStringInfoString(&buf, check_option);
 	PG_RETURN_TEXT_P(cstring_to_text(buf.data));
 }
 

@@ -8,14 +8,9 @@ CREATE FUNCTION mysql.column_extra(oid, integer) RETURNS text
 
 -- A domain guard keeps the original integer type when identity uses its base.
 CREATE FUNCTION mysql.column_domain(oid, integer) RETURNS oid
-    LANGUAGE sql STRICT STABLE SET search_path = pg_catalog AS $$
-    SELECT d.refobjid FROM pg_constraint c JOIN pg_depend d
-      ON d.classid = 'pg_constraint'::regclass AND d.objid = c.oid
-      AND d.refclassid = 'pg_type'::regclass
-      JOIN pg_type t ON t.oid = d.refobjid AND t.typtype = 'd'
-    WHERE c.conrelid = $1 AND c.conkey = ARRAY[$2]::int2[]
-      AND c.contype = 'c' AND c.conname LIKE 'pg_mysql_domain_%'
-    LIMIT 1 $$;
+    AS '$libdir/pg_mysql', 'mys_column_domain' LANGUAGE C STRICT STABLE;
+CREATE FUNCTION mysql.domain_guard(oid, integer) RETURNS oid
+    AS '$libdir/pg_mysql', 'mys_domain_guard_oid' LANGUAGE C STRICT STABLE;
 
 -- MySQL DECIMAL(p,s) of a numeric typmod; DECIMAL(65,30) when MySQL has none.
 CREATE OR REPLACE FUNCTION mysql.decimal_ps(pg_catalog.int4)
@@ -33,6 +28,56 @@ CREATE OR REPLACE FUNCTION mysql.decimal_column_type(pg_catalog.int4)
 RETURNS pg_catalog.text
 AS '$libdir/pg_mysql', 'mys_decimal_column_type'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
+
+CREATE FUNCTION mysql.column_type(oid, integer) RETURNS text
+LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
+    SELECT
+    case
+        when ty.typname='tinyint' then 'tinyint'
+        when ty.typname='tinyint signed' then 'tinyint signed'
+        when ty.typname='tinyint unsigned' then 'tinyint unsigned'
+        when ty.typname='smallint' then 'smallint'
+        when ty.typname='smallint signed' then 'smallint signed'
+        when ty.typname='smallint unsigned' then 'smallint unsigned'
+        when ty.typname='mediumint' then 'mediumint'
+        when ty.typname='mediumint signed' then 'mediumint signed'
+        when ty.typname='mediumint unsigned' then 'mediumint unsigned'
+        when ty.typname='int4' then 'int(11)'
+        when ty.typname='int signed' then 'int signed'
+        when ty.typname='int unsigned' then 'int unsigned'
+        when ty.typname='int8' then 'bigint'
+        when ty.typname='bigint signed' then 'bigint signed'
+        when ty.typname='bigint unsigned' then 'bigint unsigned'
+        when ty.typname='varchar' then pg_catalog.concat('varchar', pg_catalog.replace(format_type($1, $2), 'character varying', ''))
+        when ty.typname='bpchar' then pg_catalog.concat('char', pg_catalog.replace(format_type($1, $2), 'character', ''))
+        when ty.typname='text' then 'text'
+        when ty.typname='date' then 'date'
+        when ty.typname in ('time','datetime','timestamp') then pg_catalog.concat(ty.typname,
+            case when $2 <> 0 then pg_catalog.concat('(', case when $2 < 0 then 6 else $2 end, ')') end)
+        when ty.typname in ('tinyint1','tinyint1 signed','tinyint1 unsigned') then replace(ty.typname,'tinyint1','tinyint(1)')
+        when ty.typname='int2' then 'smallint'
+        when ty.typname='bit' then (pg_catalog.concat('bit(', $2, ')'))
+        when ty.typname='varbit' and $2 != -1 then (pg_catalog.concat('bit(', $2, ')'))
+        when ty.typname='varbit' and $2 = -1 then 'bit(1)'
+        when ty.typname='binary_n' then pg_catalog.concat('binary(', $2, ')')
+        when ty.typname='binary' then 'binary'
+        when ty.typname='varbinary_n' then pg_catalog.concat('varbinary(', $2, ')')
+        when ty.typname='varbinary' then 'varbinary'
+        when ty.typname='tinyblob' then 'tinyblob'
+        when ty.typname='blob' then 'blob'
+        when ty.typname='mediumblob' then 'mediumblob'
+        when ty.typname='longblob' then 'longblob'
+        when ty.typname='float8' then 'double'
+        when mysql.left(ty.typname, 5)='float' then 'float'
+        when ty.typname='double' then 'double'
+        when ty.typname='decimal' then 'decimal'
+        when ty.oid='pg_catalog.numeric'::pg_catalog.regtype then mysql.decimal_column_type($2)
+        when ty.typname='real' then 'double'
+        when ty.typname='year_' then 'year'
+        else ty.typname
+    end
+    FROM pg_catalog.pg_type ty WHERE ty.oid = $1
+$$;
 
 -- the MySQL key parts of an index, in order: a column, or a prefix col(n)
 CREATE OR REPLACE FUNCTION mysql.index_key_parts(pg_catalog.oid,
@@ -590,52 +635,7 @@ BEGIN
     FOR columns IN
         select
             att.attname::varchar(256) as Field,
-            (select
-                case
-                    when ty.typname='tinyint' then 'tinyint'
-                    when ty.typname='tinyint signed' then 'tinyint signed'
-                    when ty.typname='tinyint unsigned' then 'tinyint unsigned'
-                    when ty.typname='smallint' then 'smallint'
-                    when ty.typname='smallint signed' then 'smallint signed'
-                    when ty.typname='smallint unsigned' then 'smallint unsigned'
-                    when ty.typname='mediumint' then 'mediumint'
-                    when ty.typname='mediumint signed' then 'mediumint signed'
-                    when ty.typname='mediumint unsigned' then 'mediumint unsigned'
-                    when ty.typname='int4' then 'int(11)'
-                    when ty.typname='int signed' then 'int signed'
-                    when ty.typname='int unsigned' then 'int unsigned'
-                    when ty.typname='int8' then 'bigint'
-                    when ty.typname='bigint signed' then 'bigint signed'
-                    when ty.typname='bigint unsigned' then 'bigint unsigned'
-                    when ty.typname='varchar' then pg_catalog.concat('varchar', pg_catalog.replace(format_type(att.atttypid, att.atttypmod), 'character varying', ''))
-                    when ty.typname='bpchar' then pg_catalog.concat('char', pg_catalog.replace(format_type(att.atttypid, att.atttypmod), 'character', ''))
-                    when ty.typname='text' then 'text'
-                    when ty.typname='date' then 'date'
-                    when ty.typname='time' then 'time'
-                    when ty.typname='datetime' then 'datetime(6)'
-                    when ty.typname='timestamp' then (pg_catalog.concat('timestamp(', att.atttypmod, ')'))
-                    when ty.typname='bit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='varbit' and att.atttypmod != -1 then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='varbit' and att.atttypmod = -1 then 'bit(1)'
-                    when ty.typname='binary_n' then pg_catalog.concat('binary(', att.atttypmod, ')')
-            when ty.typname='binary' then 'binary'
-                    when ty.typname='varbinary_n' then pg_catalog.concat('varbinary(', att.atttypmod, ')')
-            when ty.typname='varbinary' then 'varbinary'
-                    when ty.typname='tinyblob' then 'tinyblob'
-                    when ty.typname='blob' then 'blob'
-                    when ty.typname='mediumblob' then 'mediumblob'
-                    when ty.typname='longblob' then 'longblob'
-                    when ty.typname='float8' then 'double'
-            when mysql.left(ty.typname, 5)='float' then 'float'
-                    when ty.typname='double' then 'double'
-                    when ty.typname='decimal' then 'decimal'
-                    when ty.oid='pg_catalog.numeric'::pg_catalog.regtype then mysql.decimal_column_type(att.atttypmod)
-                    when ty.typname='real' then 'double'
-                    when ty.typname='year_' then 'year'
-                    else ty.typname
-                end
-                from pg_catalog.pg_type ty
-                where att.atttypid = ty.oid)::varchar(64) as Type,
+            mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod)::varchar(64) as Type,
             (case when att.attnotnull then 'NO' else 'YES' end)::varchar(8) as Null,
             (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) as Key,
             (mysql.amend_def_val(pg_get_expr((select ad.adbin from pg_catalog.pg_attrdef ad where ad.adnum = att.attnum and ad.adrelid = att.attrelid and att.attgenerated = ''), tabOid)))::text as Default,
@@ -710,51 +710,7 @@ BEGIN
     FOR columns IN
         select
             att.attname::varchar(256) as Field,
-            (select
-                case
-                    when ty.typname='tinyint' then 'tinyint'
-                    when ty.typname='tinyint signed' then 'tinyint signed'
-                    when ty.typname='tinyint unsigned' then 'tinyint unsigned'
-                    when ty.typname='smallint' then 'smallint'
-                    when ty.typname='smallint signed' then 'smallint signed'
-                    when ty.typname='smallint unsigned' then 'smallint unsigned'
-                    when ty.typname='mediumint' then 'mediumint'
-                    when ty.typname='mediumint signed' then 'mediumint signed'
-                    when ty.typname='mediumint unsigned' then 'mediumint unsigned'
-                    when ty.typname='int4' then 'int(11)'
-                    when ty.typname='int signed' then 'int signed'
-                    when ty.typname='int unsigned' then 'int unsigned'
-                    when ty.typname='int8' then 'bigint'
-                    when ty.typname='bigint signed' then 'bigint signed'
-                    when ty.typname='bigint unsigned' then 'bigint unsigned'
-                    when ty.typname='varchar' then pg_catalog.concat('varchar', pg_catalog.replace(format_type(att.atttypid, att.atttypmod), 'character varying', ''))
-                    when ty.typname='bpchar' then pg_catalog.concat('char', pg_catalog.replace(format_type(att.atttypid, att.atttypmod), 'character', ''))
-                    when ty.typname='text' then 'text'
-                    when ty.typname='date' then 'date'
-                    when ty.typname='time' then 'time'
-                    when ty.typname='datetime' then 'datetime(6)'
-                    when ty.typname='timestamp' then (pg_catalog.concat('timestamp(', att.atttypmod, ')'))
-                    when ty.typname='bit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='varbit' and att.atttypmod != -1 then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                    when ty.typname='varbit' and att.atttypmod = -1 then 'bit(1)'
-                    when ty.typname='binary_n' then pg_catalog.concat('binary(', att.atttypmod, ')')
-            when ty.typname='binary' then 'binary'
-                    when ty.typname='varbinary_n' then pg_catalog.concat('varbinary(', att.atttypmod, ')')
-            when ty.typname='varbinary' then 'varbinary'
-                    when ty.typname='blob' then 'blob'
-                    when ty.typname='mediumblob' then 'mediumblob'
-                    when ty.typname='longblob' then 'longblob'
-                    when ty.typname='float8' then 'double'
-            when mysql.left(ty.typname, 5)='float' then 'float'
-                    when ty.typname='double' then 'double'
-                    when ty.typname='decimal' then 'decimal'
-                    when ty.oid='pg_catalog.numeric'::pg_catalog.regtype then mysql.decimal_column_type(att.atttypmod)
-                    when ty.typname='real' then 'double'
-                    when ty.typname='year_' then 'year'
-                    else ty.typname
-                end
-                from pg_catalog.pg_type ty
-                where att.atttypid = ty.oid)::varchar(64) as Type,
+            mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod)::varchar(64) as Type,
             (select colla.collname from pg_catalog.pg_collation colla where colla.oid = att.attcollation)::varchar(256) as Collation,
             (case when att.attnotnull then 'NO' else 'YES' end)::varchar(8) as Null,
             (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) as Key,
@@ -794,15 +750,14 @@ BEGIN
         ELSE NULL;
     END CASE;
 
-    SELECT c.oid, c.relnamespace, n.nspname, c.relkind, c.relpersistence, a.amname
+    SELECT c.oid, c.relnamespace, n.nspname, c.relkind, c.relpersistence, c.relispartition, c.relrowsecurity, a.amname
       INTO rel
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
       LEFT JOIN pg_catalog.pg_am a ON a.oid = c.relam
      WHERE c.relname = $2
        AND (n.nspname = schema_name OR
-            ($1 IS NULL AND n.oid = pg_catalog.pg_my_temp_schema()
-                        AND pg_catalog.pg_table_is_visible(c.oid)))
+            ($1 IS NULL AND n.oid = pg_catalog.pg_my_temp_schema()))
      ORDER BY (n.oid = pg_catalog.pg_my_temp_schema()) DESC
      LIMIT 1;
     IF NOT FOUND THEN
@@ -811,8 +766,24 @@ BEGIN
         END IF;
         RAISE EXCEPTION 'Table ''%.%'' doesn''t exist', schema_name, $2;
     END IF;
+    IF rel.relpersistence = 't' AND EXISTS
+        (SELECT FROM pg_catalog.pg_seclabel s WHERE s.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
+           AND s.objoid = rel.oid AND s.objsubid = 0 AND s.provider = 'pg_mysql_temp_db'
+           AND s.label <> coalesce(schema_name, '')) THEN
+        RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'temporary table belongs to another logical database';
+    END IF;
+    IF rel.relkind = 'p' OR rel.relispartition OR EXISTS
+        (SELECT FROM pg_catalog.pg_inherits WHERE inhparent = rel.oid OR inhrelid = rel.oid) THEN
+        RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'MySQL DDL cannot represent PostgreSQL partitions or inheritance; use pg_dump for this table';
+    END IF;
     IF rel.relkind = 'v' THEN
         RETURN mysql.show_create_view_impl(rel.nspname, $2);
+    END IF;
+    IF rel.relkind <> 'r' OR rel.amname NOT IN ('heap', 'tde_heap') THEN
+        RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'MySQL DDL cannot represent this PostgreSQL relation; use pg_dump';
+    END IF;
+    IF rel.relrowsecurity OR EXISTS (SELECT FROM pg_catalog.pg_policy WHERE polrelid = rel.oid) THEN
+        RAISE EXCEPTION USING ERRCODE = '0A000', MESSAGE = 'MySQL DDL cannot represent PostgreSQL row policies; use pg_dump';
     END IF;
 
     ddl := mysql.show_create_table_impl(rel.relnamespace, rel.oid, rel.nspname, $2);
@@ -1019,7 +990,6 @@ DECLARE
     tabName pg_catalog.text;
     columnIndex pg_catalog.int4;
     autoInc pg_catalog.int8;
-    tmp pg_catalog.int4;
     tableComment pg_catalog.text;
     columnNames pg_catalog.text;
     columnNums pg_catalog.text;
@@ -1034,61 +1004,17 @@ BEGIN
     ret := pg_catalog.concat('CREATE TABLE `', replace(tabName, '`', '``'), '` (');
 
     FOR records IN
-        select att.attidentity as identity, mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C" as extra, att.attname as column_name,
+        select mysql.auto_increment_value(att.attrelid, att.attnum) as next_id, mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C" as extra, att.attname as column_name,
                 mysql.column_default(att.attrelid, att.attnum) as column_default,
                 mysql.column_generation(att.attrelid, att.attnum) as generation,
                 (case when att.attnotnull then 'NO' else 'YES' end) as is_nullable,
-                (select
-                    case
-                        when ty.typname='tinyint' then 'tinyint'
-                        when ty.typname='tinyint signed' then 'tinyint signed'
-                        when ty.typname='tinyint unsigned' then 'tinyint unsigned'
-                        when ty.typname='smallint' then 'smallint'
-                        when ty.typname='smallint signed' then 'smallint signed'
-                        when ty.typname='smallint unsigned' then 'smallint unsigned'
-                        when ty.typname='mediumint' then 'mediumint'
-                        when ty.typname='mediumint signed' then 'mediumint signed'
-                        when ty.typname='mediumint unsigned' then 'mediumint unsigned'
-                        when ty.typname='int4' then 'int(11)'
-                        when ty.typname='int signed' then 'int signed'
-                        when ty.typname='int unsigned' then 'int unsigned'
-                        when ty.typname='int8' then 'bigint'
-                        when ty.typname='bigint signed' then 'bigint signed'
-                        when ty.typname='bigint unsigned' then 'bigint unsigned'
-                        when ty.typname='varchar' then pg_catalog.concat('varchar', pg_catalog.replace(format_type(att.atttypid, att.atttypmod), 'character varying', ''))
-                        when ty.typname='bpchar' then pg_catalog.concat('char', pg_catalog.replace(format_type(att.atttypid, att.atttypmod), 'character', ''))
-                        when ty.typname='text' then 'text'
-                        when ty.typname='date' then 'date'
-                        when ty.typname='time' then 'time'
-                        when ty.typname='datetime' then 'datetime(6)'
-                        when ty.typname='timestamp' then (pg_catalog.concat('timestamp(', att.atttypmod, ')'))
-                        when ty.typname='bit' then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                        when ty.typname='varbit' and att.atttypmod != -1 then (pg_catalog.concat('bit(', att.atttypmod, ')'))
-                        when ty.typname='varbit' and att.atttypmod = -1 then 'bit(1)'
-                        when ty.typname='binary_n' then pg_catalog.concat('binary(', att.atttypmod, ')')
-            when ty.typname='binary' then 'binary'
-                        when ty.typname='varbinary_n' then pg_catalog.concat('varbinary(', att.atttypmod, ')')
-            when ty.typname='varbinary' then 'varbinary'
-                        when ty.typname='tinyblob' then 'tinyblob'
-                        when ty.typname='blob' then 'blob'
-                        when ty.typname='mediumblob' then 'mediumblob'
-                        when ty.typname='longblob' then 'longblob'
-                        when ty.typname='float8' then 'double'
-            when mysql.left(ty.typname, 5)='float' then 'float'
-                        when ty.typname='double' then 'double'
-                        when ty.typname='decimal' then 'decimal'
-                        when ty.oid='pg_catalog.numeric'::pg_catalog.regtype then mysql.decimal_column_type(att.atttypmod)
-                        when ty.typname='real' then 'double'
-                        when ty.typname='year_' then 'year'
-                        else ty.typname
-                    end
-                    from pg_catalog.pg_type ty
-                    where coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) = ty.oid)::varchar(64) as column_type,
+                mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod)::varchar(64) as column_type,
                 col_description(att.attrelid, att.attnum) as column_comment,
                 att.attnum::int4 as attnum,
                 (select coll.collname from pg_collation coll where coll.oid = att.attcollation)::varchar(128) as column_collation
             from pg_catalog.pg_attribute att
             WHERE att.attrelid = tabOid and 0 < att.attnum and att.attisdropped = false
+            ORDER BY att.attnum
     LOOP
         if (0 < records.attnum) then
             if (0 < columnIndex) then
@@ -1108,29 +1034,11 @@ BEGIN
             if (records.is_nullable = 'NO') then
                 ret := pg_catalog.concat(ret, ' NOT NULL');
             end if;
-            if (records.identity != '') then
+            if records.next_id is not null then
+                autoInc := records.next_id;
                 ret := pg_catalog.concat(ret, ' AUTO_INCREMENT');
-                BEGIN
-                    if (pg_catalog.pg_get_serial_sequence(format('%I.%I', schName, tabName), records.column_name) is not null) then
-                        execute format('select last_value + case when is_called then 1 else 0 end from %s',
-                            pg_catalog.pg_get_serial_sequence(format('%I.%I', schName, tabName), records.column_name)) into autoInc;
-                    end if;
-                EXCEPTION WHEN insufficient_privilege THEN
-                    autoInc := NULL;
-                END;
-            elsif (records.column_default is not null) then
-                if (0 < position('nextval(' in records.column_default)) then
-                    ret := pg_catalog.concat(ret, ' AUTO_INCREMENT');
-                    execute format('select max(%I) from %I.%I', records.column_name, schName, tabName)
-                    into autoInc;
-                else
-                    tmp := position('::character varying' in records.column_default);
-                    if (0 < tmp) then
-                        ret := pg_catalog.concat(ret, ' DEFAULT ', substring(records.column_default from 1 for (tmp - 1)));
-                    else
-                        ret := pg_catalog.concat(ret, ' DEFAULT ', records.column_default);
-                    end if;
-                end if;
+            elsif records.column_default is not null then
+                ret := pg_catalog.concat(ret, ' DEFAULT ', records.column_default);
             else
                 if (records.is_nullable != 'NO' and records.generation is null) then
                     ret := pg_catalog.concat(ret, ' DEFAULT NULL');
@@ -1145,7 +1053,7 @@ BEGIN
             end if;
 
             if (records.column_comment is not null) then
-                ret := pg_catalog.concat(ret, ' COMMENT ''', replace(records.column_comment, '''', ''''''), '''');
+                ret := pg_catalog.concat(ret, ' COMMENT ', mysql.string_literal(records.column_comment));
             end if;
 
             columnIndex := columnIndex + 1;
@@ -1159,6 +1067,7 @@ BEGIN
         --    where cl.oid = ind.indexrelid
         select ind.indexrelid, ind.indrelid, ind.indkey, ind.indnatts, ind.indnkeyatts, ind.indisunique, ind.indisprimary, mysql.index_key_name(ind.indexrelid) as indname
             from pg_index ind where ind.indrelid = tabOid
+            order by ind.indisprimary desc, ind.indexrelid
         --select ind.indrelid, ind.indkey, ind.indnatts, ind.indnkeyatts, ind.indisunique, ind.indisprimary, cl.relname
         --    from pg_index ind join pg_class cl on ind.indrelid = cl.oid
         --    where ind.indrelid = tabOid and cl.oid = tabOid
@@ -1186,13 +1095,13 @@ BEGIN
             cons.conname,
             --(select group_concat(att.attname separator ',') from pg_attribute att where (0 < array_position(cons.conkey, att.attnum)) and (att.attrelid = tabOId)) as column_name,
             (select pg_catalog.string_agg(replace(att.attname, '`', '``'), '`,`' order by k.ord) from pg_catalog.unnest(cons.conkey) with ordinality k(num,ord) join pg_catalog.pg_attribute att on att.attnum=k.num and att.attrelid=tabOId) as column_name,
-            (select pg_catalog.concat(replace(n.nspname, '`', '``'), '`.`', replace(cl.relname, '`', '``')) from pg_catalog.pg_class cl join pg_catalog.pg_namespace n on n.oid=cl.relnamespace where cl.oid=cons.confrelid) as ref_table_name,
+            (select pg_catalog.concat(case when cl.relnamespace <> schOid then pg_catalog.concat(replace(n.nspname, '`', '``'), '`.`') end, replace(cl.relname, '`', '``')) from pg_catalog.pg_class cl join pg_catalog.pg_namespace n on n.oid=cl.relnamespace where cl.oid=cons.confrelid) as ref_table_name,
             --(select group_concat(att.attname separator ',') from pg_attribute att where (0 < array_position(cons.confkey, att.attnum)) and (att.attrelid = cons.confrelid)) as ref_column_name,
             (select pg_catalog.string_agg(replace(att.attname, '`', '``'), '`,`' order by k.ord) from pg_catalog.unnest(cons.confkey) with ordinality k(num,ord) join pg_catalog.pg_attribute att on att.attnum=k.num and att.attrelid=cons.confrelid) as ref_column_name,
             cons.confdeltype,
             cons.confupdtype
         from pg_constraint cons
-        where (cons.contype = 'f') and (cons.conrelid = tabOid)
+        where (cons.contype = 'f') and (cons.conrelid = tabOid) order by cons.conname
     LOOP
         ret := pg_catalog.concat(ret, E',\n  ');
         ret := pg_catalog.concat(ret, 'CONSTRAINT `');
@@ -1234,15 +1143,14 @@ BEGIN
     END LOOP;
 
     FOR records IN
-        select cons.conname, (select pg_get_constraintdef(cons.oid)) as consrc
-        from pg_constraint cons
-        where (cons.contype = 'c') and (cons.conrelid = tabOid) and cons.conname not like 'pg_mysql_domain_%'
+        select cons.conname, mysql.check_expression(cons.oid) as expression, cons.conenforced
+        from pg_catalog.pg_constraint cons
+        where cons.contype = 'c' and cons.conrelid = tabOid
+          and cons.oid is distinct from mysql.domain_guard(tabOid, cons.conkey[1])
+        order by cons.conname
     LOOP
-        ret := pg_catalog.concat(ret, E',\n  ');
-        ret := pg_catalog.concat(ret, 'CONSTRAINT ');
-        ret := pg_catalog.concat(ret, replace(records.conname, '`', '``'));
-        ret := pg_catalog.concat(ret, ' ');
-        ret := pg_catalog.concat(ret, records.consrc);
+        ret := pg_catalog.concat(ret, E',\n  CONSTRAINT `', replace(records.conname, '`', '``'),
+                    '` CHECK (', records.expression, ')', case when records.conenforced then ' ENFORCED' end);
     END LOOP;
 
     if (0 < autoInc) then
@@ -1262,7 +1170,7 @@ BEGIN
        and ds.objsubid = 0;
     tableComment := coalesce(tableComment, '');
     if (tableComment != '') then
-        ret := pg_catalog.concat(ret, ' COMMENT ''', replace(tableComment, '''', ''''''), '''');
+        ret := pg_catalog.concat(ret, ' COMMENT ', mysql.string_literal(tableComment));
     end if;
 
     return ret;

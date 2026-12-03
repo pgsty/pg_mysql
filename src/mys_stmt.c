@@ -99,6 +99,7 @@ typedef struct MysPrepStmt
 	char	   *query;			/* statement text with '?' markers */
 	int			nparams;
 	int		   *param_loc;		/* byte offset of each marker */
+	char       *database;           /* logical database at PREPARE, including NULL */
 	uint64		prepare_lex_mode;	/* NO_BACKSLASH_ESCAPES bit at PREPARE */
 	int			prepare_parser; /* halo_mysql_parser at PREPARE */
 	bool		has_pg_param;	/* query contained $N token in MySQL mode */
@@ -680,6 +681,9 @@ copy_coldef_targetlist(List *src_tlist)
 		copy = makeNode(TargetEntry);
 		copy->resorigtbl = tle->resorigtbl;
 		copy->resorigcol = tle->resorigcol;
+		/* The origin's NOT NULL flag applies only to a non-null-extended Var. */
+		if (tle->expr && IsA(tle->expr, Var))
+			copy->expr = copyObject(tle->expr);
 		copy->resjunk = false;
 		out = lappend(out, copy);
 	}
@@ -1018,6 +1022,7 @@ mys_stmt_prepare(StringInfo pkt)
 	stmt->param_loc = stmt_param_loc;
 	stmt->prepare_lex_mode = mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES;
 	stmt->prepare_parser = halo_mysql_parser;
+	stmt->database = mys_selected_database() ? MemoryContextStrdup(cxt, mys_selected_database()) : NULL;
 	stmt->has_pg_param = has_pg_param;
 	stmt->param_types = stmt_param_types;
 	stmt->types_bound = false;
@@ -2099,6 +2104,7 @@ mys_stmt_try_execute(StringInfo inBuf)
 		return true;
 	}
 
+	mys_enter_prepared_database(stmt->database);
 	sig_oids = palloc0(sizeof(Oid) * Max(stmt->nparams, 1));
 	if (halo_mysql_parser != MYS_PARSER_MYSQL ||
 		stmt->prepare_parser != MYS_PARSER_MYSQL ||
@@ -2457,6 +2463,7 @@ typedef struct MysSqlStmt
 	char	   *query;			/* text with '?' markers */
 	int			nparams;
 	int		   *param_loc;		/* byte offset of each marker */
+	char       *database;           /* logical database at PREPARE, including NULL */
 	uint64		prepare_lex_mode;
 	int			prepare_parser;
 } MysSqlStmt;
@@ -2553,6 +2560,7 @@ sql_stmt_store(const char *name, const char *query, int nparams, const int *locs
 	stmt->param_loc = loc;
 	stmt->prepare_lex_mode = mys_sqlMode & MYS_MODE_NO_BACKSLASH_ESCAPES;
 	stmt->prepare_parser = halo_mysql_parser;
+	stmt->database = mys_selected_database() ? MemoryContextStrdup(cxt, mys_selected_database()) : NULL;
 }
 
 /* the marker statement's kind, or NULL if it is no such marker */
@@ -2821,7 +2829,7 @@ sql_execute(DoStmt *d, const char *queryString)
 	map.orig_loc = stmt->param_loc;
 	map.new_loc = new_loc;
 	map.new_len = new_len;
-	mys_queue_query(q.data, &map, rest ? strVal(rest->arg) : NULL);
+	mys_queue_query(q.data, &map, rest ? strVal(rest->arg) : NULL, stmt->database);
 }
 
 static void

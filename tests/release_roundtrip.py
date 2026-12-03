@@ -54,6 +54,18 @@ def snapshot():
 
 def verify():
     assert snapshot() == expected, (snapshot(), expected)
+    for view, kind in (('checked_local', 'LOCAL'), ('checked_cascaded', 'CASCADED')):
+        assert 'WITH ' + kind + ' CHECK OPTION' in query('SHOW CREATE VIEW ' + view)[0][1].upper()
+        query(f'INSERT INTO {view} VALUES(1)')
+        assert query('SELECT id FROM check_rows WHERE id=1') == ((1,),)
+        query('DELETE FROM check_rows WHERE id=1')
+        try:
+            query(f'INSERT INTO {view} VALUES(-1)')
+        except pymysql.MySQLError as exc:
+            assert 'check option' in str(exc).lower(), exc
+            assert query('SELECT count(*) FROM check_rows WHERE id=-1') == ((0,),)
+        else:
+            raise AssertionError('restored view accepted a row outside its predicate')
     try:
         query("INSERT INTO prefix_data VALUES('abcZ',99)")
     except pymysql.MySQLError as e:
@@ -97,6 +109,9 @@ try:
           "t TEXT,g BLOB AS(CONCAT(b,0x00)) STORED,v DECIMAL(10,3) DEFAULT 1.234)")
     query("INSERT INTO data(id,b,t) VALUES(1,0x00ff27,0x610162),(2,0x4142,'é')")
     query('CREATE VIEW view_data AS SELECT id,HEX(g) AS bytes FROM data')
+    query('CREATE TABLE check_rows(id INT PRIMARY KEY)')
+    for view, kind in (('checked_local', 'LOCAL'), ('checked_cascaded', 'CASCADED')):
+        query(f'CREATE VIEW {view} AS SELECT id FROM check_rows WHERE id>0 WITH {kind} CHECK OPTION')
     with pg.cursor() as q:
         q.execute(sql.SQL('ALTER VIEW {}.view_data RENAME COLUMN bytes TO renamed_bytes').format(
             sql.Identifier(schema)))
@@ -128,13 +143,13 @@ try:
                         str(dump)], check=True, env=env)
         query('USE ' + schema)
         verify()
-        print('PASS native pg_dump/pg_restore: bytes, generated values, prefix primary, pending FK and orphans')
+        print('PASS native pg_dump/pg_restore: bytes, generated values, prefix primary, pending FK, orphans and view CHECK OPTION')
 
         env['MYSQL_PWD'] = password
         dump = Path(folder) / 'mysql.sql'
         client = ['-h', host, '-P', str(port), '-u', user]
         with dump.open('wb') as stream:
-            subprocess.run([mysqldump, *client, '--no-tablespaces', '--skip-lock-tables',
+            subprocess.run([mysqldump, *client, '--no-tablespaces', '--single-transaction',
                             '--hex-blob', schema], stdout=stream, check=True, env=env)
         with pg.cursor() as q:
             q.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
@@ -144,7 +159,7 @@ try:
             subprocess.run([mysql_client, *client, schema], stdin=stream, check=True, env=env)
         query('USE ' + schema)
         verify()
-        print('PASS mysqldump/mysql replay: tables, view, binary/NUL, pending FK, orphans and cascades')
+        print('PASS mysqldump/mysql replay: tables, view CHECK OPTION, binary/NUL, pending FK, orphans and cascades')
         if os.getenv('MYSQL_REFERENCE_PORT'):
             original = m
             reference_port = int(os.environ['MYSQL_REFERENCE_PORT'])

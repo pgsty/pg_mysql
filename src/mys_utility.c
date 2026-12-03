@@ -37,6 +37,7 @@
 #include "catalog/pg_proc.h"
 #include "catalog/pg_trigger.h"
 #include "commands/defrem.h"
+#include "commands/lockcmds.h"
 #include "commands/tablecmds.h"
 #include "commands/trigger.h"
 #include "commands/seclabel.h"
@@ -465,34 +466,9 @@ modify_column(AlterTableStmt *orig, Oid relid, char *colname, ColumnDef *def,
 	}
 	/* Remove only our domain guard for this attribute, including after CHANGE. */
 	{
-		Relation rel = relation_open(relid, NoLock);
-		TupleConstr *constr = RelationGetDescr(rel)->constr;
-
-		if (constr)
-			for (int i = 0; i < constr->num_check; i++)
-			{
-				char *name = constr->check[i].ccname;
-				HeapTuple tuple;
-				Datum conkey_datum;
-				bool isnull;
-
-				if (strncmp(name, MYS_DOMAIN_GUARD_PREFIX, sizeof(MYS_DOMAIN_GUARD_PREFIX) - 1) != 0)
-					continue;
-				tuple = SearchSysCache1(CONSTROID,
-						ObjectIdGetDatum(get_relation_constraint_oid(relid, name, false)));
-				conkey_datum = SysCacheGetAttr(CONSTROID, tuple,
-											   Anum_pg_constraint_conkey, &isnull);
-				if (!isnull)
-				{
-					ArrayType *keys = DatumGetArrayTypeP(conkey_datum);
-
-					if (ARR_NDIM(keys) == 1 && ARR_DIMS(keys)[0] == 1 &&
-						*((int16 *) ARR_DATA_PTR(keys)) == attnum)
-						*cmds = lappend(*cmds, make_cmd(AT_DropConstraint, pstrdup(name), NULL));
-				}
-				ReleaseSysCache(tuple);
-			}
-		relation_close(rel, NoLock);
+		Oid guard = mys_identity_guard(relid, attnum, NULL);
+		if (OidIsValid(guard))
+			*cmds = lappend(*cmds, make_cmd(AT_DropConstraint, get_constraint_name(guard), NULL));
 	}
 	flush_cmds(orig, cmds, pstmt, queryString, params, queryEnv);
 
@@ -2336,9 +2312,227 @@ no_db_selected_error(void)
 			 errmsg("No database selected")));
 }
 
+/* PG has one temporary namespace per backend. Store the logical database on
+ * the temporary relation itself so rename, savepoints and rollback all follow
+ * the catalog change. The label disappears with the relation. */
+static Oid
+temp_relation(const char *name)
+{
+	Oid nsp, toast;
+	GetTempNamespaceState(&nsp, &toast);
+	return OidIsValid(nsp) ? get_relname_relid(name, nsp) : InvalidOid;
+}
+
+static bool
+temp_belongs_to(Oid relid, const char *database)
+{
+	ObjectAddress object;
+	char *label;
+	ObjectAddressSet(object, RelationRelationId, relid);
+	label = GetSecurityLabel(&object, "pg_mysql_temp_db");
+	return label == NULL || strcmp(label, database ? database : "") == 0;
+}
+
+static void
+require_temp_scope(Oid relid)
+{
+	if (OidIsValid(relid) && isTempNamespace(get_rel_namespace(relid)) &&
+		!temp_belongs_to(relid, mys_selected_database()))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						errmsg("temporary table belongs to another logical database"),
+						errhint("Use the owning database or qualify the persistent table.")));
+}
+
+void
+mys_route_qualified_temp(RangeVar *rv)
+{
+	if (rv && rv->schemaname && rv->catalogname == NULL)
+	{
+		Oid temp = temp_relation(rv->relname);
+		if (OidIsValid(temp) && temp_belongs_to(temp, rv->schemaname))
+		{
+			require_temp_scope(temp);
+			rv->schemaname = pstrdup("pg_temp");
+		}
+	}
+}
+
+typedef struct MysTableLock
+{
+	LockRelId id;
+	LOCKMODE mode;
+} MysTableLock;
+
+static MysTableLock *table_locks;
+static int ntable_locks;
+static bool table_locks_lost;
+
+/* ProcReleaseLocks releases even session-level relation locks on top-level
+ * abort. Readers must never continue a backup under an invalid lock set. */
+static void
+table_lock_xact_callback(XactEvent event, void *arg)
+{
+	if (event == XACT_EVENT_ABORT && ntable_locks > 0)
+	{
+		pfree(table_locks);
+		table_locks = NULL;
+		ntable_locks = 0;
+		table_locks_lost = true;
+	}
+}
+
+static void
+require_valid_table_locks(void)
+{
+	if (table_locks_lost)
+		ereport(ERROR,
+				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+				 errmsg("the transaction abort released the MySQL table locks"),
+				 errhint("Restart the operation with LOCK TABLES or end it with UNLOCK TABLES.")));
+}
+
+bool
+mys_has_table_locks(void)
+{
+	return ntable_locks != 0 || table_locks_lost;
+}
+
+void
+mys_unlock_tables(void)
+{
+	table_locks_lost = false;
+	while (ntable_locks > 0)
+	{
+		MysTableLock *lock = &table_locks[--ntable_locks];
+		UnlockRelationIdForSession(&lock->id, lock->mode);
+	}
+	if (table_locks)
+		pfree(table_locks);
+	table_locks = NULL;
+}
+
+/* Acquire and authorize the whole set as transaction locks first. Only then
+ * retain matching locks across the individual statements of a logical dump. */
+static void
+mysql_lock_tables(List *items)
+{
+	int i = 0;
+	MysTableLock *locks = palloc_array(MysTableLock, list_length(items));
+
+	mys_unlock_tables();
+	foreach_node(DefElem, item, items)
+	{
+		RangeVar *rv = copyObject((RangeVar *) item->arg);
+		LockStmt *stmt = makeNode(LockStmt);
+		Relation rel;
+
+		mys_route_qualified_temp(rv);
+		stmt->relations = list_make1(rv);
+		stmt->mode = strcmp(item->defname, "read") == 0 ? ShareLock : AccessExclusiveLock;
+		/* This also checks the native privileges for the requested lock mode. */
+		LockTableCommand(stmt);
+		rel = relation_openrv(rv, NoLock);
+		require_temp_scope(RelationGetRelid(rel));
+		if (rel->rd_rel->relkind != RELKIND_RELATION || rel->rd_rel->relhassubclass ||
+			rel->rd_rel->relispartition)
+			ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+							errmsg("LOCK TABLES supports standalone tables only"),
+							errhint("Use pg_dump for a partition hierarchy or a view.")));
+		locks[i].id = rel->rd_lockInfo.lockRelId;
+		locks[i++].mode = stmt->mode;
+		relation_close(rel, NoLock);
+	}
+	table_locks = MemoryContextAlloc(TopMemoryContext, sizeof(*locks) * i);
+	memcpy(table_locks, locks, sizeof(*locks) * i);
+	PG_TRY();
+	{
+		while (ntable_locks < i)
+		{
+			MysTableLock *lock = &table_locks[ntable_locks];
+			LockRelationIdForSession(&lock->id, lock->mode);
+			ntable_locks++;
+		}
+	}
+	PG_CATCH();
+	{
+		mys_unlock_tables();
+		PG_RE_THROW();
+	}
+	PG_END_TRY();
+}
+
+static void
+check_temp_shadow(const char *database, const char *name)
+{
+	extern int autoCommit;
+	if (database && (mys_transaction_active() || !autoCommit) &&
+		OidIsValid(get_relname_relid(name, get_namespace_oid(mys_catalog_schema_name(database), true))))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						errmsg("temporary DDL would shadow persistent table %s.%s in a transaction", database, name)));
+}
+
+static RangeVar *
+temp_create_target(Node *stmt)
+{
+	RangeVar *rv = NULL;
+	if (IsA(stmt, CreateStmt))
+		rv = ((CreateStmt *) stmt)->relation;
+	else if (IsA(stmt, CreateTableAsStmt))
+		rv = ((CreateTableAsStmt *) stmt)->into->rel;
+	return rv && rv->relpersistence == RELPERSISTENCE_TEMP ? rv : NULL;
+}
+
+static void
+drop_temporary_tables(DropStmt *drop, PlannedStmt *pstmt, const char *queryString,
+					  ParamListInfo params, QueryEnvironment *queryEnv, QueryCompletion *qc)
+{
+	List *objects = NIL;
+	StringInfoData missing;
+	initStringInfo(&missing);
+	foreach_node(List, name, drop->objects)
+	{
+		RangeVar *rv = makeRangeVarFromNameList(name);
+		const char *db = rv->schemaname ? rv->schemaname : mys_selected_database();
+		Oid temp = temp_relation(rv->relname);
+		if (rv->catalogname || !OidIsValid(temp) || !temp_belongs_to(temp, db) ||
+			get_rel_relkind(temp) != RELKIND_RELATION)
+		{
+			char *display = db ? psprintf("%s.%s", db, rv->relname) : rv->relname;
+			if (drop->missing_ok)
+				mys_add_note(1051, psprintf("Unknown table '%s'", display));
+			else
+				appendStringInfo(&missing, "%s%s", missing.len ? "," : "", display);
+			continue;
+		}
+		check_temp_shadow(db, rv->relname);
+		objects = lappend(objects, list_make2(makeString(pstrdup("pg_temp")), makeString(rv->relname)));
+	}
+	if (missing.len)
+		ereport(ERROR, (errcode(MAKE_SQLSTATE('M','1','0','5','1')), errmsg("Unknown table '%s'", missing.data)));
+	if (objects)
+	{
+		DropStmt *resolved = copyObject(drop);
+		resolved->objects = objects;
+		run_utility((Node *) resolved, pstmt, queryString, params, queryEnv);
+	}
+	if (qc)
+		SetQueryCompletion(qc, CMDTAG_DROP_TABLE, 0);
+}
+
 static void
 require_ddl_rangevar_db(RangeVar *rv, bool allow_existing_temp)
 {
+	if (allow_existing_temp && rv)
+	{
+		Oid temp = temp_relation(rv->relname);
+		if (!rv->schemaname)
+			require_temp_scope(temp);
+		else if (OidIsValid(temp) && temp_belongs_to(temp, rv->schemaname))
+			ereport(ERROR,
+					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+					 errmsg("qualified DDL is ambiguous with a session temporary table"),
+					 errhint("Use the owning database and an unqualified table name.")));
+	}
 	if (rv == NULL || rv->schemaname != NULL || rv->relpersistence == RELPERSISTENCE_TEMP)
 		return;
 	if (allow_existing_temp && is_temp_rangevar(rv))
@@ -2392,7 +2586,10 @@ check_mysql_ddl_guards(Node *stmt, ProcessUtilityContext context)
 						 drop->removeType == OBJECT_FOREIGN_TABLE)
 				{
 					foreach_node(List, name, drop->objects)
-						require_ddl_rangevar_db(makeRangeVarFromNameList(name), true);
+					{
+						RangeVar *rv = makeRangeVarFromNameList(name);
+						require_ddl_rangevar_db(rv, true);
+					}
 				}
 				else if (drop->removeType == OBJECT_TRIGGER)
 				{
@@ -2667,6 +2864,20 @@ mys_ExecutorStart(QueryDesc *queryDesc, int eflags)
 
 	if (mysql)
 	{
+		Oid temp_nsp, toast;
+		require_valid_table_locks();
+		GetTempNamespaceState(&temp_nsp, &toast);
+		if (OidIsValid(temp_nsp))
+			foreach_node(RangeTblEntry, rte, queryDesc->plannedstmt->rtable)
+				if (rte->rtekind == RTE_RELATION)
+					require_temp_scope(rte->relid);
+		if (ntable_locks)
+			foreach_node(RTEPermissionInfo, perm, queryDesc->plannedstmt->permInfos)
+				if ((perm->requiredPerms & ~ACL_SELECT) != 0)
+					for (int i = 0; i < ntable_locks; i++)
+						if (table_locks[i].id.relId == perm->relid && table_locks[i].mode == ShareLock)
+							ereport(ERROR, (errcode(MAKE_SQLSTATE('M','1','0','9','9')),
+											errmsg("table is locked for reading")));
 		mys_sync_deadlock_timeout();
 		mys_sync_foreign_key_checks();
 		if (!(eflags & EXEC_FLAG_EXPLAIN_ONLY))
@@ -2689,6 +2900,27 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 {
 	Node	   *parsetree = pstmt->utilityStmt;
 	MysStmtInfo *info = mys_current_stmt_info();
+
+	if (mys_is_mysql_session() && IsA(parsetree, ViewStmt))
+	{
+		ViewStmt *view = (ViewStmt *) parsetree;
+		DefElem *first = view->options ? linitial_node(DefElem, view->options) : NULL;
+
+		if (first && strcmp(first->defname, "pg_mysql_view_definer") == 0)
+		{
+			if (strcmp(defGetString(first), GetUserNameFromId(GetUserId(), false)) != 0)
+				ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+								errmsg("restore the view as its named DEFINER or use pg_restore")));
+			if (readOnlyTree)
+			{
+				pstmt = copyObject(pstmt);
+				parsetree = pstmt->utilityStmt;
+				view = (ViewStmt *) parsetree;
+				readOnlyTree = false;
+			}
+			view->options = list_delete_first(view->options);
+		}
+	}
 
 	if (context == PROCESS_UTILITY_TOPLEVEL && IsA(parsetree, TransactionStmt) &&
 		info != NULL && info->txn_control && mys_txn_skip_control(info))
@@ -2950,7 +3182,21 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 													 RangeVarCallbackOwnsRelation, NULL);
 
 		if (OidIsValid(relid))
-			check_generated_readers(relid, ((RenameStmt *) parsetree)->subname, false, NIL);
+		{
+			RenameStmt *rn = (RenameStmt *) parsetree;
+			Oid guard;
+
+			check_generated_readers(relid, rn->subname, false, NIL);
+			guard = mys_identity_guard(relid, get_attnum(relid, rn->subname), NULL);
+			if (OidIsValid(guard))
+			{
+				RenameStmt *rename = copyObject(rn);
+				rename->renameType = OBJECT_TABCONSTRAINT;
+				rename->subname = get_constraint_name(guard);
+				rename->newname = mys_guard_name(rn->newname);
+				run_utility((Node *) rename, pstmt, queryString, params, queryEnv);
+			}
+		}
 	}
 
 	/* the same for the generated columns of CREATE TABLE */
@@ -2982,6 +3228,7 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 					continue;
 				like = (TableLikeClause *) elt;
 				source = RangeVarGetRelid(like->relation, AccessShareLock, false);
+				require_temp_scope(source);
 				if (like->options & CREATE_TABLE_LIKE_GENERATED)
 					gen_policy_table(source, NIL);
 				if (create->accessMethod)
@@ -3065,6 +3312,8 @@ process_utility_impl(PlannedStmt *pstmt, const char *queryString,
 		bool		isolation = false;
 		int			explicit_read_only = -1;
 
+		if (!info || !info->txn_control)
+			mys_unlock_tables();
 		foreach_node(DefElem, opt, start->options)
 		{
 			if (strcmp(opt->defname, "mysql_consistent_snapshot") == 0)
@@ -3189,8 +3438,59 @@ mys_ProcessUtility(PlannedStmt *pstmt, const char *queryString,
 {
 	List	   *generators = NIL;
 
+	RangeVar *temp = NULL;
+	bool existed = false;
+
 	if (mys_is_mysql_session())
 		mys_sync_deadlock_timeout();
+	if (mys_is_mysql_session() && halo_mysql_parser == MYS_PARSER_MYSQL && !IsAbortedTransactionBlockState())
+	{
+		Node *stmt = pstmt->utilityStmt;
+		if (mys_has_table_locks() && internal_utility_depth == 0 &&
+			context != PROCESS_UTILITY_SUBCOMMAND && !IsA(stmt, DoStmt) &&
+			(GetCommandLogLevel(stmt) == LOGSTMT_DDL ||
+			 GetCommandLogLevel(stmt) == LOGSTMT_MOD))
+		{
+			require_valid_table_locks();
+			for (int i = 0; i < ntable_locks; i++)
+				if (table_locks[i].mode == ShareLock)
+					ereport(ERROR, (errcode(MAKE_SQLSTATE('M','1','0','9','9')),
+									errmsg("DDL or bulk writes require releasing the read table locks")));
+		}
+		if (IsA(stmt, DoStmt) && ((DoStmt *) stmt)->args &&
+			strcmp(linitial_node(DefElem, ((DoStmt *) stmt)->args)->defname, "pg_mysql_drop_temp") == 0)
+		{
+			drop_temporary_tables((DropStmt *) linitial_node(DefElem, ((DoStmt *) stmt)->args)->arg,
+								  pstmt, queryString, params, queryEnv, qc);
+			return;
+		}
+		if (IsA(stmt, DoStmt) && ((DoStmt *) stmt)->args)
+		{
+			DefElem *tag = linitial_node(DefElem, ((DoStmt *) stmt)->args);
+			if (strcmp(tag->defname, "pg_mysql_lock_tables") == 0 ||
+				strcmp(tag->defname, "pg_mysql_unlock_tables") == 0)
+			{
+				if (tag->arg)
+					mysql_lock_tables((List *) tag->arg);
+				else
+					mys_unlock_tables();
+				if (qc)
+					SetQueryCompletion(qc, CMDTAG_LOCK_TABLE, 0);
+				return;
+			}
+		}
+		temp = temp_create_target(stmt);
+		if (temp)
+		{
+			Oid existing = temp_relation(temp->relname);
+			const char *db = mys_selected_database();
+			existed = OidIsValid(existing);
+			if (existed)
+				require_temp_scope(existing);
+			check_temp_shadow(db, temp->relname);
+		}
+	}
+
 	if (mys_is_mysql_session() && !IsAbortedTransactionBlockState())
 	{
 		if (server_read_only_utility(pstmt->utilityStmt, context))
@@ -3202,6 +3502,17 @@ mys_ProcessUtility(PlannedStmt *pstmt, const char *queryString,
 		generators = statement_generators(pstmt->utilityStmt);
 	}
 	process_utility(pstmt, queryString, readOnlyTree, context, params, queryEnv, dest, qc);
+	if (temp && !existed)
+	{
+		ObjectAddress object;
+		const char *db = mys_selected_database();
+		CommandCounterIncrement();
+		ObjectAddressSet(object, RelationRelationId, temp_relation(temp->relname));
+		if (OidIsValid(object.objectId))
+			SetSecurityLabel(&object, "pg_mysql_temp_db", db ? db : "");
+		CommandCounterIncrement();
+	}
+
 	if (mys_is_mysql_session() && !IsAbortedTransactionBlockState() &&
 		IsA(pstmt->utilityStmt, CreateStmt) &&
 		((CreateStmt *) pstmt->utilityStmt)->relation->relpersistence == RELPERSISTENCE_TEMP)
@@ -3229,6 +3540,7 @@ mys_ProcessUtility(PlannedStmt *pstmt, const char *queryString,
 void
 mysql_utility_init(void)
 {
+	RegisterXactCallback(table_lock_xact_callback, NULL);
 	mys_fk_init();
 	mys_current_read_init();
 	prev_ProcessUtility = ProcessUtility_hook;

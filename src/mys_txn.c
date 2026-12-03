@@ -218,6 +218,16 @@ mys_txn_classify(Node *stmt, MysStmtInfo *info)
 						info->txn_kind = MYS_TXN_NEUTRAL;
 						break;
 					}
+					if (strcmp(tag, "pg_mysql_lock_tables") == 0)
+					{
+						info->txn_kind = MYS_TXN_LOCK_TABLES;
+						break;
+					}
+					if (strcmp(tag, "pg_mysql_unlock_tables") == 0)
+					{
+						info->txn_kind = MYS_TXN_UNLOCK_TABLES;
+						break;
+					}
 					if (strcmp(tag, "pg_mysql_alter_db") == 0)
 					{
 						info->txn_kind = MYS_TXN_IMPLICIT_COMMIT;
@@ -325,6 +335,7 @@ mys_txn_apply(List *stmts, List **infos)
 	bool		in_block = IsTransactionBlock();
 	bool		autocommit = (autoCommit != 0);
 	bool		autocommit_unknown = false;
+	bool		tables_locked = mys_has_table_locks();
 	int			ngroups = 0;
 	int			group = 0;
 	int			n = list_length(stmts);
@@ -364,6 +375,21 @@ mys_txn_apply(List *stmts, List **infos)
 									  (first->set_autocommit < 0 ||
 									   (first->set_autocommit == 1 && (autocommit_unknown || !autocommit))));
 		bool		wrap;
+
+		/* Account for earlier statements in this packet as well as earlier
+		 * commands. UNLOCK commits only when LOCK TABLES established locks. */
+		if (kind == MYS_TXN_LOCK_TABLES)
+		{
+			tables_locked = true;
+			kind = MYS_TXN_IMPLICIT_COMMIT;
+		}
+		else if (kind == MYS_TXN_UNLOCK_TABLES)
+		{
+			kind = tables_locked ? MYS_TXN_IMPLICIT_COMMIT : MYS_TXN_NEUTRAL;
+			tables_locked = false;
+		}
+		else if (kind == MYS_TXN_BEGIN)
+			tables_locked = false;
 
 		/* implicit commit before */
 		if (autocommit_unknown &&

@@ -48,6 +48,7 @@
 PG_MODULE_MAGIC_EXT(.name = "pg_mysql", .version = "1.0");
 
 bool		halo_mysql_listener_on = true;
+int			mys_server_id = 1;
 int			halo_mysql_port = 3306;
 int			halo_mysql_max_allowed_packet = 64 * 1024 * 1024;
 char	   *halo_mysql_listen_addresses = NULL;
@@ -239,6 +240,10 @@ _PG_init(void)
 							 PGC_POSTMASTER, 0,
 							 NULL, NULL, NULL);
 
+	DefineCustomIntVariable("mysql.server_id",
+							"Node byte used by MySQL UUID_SHORT().",
+							NULL, &mys_server_id, 1, 0, 255, PGC_POSTMASTER, 0,
+							NULL, NULL, NULL);
 	DefineCustomIntVariable("mysql.port",
 							"Sets the MySQL TCP port the server listens on.",
 							"0 disables the listener.",

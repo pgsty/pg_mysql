@@ -5,6 +5,9 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 SECTIONS=${SECTIONS:-"auth stmt txn sem"}
+if [[ "$SECTIONS" == dump-fidelity ]]; then
+ exec python3 -B dump_fidelity.py
+fi
 PGBIN=${PGBIN:-/usr/local/pgsql/bin}
 export MYSQL_PORT=${MYSQL_PORT:-3306}
 LOG_DIR=${LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/pg_mysql-tests.XXXXXX")}

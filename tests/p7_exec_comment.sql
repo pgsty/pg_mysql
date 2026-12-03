@@ -15,7 +15,7 @@ create table xe_t (id int primary key, v decimal(8,2)) /*!40100 DEFAULT CHARSET=
 insert into xe_t values (1, 1.5), (2, 2.5);
 /*!40000 ALTER TABLE `xe_t` ENABLE KEYS */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
-/*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
+/*!50013 DEFINER=`dbuser_mysql`@`%` SQL SECURITY DEFINER */
 /*!50001 VIEW `xe_v` AS select sum(`xe_t`.`v`) AS `total` from `xe_t` */;
 select * from xe_v;
 drop view xe_v;

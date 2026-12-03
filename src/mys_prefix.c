@@ -66,13 +66,11 @@
 #include "mys_prefix.h"
 #include "mys_general_ci_weights.h"
 
-#if defined(MYS_PREFIX_STANDALONE) && !defined(PG_LOCALE_CREATE_HOOK)
-/* The PG18 standalone fixture has no extension catalog entry. */
+#ifdef MYS_PREFIX_STANDALONE
+/* The standalone AM fixture creates its collations outside an extension. */
 extern int mys_test_collation_kind(Oid collid);
 #define get_mysql_collation_kind mys_test_collation_kind
-#endif
 
-#ifdef MYS_PREFIX_STANDALONE
 PG_MODULE_MAGIC;
 void _PG_init(void);
 void _PG_init(void) { mys_prefix_init(); }

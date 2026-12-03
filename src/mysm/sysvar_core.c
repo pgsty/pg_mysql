@@ -207,6 +207,11 @@ lookup_global_system_var(const char *varName, SystemVar *out_copy)
 static bool
 getVersionVariable(const char *varName, char **varValue)
 {
+	if (pg_strcasecmp(varName, "server_id") == 0)
+	{
+		*varValue = psprintf("%d", mys_server_id);
+		return true;
+	}
 	if (pg_strcasecmp(varName, "version_comment") == 0)
 	{
 		*varValue = pstrdup("OpenHalo " OPENHALO_VERSION " (PostgreSQL " PG_VERSION ")");
@@ -702,7 +707,8 @@ prepare_system_var(MysSetBatch *batch, const char *rawVarName,
 				 errmsg("MySQL GTID replication is unavailable; transactions have no MySQL GTID")));
 	}
 	if (strcmp(varName, "gtid_executed") == 0 || strcmp(varName, "gtid_purged") == 0 ||
-		strcmp(varName, "version") == 0 || strcmp(varName, "version_comment") == 0)
+		strcmp(varName, "version") == 0 || strcmp(varName, "version_comment") == 0 ||
+		strcmp(varName, "server_id") == 0)
 		ereport(ERROR,
 				(errcode(ERRCODE_CANT_CHANGE_RUNTIME_PARAM),
 				 errmsg("Variable '%s' is read only", varName)));

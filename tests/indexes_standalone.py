@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
-"""Build and test the prefix AM in a disposable PG18 cluster.
+"""Build and test the prefix AM in a disposable PostgreSQL cluster.
 
 PG_CONFIG selects PostgreSQL; BUILD_DIR retains all artifacts under that
 directory. Otherwise mktemp is used and removed on exit. Never installs a
-library or accesses an existing server. Requires cc, Python 3 and PG18+ICU.
+library or accesses an existing server. Requires cc, Python 3 and a compatible ICU-enabled SDK.
 """
 import getpass
 import os
@@ -66,13 +66,17 @@ try:
         return result
     assert observed() == 'case_insensitive,case_sensitive,no,no'
     sql = (root / 'tests/indexes_types_fixture.sql').read_text()
-    sql += (root / 'sql/aux_mysql_fix_indexes.sql').read_text()
-    sql += "\nCREATE FUNCTION mysql.prefix_test_ddl(text) RETURNS void AS '$libdir/aux_mysql', 'mys_prefix_test_ddl' LANGUAGE C STRICT;\n"
-    sql += "\nCREATE FUNCTION mysql.prefix_test_text(bytea) RETURNS text AS '$libdir/aux_mysql', 'mys_prefix_test_text' LANGUAGE C STRICT IMMUTABLE;\n"
-    sql = sql.replace('$libdir/aux_mysql', str(module).replace("'", "''"))
+    sql += (root / 'sql/baseline/55-index.sql').read_text()
+    sql += """
+CREATE FUNCTION mysql.index_key_parts(oid, OUT seq int4, OUT column_name text, OUT sub_part int4)
+RETURNS SETOF record AS '$libdir/pg_mysql', 'mys_index_key_parts19' LANGUAGE C STABLE STRICT;
+"""
+    sql += "\nCREATE FUNCTION mysql.prefix_test_ddl(text) RETURNS void AS '$libdir/pg_mysql', 'mys_prefix_test_ddl' LANGUAGE C STRICT;\n"
+    sql += "\nCREATE FUNCTION mysql.prefix_test_text(bytea) RETURNS text AS '$libdir/pg_mysql', 'mys_prefix_test_text' LANGUAGE C STRICT IMMUTABLE;\n"
+    sql = sql.replace('$libdir/pg_mysql', str(module).replace("'", "''"))
     install = build / 'install.sql'
     install.write_text(sql)
-    run(psql + ['-f', install], stdout=subprocess.DEVNULL)
+    run(psql + ['--single-transaction', '-f', install], stdout=subprocess.DEVNULL)
     assert observed() == 'utf8mb4_general_ci,utf8mb4_bin,yes,yes'
     fresh = subprocess.check_output([str(a) for a in psql + ['-Atq', '-c',
         "SELECT mysql.prefix_test_available('text'::regtype)"]], text=True).strip()
@@ -89,7 +93,7 @@ try:
     # A second database deliberately gives extension types different OIDs.
     run(psql + ['-c', 'CREATE DATABASE review_fix_restore TEMPLATE template0'], stdout=subprocess.DEVNULL)
     run(psql + ['-d', 'review_fix_restore', '-c', 'CREATE SCHEMA mysql'], stdout=subprocess.DEVNULL)
-    run(psql + ['-d', 'review_fix_restore', '-f', install], stdout=subprocess.DEVNULL)
+    run(psql + ['-d', 'review_fix_restore', '--single-transaction', '-f', install], stdout=subprocess.DEVNULL)
     env = os.environ.copy()
     env['PREFIX_TEST_DSN'] = f'host=127.0.0.1 port={port} user={getpass.getuser()} dbname=postgres'
     env['LIBPQ'] = str(Path(config('libdir')) / ('libpq.dylib' if platform.system() == 'Darwin' else 'libpq.so'))

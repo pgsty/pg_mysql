@@ -670,8 +670,7 @@ make_identity_column(ColumnDef *col, Constraint *c)
 			check->initially_valid = true;
 			check->raw_expr = (Node *) test;
 			check->location = -1;
-			check->conname = psprintf(MYS_DOMAIN_GUARD_PREFIX "%08x",
-						hash_bytes((const unsigned char *) col->colname, strlen(col->colname)));
+			check->conname = mys_guard_name(col->colname);
 			col->typeName = makeTypeNameFromOid(base, -1);
 			return check;
 		}
@@ -2378,6 +2377,20 @@ cte_name_in_list(List *ctes, const char *name)
 	return false;
 }
 
+static bool
+route_qualified_temp(Node *node, void *context)
+{
+	if (node == NULL || nodeTag(node) >= T_MysNodeBase)
+		return false;
+	check_stack_depth();
+	if (IsA(node, RangeVar))
+	{
+		mys_route_qualified_temp((RangeVar *) node);
+		return false;
+	}
+	return raw_expression_tree_walker(node, route_qualified_temp, context);
+}
+
 static void
 check_dml_rv_db_selected(RangeVar *rv, List *ctes)
 {
@@ -2591,6 +2604,14 @@ mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string, List **infos)
 			result = lappend(result, rs);
 			*infos = lappend(*infos, info);
 			continue;
+		}
+		if (IsA(rs->stmt, SelectStmt) || IsA(rs->stmt, InsertStmt) ||
+			IsA(rs->stmt, UpdateStmt) || IsA(rs->stmt, DeleteStmt))
+		{
+			Oid temp_nsp, toast;
+			GetTempNamespaceState(&temp_nsp, &toast);
+			if (OidIsValid(temp_nsp))
+				route_qualified_temp(rs->stmt, NULL);
 		}
 		rs->stmt = mys_rewrite_show_create(rs->stmt);
 

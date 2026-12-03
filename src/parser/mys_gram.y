@@ -517,7 +517,9 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %type <typnam>	func_return func_type
 
 %type <boolean>  opt_trusted opt_restart_seqs
-%type <ival>	 OptTemp
+%type <list>     LockTables
+%type <defelt>   LockTable
+%type <ival>	 OptTemp LockType
 %type <ival>	 OptNoLog
 %type <oncommit> OnCommitOption
 
@@ -650,6 +652,7 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %type <str>		OptTableSpace OptConsTableSpace
 %type <rolespec> OptTableSpaceOwner
 %type <ival>	opt_check_option
+%type <str>	opt_definer user
 
 %type <str>		opt_provider security_label
 
@@ -3626,83 +3629,33 @@ Lock_Tables:
             | TABLES
         ;
 
-LockTable:
-            qualified_name LockType
+LockTable:  qualified_name LockType
+                { $$ = makeDefElem($2 == ShareLock ? "read" : "write", (Node *) $1, @1); }
         ;
 
-LockTables:
-            LockTable
-            | LockTables ',' LockTable
+LockTables: LockTable                       { $$ = list_make1($1); }
+            | LockTables ',' LockTable      { $$ = lappend($1, $3); }
         ;
 
 LockUnLockStmt:
             LOCK_P Lock_Tables LockTables
                 {
-                    MysVariableSetStmt *rt;
-                    SelectStmt *result;
-                    ResTarget *target;
-                    Node *funcCall;
-                    List *funcName;
-                    List *argList;
-
-                    rt = makeNode(MysVariableSetStmt);
-                    result = makeNode(SelectStmt);
-                    target = makeNode(ResTarget);
-                    target->name = NULL;
-                    target->indirection = NIL;
-                    funcName = list_make2(makeString(pstrdup("mysql")),
-                                          makeString(pstrdup("set_system_session_variable")));
-                    argList = list_make2(makeStringConst(pstrdup("halo_mysql_dummy_stmt_return_ok"), -1),
-                                         makeStringConst(pstrdup("1"), -1));
-                    funcCall = (Node *) makeFuncCall(funcName,
-                                                     argList,
-                                                     COERCE_EXPLICIT_CALL,
-                                                     @1);
-                    target->val = funcCall;
-                    target->location = -1;
-                    result->targetList = lappend(result->targetList,
-                                                 ((Node *) target));
-                    rt->varSetStmt = (Node *)result;
-
-                    $$ = (Node *) rt;
+                    DoStmt *d = makeNode(DoStmt);
+                    d->args = list_make1(makeDefElem("pg_mysql_lock_tables", (Node *) $3, @1));
+                    $$ = (Node *) d;
                 }
             | UNLOCK TABLES
                 {
-                    MysVariableSetStmt *rt;
-                    SelectStmt *result;
-                    ResTarget *target;
-                    Node *funcCall;
-                    List *funcName;
-                    List *argList;
-
-                    rt = makeNode(MysVariableSetStmt);
-                    result = makeNode(SelectStmt);
-                    target = makeNode(ResTarget);
-                    target->name = NULL;
-                    target->indirection = NIL;
-                    funcName = list_make2(makeString(pstrdup("mysql")),
-                                          makeString(pstrdup("set_system_session_variable")));
-                    argList = list_make2(makeStringConst(pstrdup("halo_mysql_dummy_stmt_return_ok"), -1),
-                                         makeStringConst(pstrdup("0"), -1));
-                    funcCall = (Node *) makeFuncCall(funcName,
-                                                     argList,
-                                                     COERCE_EXPLICIT_CALL,
-                                                     @1);
-                    target->val = funcCall;
-                    target->location = -1;
-                    result->targetList = lappend(result->targetList,
-                                                 ((Node *) target));
-                    rt->varSetStmt = (Node *)result;
-
-                    $$ = (Node *) rt;
+                    DoStmt *d = makeNode(DoStmt);
+                    d->args = list_make1(makeDefElem("pg_mysql_unlock_tables", NULL, @1));
+                    $$ = (Node *) d;
                 }
-		;
+        ;
 
-LockType:
-            READ 
-            | READ LOCAL
-            | WRITE
-            | LOW_PRIORITY WRITE
+LockType:   READ                { $$ = ShareLock; }
+            | READ LOCAL        { $$ = ShareLock; }
+            | WRITE             { $$ = AccessExclusiveLock; }
+            | LOW_PRIORITY WRITE { $$ = AccessExclusiveLock; }
         ;
 
 ConstraintsSetStmt:
@@ -9071,15 +9024,17 @@ DropStmt:	DROP object_type_any_name IF_P EXISTS any_name_list opt_drop_behavior
 					n->concurrent = false;
 					$$ = (Node *)n;
 				}
-            | DROP TEMPORARY object_type_any_name IF_P EXISTS any_name_list opt_drop_behavior
+            | DROP TEMPORARY TABLE IF_P EXISTS any_name_list opt_drop_behavior
 				{
 					DropStmt *n = makeNode(DropStmt);
-					n->removeType = $3;
+					DoStmt *d = makeNode(DoStmt);
+					n->removeType = OBJECT_TABLE;
 					n->missing_ok = true;
 					n->objects = $6;
 					n->behavior = $7;
 					n->concurrent = false;
-					$$ = (Node *)n;
+					d->args = list_make1(makeDefElem("pg_mysql_drop_temp", (Node *) n, @1));
+					$$ = (Node *) d;
 				}
 			| DROP object_type_any_name any_name_list opt_drop_behavior on_table index_algorithm_opt
 				{
@@ -9096,20 +9051,17 @@ DropStmt:	DROP object_type_any_name IF_P EXISTS any_name_list opt_drop_behavior
 						$$ = (Node *)n;
 					}
 				}
-			| DROP TEMPORARY object_type_any_name any_name_list opt_drop_behavior on_table index_algorithm_opt
+            | DROP TEMPORARY TABLE any_name_list opt_drop_behavior
 				{
-					if ($6 != NULL)
-						$$ = makeMysqlDropIndex($3, $4, $6, @3, yyscanner);
-					else
-					{
-						DropStmt *n = makeNode(DropStmt);
-						n->removeType = $3;
-						n->missing_ok = false;
-						n->objects = $4;
-						n->behavior = $5;
-						n->concurrent = false;
-						$$ = (Node *)n;
-					}
+					DropStmt *n = makeNode(DropStmt);
+					DoStmt *d = makeNode(DoStmt);
+					n->removeType = OBJECT_TABLE;
+					n->missing_ok = false;
+					n->objects = $4;
+					n->behavior = $5;
+					n->concurrent = false;
+					d->args = list_make1(makeDefElem("pg_mysql_drop_temp", (Node *) n, @1));
+					$$ = (Node *) d;
 				}
 			| DROP drop_type_name IF_P EXISTS name_list opt_drop_behavior
 				{
@@ -9128,23 +9080,6 @@ DropStmt:	DROP object_type_any_name IF_P EXISTS any_name_list opt_drop_behavior
 					n->concurrent = false;
 					$$ = (Node *)n;
 				}
-			| DROP TEMPORARY drop_type_name IF_P EXISTS name_list opt_drop_behavior
-				{
-					DropStmt *n = makeNode(DropStmt);
-					n->removeType = $3;
-					n->missing_ok = true;
-					n->objects = $6;
-                    if ($3 == OBJECT_SCHEMA)
-                    {
-                        n->behavior = DROP_CASCADE;
-                    }
-                    else
-                    {
-                        n->behavior = $7;
-                    }
-					n->concurrent = false;
-					$$ = (Node *)n;
-				}
 			| DROP drop_type_name name_list opt_drop_behavior
 				{
 					DropStmt *n = makeNode(DropStmt);
@@ -9158,23 +9093,6 @@ DropStmt:	DROP object_type_any_name IF_P EXISTS any_name_list opt_drop_behavior
                     else
                     {
                         n->behavior = $4;
-                    }
-					n->concurrent = false;
-					$$ = (Node *)n;
-				}
-			| DROP TEMPORARY drop_type_name name_list opt_drop_behavior
-				{
-					DropStmt *n = makeNode(DropStmt);
-					n->removeType = $3;
-					n->missing_ok = false;
-					n->objects = $4;
-                    if ($3 == OBJECT_SCHEMA)
-                    {
-                        n->behavior = DROP_CASCADE;
-                    }
-                    else
-                    {
-                        n->behavior = $5;
                     }
 					n->concurrent = false;
 					$$ = (Node *)n;
@@ -10605,13 +10523,13 @@ opt_or_replace:
 		;
 
 opt_definer:
-            /* empty */
-            | DEFINER '=' user
+            /* empty */            { $$ = NULL; }
+            | DEFINER '=' user     { $$ = $3; }
         ;
 
 user:
-            RoleId
-            | RoleId '@' RoleId
+            RoleId                 { $$ = $1; }
+            | RoleId '@' RoleId    { $$ = $1; }
         ;
 
 func_args:	'(' func_args_list ')'					{ $$ = $2; }
@@ -13282,6 +13200,9 @@ ViewStmt:
 					n->query = $11;
 					n->replace = $2;
 					n->options = $9;
+					if ($4)
+						n->options = lcons(makeDefElem("pg_mysql_view_definer",
+													  (Node *) makeString($4), @4), n->options);
 					if ($5)
 						n->options = lappend(n->options,
 											 makeDefElem("security_invoker",
@@ -13299,6 +13220,9 @@ ViewStmt:
 					n->query = $10;
 					n->replace = $2;
 					n->options = $8;
+					if ($3)
+						n->options = lcons(makeDefElem("pg_mysql_view_definer",
+													  (Node *) makeString($3), @3), n->options);
 					if ($4)
 						n->options = lappend(n->options,
 											 makeDefElem("security_invoker",

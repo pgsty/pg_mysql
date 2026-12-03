@@ -11,6 +11,7 @@
  */
 
 #include "postgres.h"
+#include "halo_mysql.h"
 #include "mysm_compat.h"
 
 #include <time.h>
@@ -26,14 +27,11 @@ typedef struct UuidShortSharedState
 } UuidShortSharedState;
 
 static UuidShortSharedState *uuid_short_shmem = NULL;
-static uint64 local_uuid_short_fallback = 0;
 
 static uint64
 compute_initial_uuid_short(uint64 startup_secs)
 {
-	const uint64 server_id = 1ULL;
-
-	return ((server_id & 0xFFULL) << 56) |
+	return (((uint64) mys_server_id) << 56) |
 		((startup_secs & 0xFFFFFFFFULL) << 24);
 }
 
@@ -55,27 +53,16 @@ UuidShortShmemInit(void)
 
 	if (!found)
 	{
-		uint64		startup_secs = (PgStartTime > 0) ?
-			(uint64) timestamptz_to_time_t(PgStartTime) :
-			(uint64) time(NULL);
-
 		pg_atomic_init_u64(&uuid_short_shmem->counter,
-						   compute_initial_uuid_short(startup_secs));
+						   compute_initial_uuid_short((uint64) time(NULL)));
 	}
 }
 
 unsigned long long
 getUuidShort(void)
 {
-	if (uuid_short_shmem != NULL)
-		return (unsigned long long) (pg_atomic_fetch_add_u64(&uuid_short_shmem->counter, 1) + 1);
-
-	if (local_uuid_short_fallback == 0)
-	{
-		uint64		startup_secs = (MyStartTime > 0) ?
-			(uint64) MyStartTime : (uint64) time(NULL);
-
-		local_uuid_short_fallback = compute_initial_uuid_short(startup_secs);
-	}
-	return (unsigned long long) (++local_uuid_short_fallback);
+	if (!uuid_short_shmem)
+		ereport(ERROR, (errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+						errmsg("UUID_SHORT() requires pg_mysql in shared_preload_libraries")));
+	return (unsigned long long) (pg_atomic_fetch_add_u64(&uuid_short_shmem->counter, 1) + 1);
 }
