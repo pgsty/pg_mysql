@@ -29,8 +29,11 @@ RETURNS pg_catalog.text
 AS '$libdir/pg_mysql', 'mys_decimal_column_type'
 LANGUAGE C STABLE STRICT PARALLEL RESTRICTED;
 
-CREATE FUNCTION mysql.column_type(oid, integer) RETURNS text
-LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
+-- Bind the formatter's names at installation so catalog scans can inline it.
+SET LOCAL search_path = pg_catalog;
+CREATE FUNCTION mysql.column_type_row(oid, integer) RETURNS TABLE(type_name text)
+LANGUAGE sql STABLE ROWS 1
+BEGIN ATOMIC
     SELECT
     case
         when ty.typname='tinyint' then 'tinyint'
@@ -76,7 +79,13 @@ LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
         when ty.typname='year_' then 'year'
         else ty.typname
     end
-    FROM pg_catalog.pg_type ty WHERE ty.oid = $1
+    FROM pg_catalog.pg_type ty WHERE ty.oid = $1;
+END;
+SET LOCAL search_path = mysql, pg_catalog, public;
+
+CREATE FUNCTION mysql.column_type(oid, integer) RETURNS text
+LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
+    SELECT type_name FROM mysql.column_type_row($1, $2)
 $$;
 
 -- the MySQL key parts of an index, in order: a column, or a prefix col(n)

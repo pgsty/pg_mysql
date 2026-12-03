@@ -317,7 +317,13 @@ SELECT
 FROM pg_catalog.pg_attribute att
 JOIN pg_catalog.pg_class cl ON cl.oid = att.attrelid
 JOIN pg_catalog.pg_namespace ns ON ns.oid = cl.relnamespace
-CROSS JOIN LATERAL (SELECT mysql.column_type(case when att.attidentity <> '' then coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid) else att.atttypid end, att.atttypmod) AS type_name OFFSET 0) ct
+-- Both type fields share this result, including one precision warning per column.
+CROSS JOIN LATERAL (
+    SELECT (SELECT type_name FROM mysql.column_type_row(
+        CASE WHEN att.attidentity <> '' THEN coalesce(mysql.column_domain(att.attrelid, att.attnum), att.atttypid)
+             ELSE att.atttypid END, att.atttypmod)) AS type_name
+    OFFSET 0
+) ct
 WHERE 16384 <= att.attrelid and att.attname != 'tableoid' and att.attname != 'cmax' and
       att.attname != 'xmax' and att.attname != 'cmin' and att.attname != 'xmin' and
       att.attname != 'ctid' and att.attname not like '%pg.dropped.%'
