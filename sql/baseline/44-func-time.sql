@@ -173,42 +173,14 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mysql.now() RETURNS timestamp LANGUAGE sql VOLATILE AS $$
-    SELECT pg_catalog.now()::timestamp(0)
+-- MySQL truncates the statement clock to the requested precision; PG casts round it.
+CREATE OR REPLACE FUNCTION mysql._statement_timestamp(pg_catalog.int4) RETURNS pg_catalog.timestamptz
+    LANGUAGE C STABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mysStatementTimestamp';
+CREATE OR REPLACE FUNCTION mysql.now() RETURNS timestamp LANGUAGE sql STABLE AS $$
+    SELECT mysql._statement_timestamp(0)::timestamp(0)
 $$;
-
----------------------------------------------------------------------
--- The grammar maps timestamp to timestamp(0). Function arguments and return
--- types ignore this precision. Declare local variables as timestamp(6)
--- to retain microseconds.
-CREATE OR REPLACE FUNCTION mysql.now(IN prec int) RETURNS timestamp LANGUAGE plpgsql AS $$
-DECLARE
-    tmp timestamp(6);
-    ret timestamp(6);
-BEGIN
-    tmp = (SELECT pg_catalog.now());
-    IF prec = 0 THEN
-        ret = tmp::timestamp(0);
-    ELSIF prec = 1 THEN
-        ret = tmp::timestamp(1);
-    ELSIF prec = 2 THEN
-        ret = tmp::timestamp(2);
-    ELSIF prec = 3 THEN
-        ret = tmp::timestamp(3);
-    ELSIF prec = 4 THEN
-        ret = tmp::timestamp(4);
-    ELSIF prec = 5 THEN
-        ret = tmp::timestamp(5);
-    ELSIF prec = 6 THEN
-        ret = tmp::timestamp(6);
-    ELSIF prec < 0 THEN
-        RAISE EXCEPTION 'You have an error in your SQL syntax;';
-    ELSE
-        RAISE EXCEPTION 'Too-big precision % specified for ''now''. Maximum is 6.', prec;
-    END IF;
-
-    RETURN ret;
-END
+CREATE OR REPLACE FUNCTION mysql.now(IN prec int) RETURNS timestamp LANGUAGE sql STABLE AS $$
+    SELECT mysql._statement_timestamp($1)::timestamp(6)
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.sysdate() RETURNS timestamp LANGUAGE sql VOLATILE AS $$
@@ -245,15 +217,15 @@ BEGIN
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mysql.curdate() RETURNS date LANGUAGE sql VOLATILE AS $$
-    SELECT CURRENT_DATE
+CREATE OR REPLACE FUNCTION mysql.curdate() RETURNS date LANGUAGE sql STABLE AS $$
+    SELECT pg_catalog.statement_timestamp()::date
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.curdate_add(integer) RETURNS integer LANGUAGE plpgsql AS $$
 DECLARE
     tmp text;
 BEGIN
-    tmp = (SELECT CURRENT_DATE);
+    tmp = (SELECT pg_catalog.statement_timestamp()::date);
     tmp = pg_catalog.replace(tmp, '-', '');
     tmp = pg_catalog.replace(tmp, '-', '');
     RETURN (tmp::integer + $1);
@@ -266,15 +238,15 @@ CREATE OR REPLACE FUNCTION mysql.curdate_sub(integer) RETURNS integer LANGUAGE p
 DECLARE
     tmp text;
 BEGIN
-    tmp = (SELECT CURRENT_DATE);
+    tmp = (SELECT pg_catalog.statement_timestamp()::date);
     tmp = pg_catalog.replace(tmp, '-', '');
     tmp = pg_catalog.replace(tmp, '-', '');
     RETURN (tmp::integer - $1);
 END
 $$;
 
-CREATE OR REPLACE FUNCTION mysql.curtime() RETURNS time LANGUAGE sql VOLATILE AS $$
-   SELECT CURRENT_TIME(0);
+CREATE OR REPLACE FUNCTION mysql.curtime() RETURNS time LANGUAGE sql STABLE AS $$
+   SELECT mysql._statement_timestamp(0)::time(0);
 $$;
 
 CREATE OR REPLACE FUNCTION mysql._date_padding(text)
@@ -321,8 +293,8 @@ $$;
 -- END
 -- $$;
 
-CREATE OR REPLACE FUNCTION mysql.unix_timestamp() RETURNS bigint LANGUAGE sql VOLATILE AS $$
-    SELECT (EXTRACT(EPOCH FROM LOCALTIMESTAMP::timestamptz AT TIME ZONE 'UTC'))::bigint
+CREATE OR REPLACE FUNCTION mysql.unix_timestamp() RETURNS bigint LANGUAGE sql STABLE AS $$
+    SELECT (pg_catalog.floor(EXTRACT(EPOCH FROM pg_catalog.statement_timestamp())))::bigint
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.unix_timestamp(timestamp)
@@ -827,7 +799,8 @@ CREATE OR REPLACE FUNCTION mysql._calc_week(qdate date, behavior integer)
       END IF;
     END IF;
 
-    RETURN ARRAY[days / 7 + 1, qyear];
+    -- integer division: the mysql schema's / yields a decimal
+    RETURN ARRAY[(days OPERATOR(pg_catalog./) 7) OPERATOR(pg_catalog.+) 1, qyear];
   END;
 $$;
 
@@ -996,18 +969,16 @@ $$;
 
 CREATE OR REPLACE FUNCTION mysql.microsecond(time)
     RETURNS integer LANGUAGE sql IMMUTABLE STRICT AS $$
-    SELECT EXTRACT(microsecond FROM $1)::integer
+    SELECT pg_catalog.mod(EXTRACT(microsecond FROM $1)::integer, 1000000)
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.microsecond(timestamp)
     RETURNS integer LANGUAGE sql IMMUTABLE STRICT AS $$
-    SELECT EXTRACT(microsecond FROM $1)::integer
+    SELECT pg_catalog.mod(EXTRACT(microsecond FROM $1)::integer, 1000000)
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.microsecond(text)
-    RETURNS integer LANGUAGE sql IMMUTABLE STRICT AS $$
-    SELECT EXTRACT(microsecond FROM $1::time(6))::integer;
-$$;
+    RETURNS integer LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mysMicrosecondText';
 
 CREATE OR REPLACE FUNCTION mysql.quarter(date) RETURNS integer LANGUAGE sql IMMUTABLE STRICT AS $$
     SELECT (EXTRACT(quarter FROM $1))::integer
@@ -1593,104 +1564,23 @@ END
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.utc_date() RETURNS date LANGUAGE sql STABLE AS $$
-    SELECT (CURRENT_TIMESTAMP::pg_catalog.timestamptz AT TIME ZONE 'UTC')::date
+    SELECT (pg_catalog.statement_timestamp() AT TIME ZONE 'UTC')::date
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.utc_time() RETURNS time LANGUAGE sql STABLE AS $$
-    SELECT (CURRENT_TIMESTAMP::pg_catalog.timestamptz AT TIME ZONE 'UTC')::time(0)
+    SELECT (mysql._statement_timestamp(0) AT TIME ZONE 'UTC')::time(0)
 $$;
-
-CREATE OR REPLACE FUNCTION mysql.utc_time(IN prec int) RETURNS time LANGUAGE plpgsql STABLE AS $$
-DECLARE
-    tmp time(6);
-    ret time(6);
-BEGIN
-    tmp = (SELECT (CURRENT_TIMESTAMP(6)::pg_catalog.timestamptz AT TIME ZONE 'UTC')::time(6));
-    IF prec = 0 THEN
-        ret = tmp::time(0);
-    ELSIF prec = 1 THEN
-        ret = tmp::time(1);
-    ELSIF prec = 2 THEN
-        ret = tmp::time(2);
-    ELSIF prec = 3 THEN
-        ret = tmp::time(3);
-    ELSIF prec = 4 THEN
-        ret = tmp::time(4);
-    ELSIF prec = 5 THEN
-        ret = tmp::time(5);
-    ELSIF prec = 6 THEN
-        ret = tmp::time(6);
-    ELSIF prec < 0 THEN
-        RAISE EXCEPTION 'You have an error in your SQL syntax;';
-    ELSE
-        RAISE EXCEPTION 'Too-big precision % specified for ''utc_time''. Maximum is 6.', prec;
-    END IF;
-
-    RETURN ret;
-END
+CREATE OR REPLACE FUNCTION mysql.utc_time(IN prec int) RETURNS time LANGUAGE sql STABLE AS $$
+    SELECT (mysql._statement_timestamp($1) AT TIME ZONE 'UTC')::time(6)
 $$;
-
 CREATE OR REPLACE FUNCTION mysql.utc_timestamp() RETURNS timestamp LANGUAGE sql STABLE AS $$
-    SELECT (CURRENT_TIMESTAMP::pg_catalog.timestamptz AT TIME ZONE 'UTC')::timestamp(0)
+    SELECT (mysql._statement_timestamp(0) AT TIME ZONE 'UTC')::timestamp(0)
 $$;
-
-CREATE OR REPLACE FUNCTION mysql.utc_timestamp(IN prec int)
-    RETURNS timestamp LANGUAGE plpgsql STABLE AS $$
-DECLARE
-    tmp timestamp(6);
-    ret timestamp(6);
-BEGIN
-    tmp = (SELECT (CURRENT_TIMESTAMP(6)::pg_catalog.timestamptz AT TIME ZONE 'UTC')::timestamp(6));
-    IF prec = 0 THEN
-        ret = tmp::timestamp(0);
-    ELSIF prec = 1 THEN
-        ret = tmp::timestamp(1);
-    ELSIF prec = 2 THEN
-        ret = tmp::timestamp(2);
-    ELSIF prec = 3 THEN
-        ret = tmp::timestamp(3);
-    ELSIF prec = 4 THEN
-        ret = tmp::timestamp(4);
-    ELSIF prec = 5 THEN
-        ret = tmp::timestamp(5);
-    ELSIF prec = 6 THEN
-        ret = tmp::timestamp(6);
-    ELSIF prec < 0 THEN
-        RAISE EXCEPTION 'You have an error in your SQL syntax;';
-    ELSE
-        RAISE EXCEPTION 'Too-big precision % specified for ''utc_timestamp''. Maximum is 6.', prec;
-    END IF;
-
-    RETURN ret;
-END
+CREATE OR REPLACE FUNCTION mysql.utc_timestamp(IN prec int) RETURNS timestamp LANGUAGE sql STABLE AS $$
+    SELECT (mysql._statement_timestamp($1) AT TIME ZONE 'UTC')::timestamp(6)
 $$;
-
-CREATE OR REPLACE FUNCTION mysql.curtime(IN prec int) RETURNS time LANGUAGE plpgsql STABLE AS $$
-DECLARE
-    ret time(6);
-BEGIN
-    IF prec = 0 THEN
-        ret = (SELECT CURRENT_TIME(0));
-    ELSIF prec = 1 THEN
-        ret = (SELECT CURRENT_TIME(1));
-    ELSIF prec = 2 THEN
-        ret = (SELECT CURRENT_TIME(2));
-    ELSIF prec = 3 THEN
-        ret = (SELECT CURRENT_TIME(3));
-    ELSIF prec = 4 THEN
-        ret = (SELECT CURRENT_TIME(4));
-    ELSIF prec = 5 THEN
-        ret = (SELECT CURRENT_TIME(5));
-    ELSIF prec = 6 THEN
-        ret = (SELECT CURRENT_TIME(6));
-    ELSIF prec < 0 THEN
-        RAISE EXCEPTION 'You have an error in your SQL syntax;';
-    ELSE
-        RAISE EXCEPTION 'Too-big precision % specified for ''curtime''. Maximum is 6.', prec;
-    END IF;
-
-    RETURN ret;
-END
+CREATE OR REPLACE FUNCTION mysql.curtime(IN prec int) RETURNS time LANGUAGE sql STABLE AS $$
+    SELECT mysql._statement_timestamp($1)::time(6)
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.to_days(pg_catalog.text)

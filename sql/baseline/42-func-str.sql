@@ -1147,3 +1147,124 @@ BEGIN
     RETURN ret;
 END;
 $$;
+
+-- SHA1/SHA, SHA2, TO_BASE64/FROM_BASE64, INET_ATON/INET_NTOA, OCT.
+-- Strings are hashed and encoded as their UTF-8 bytes.
+CREATE OR REPLACE FUNCTION mysql.sha1(pg_catalog.bytea) RETURNS pg_catalog.text
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mysSha1';
+CREATE OR REPLACE FUNCTION mysql.sha1(pg_catalog.text) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT mysql.sha1(pg_catalog.convert_to($1, 'UTF8'))
+$$;
+CREATE OR REPLACE FUNCTION mysql.sha(pg_catalog.bytea) RETURNS pg_catalog.text
+    LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mysSha1';
+CREATE OR REPLACE FUNCTION mysql.sha(pg_catalog.text) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT mysql.sha1(pg_catalog.convert_to($1, 'UTF8'))
+$$;
+
+-- Length 0 means 256; any other unsupported length yields NULL.
+CREATE OR REPLACE FUNCTION mysql.sha2(pg_catalog.bytea, pg_catalog.int4) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT pg_catalog.encode(CASE $2
+        WHEN 0 THEN pg_catalog.sha256($1)
+        WHEN 224 THEN pg_catalog.sha224($1)
+        WHEN 256 THEN pg_catalog.sha256($1)
+        WHEN 384 THEN pg_catalog.sha384($1)
+        WHEN 512 THEN pg_catalog.sha512($1)
+    END, 'hex')
+$$;
+CREATE OR REPLACE FUNCTION mysql.sha2(pg_catalog.text, pg_catalog.int4) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT mysql.sha2(pg_catalog.convert_to($1, 'UTF8'), $2)
+$$;
+
+-- Exact numeric arguments are formatted as decimal text before hashing.
+CREATE OR REPLACE FUNCTION mysql.sha1(pg_catalog.numeric) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.sha1($1::pg_catalog.text) $$;
+CREATE OR REPLACE FUNCTION mysql.sha(pg_catalog.numeric) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.sha1($1::pg_catalog.text) $$;
+CREATE OR REPLACE FUNCTION mysql.sha2(pg_catalog.numeric, pg_catalog.int4) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.sha2($1::pg_catalog.text, $2) $$;
+
+-- MySQL inserts a newline between 76-character lines, never after the last line.
+CREATE OR REPLACE FUNCTION mysql.to_base64(pg_catalog.bytea) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT pg_catalog.rtrim(pg_catalog.encode($1, 'base64'), pg_catalog.chr(10))
+$$;
+CREATE OR REPLACE FUNCTION mysql.to_base64(pg_catalog.text) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT mysql.to_base64(pg_catalog.convert_to($1, 'UTF8'))
+$$;
+CREATE OR REPLACE FUNCTION mysql.to_base64(pg_catalog.numeric) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.to_base64($1::pg_catalog.text) $$;
+CREATE OR REPLACE FUNCTION mysql.from_base64(pg_catalog.text) RETURNS pg_catalog.bytea
+    LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog AS $$
+DECLARE
+    -- A padded quartet ends the whole input. PG decode also accepts more data.
+    data text := translate($1, E' \t\n\r\f' || chr(11), '');
+BEGIN
+    IF data COLLATE "C" !~ '^[A-Za-z0-9+/]*={0,2}$' THEN
+        RETURN NULL;
+    END IF;
+    RETURN decode(data, 'base64');
+EXCEPTION WHEN data_exception THEN
+    RETURN NULL;
+END
+$$;
+-- Escape encoding preserves Base64 ASCII; non-ASCII bytes produce a rejected backslash.
+CREATE OR REPLACE FUNCTION mysql.from_base64(pg_catalog.bytea) RETURNS pg_catalog.bytea
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.from_base64(pg_catalog.encode($1, 'escape')) $$;
+CREATE OR REPLACE FUNCTION mysql.from_base64(pg_catalog.numeric) RETURNS pg_catalog.bytea
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.from_base64($1::pg_catalog.text) $$;
+
+-- MySQL's parser, including its short forms: 127.1 is 127.0.0.1, 1.2.3 is 1.2.0.3.
+CREATE OR REPLACE FUNCTION mysql.inet_aton(pg_catalog.text) RETURNS pg_catalog.int8
+    LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog AS $$
+DECLARE
+    result int8 := 0;
+    part int8 := 0;
+    dots int := 0;
+    c text := '';
+BEGIN
+    FOR i IN 1 .. length($1) LOOP
+        c := substr($1, i, 1);
+        IF ascii(c) BETWEEN 48 AND 57 THEN
+            part := part * 10 + (ascii(c) - 48);
+            IF part > 255 THEN
+                RETURN NULL;
+            END IF;
+        ELSIF c = '.' THEN
+            dots := dots + 1;
+            IF dots > 3 THEN
+                RETURN NULL;
+            END IF;
+            result := result * 256 + part;
+            part := 0;
+        ELSE
+            RETURN NULL;
+        END IF;
+    END LOOP;
+    IF c = '' OR c = '.' THEN
+        RETURN NULL;
+    END IF;
+    IF dots = 1 THEN
+        result := result * 65536;
+    ELSIF dots = 2 THEN
+        result := result * 256;
+    END IF;
+    RETURN result * 256 + part;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION mysql.inet_ntoa(pg_catalog.int8) RETURNS pg_catalog.text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog AS $$
+    SELECT CASE WHEN $1 < 0 OR $1 > 4294967295 THEN NULL
+        ELSE concat_ws('.', ($1 >> 24) & 255, ($1 >> 16) & 255, ($1 >> 8) & 255, $1 & 255) END
+$$;
+
+-- OCT reads decimal digits into unsigned 64 bits, including for negative inputs.
+CREATE OR REPLACE FUNCTION mysql.oct(pg_catalog.text) RETURNS pg_catalog.text
+    LANGUAGE C STABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'mysOctText';
+CREATE OR REPLACE FUNCTION mysql.oct(pg_catalog.numeric) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT PARALLEL SAFE AS $$ SELECT mysql.oct($1::pg_catalog.text) $$;

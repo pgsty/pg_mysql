@@ -47,7 +47,7 @@
 
 --------------
 
-ERROR 1062 (23505) at line 46: duplicate key value violates unique constraint "tx_pkey"
+ERROR 1062 (23000) at line 46: duplicate key value violates unique constraint "tx_pkey"
 +-----------------+------------------------------+
 | multi-statement | group_concat(id ORDER BY id) |
 +-----------------+------------------------------+
@@ -57,7 +57,7 @@ ERROR 1062 (23505) at line 46: duplicate key value violates unique constraint "t
 INSERT INTO tx VALUES (1, 'duplicate')
 --------------
 
-ERROR 1062 (23505) at line 54: duplicate key value violates unique constraint "tx_pkey"
+ERROR 1062 (23000) at line 54: duplicate key value violates unique constraint "tx_pkey"
 +-------------------+------------------------------+
 | after error+begin | group_concat(id ORDER BY id) |
 +-------------------+------------------------------+
@@ -67,12 +67,12 @@ ERROR 1062 (23505) at line 54: duplicate key value violates unique constraint "t
 selec 1
 --------------
 
-ERROR 1064 (42601) at line 63: syntax error at or near "selec"
+ERROR 1064 (42000) at line 63: syntax error at or near "selec"
 --------------
 SELECT * FROM no_such_table
 --------------
 
-ERROR 1146 (42P01) at line 64: relation "no_such_table" does not exist
+ERROR 1146 (42S02) at line 64: relation "no_such_table" does not exist
 +--------------------+------------------------------+
 | after syntax error | group_concat(id ORDER BY id) |
 +--------------------+------------------------------+
@@ -87,7 +87,7 @@ ERROR 1146 (42P01) at line 64: relation "no_such_table" does not exist
 INSERT INTO tx VALUES (1, 'duplicate')
 --------------
 
-ERROR 1062 (23505) at line 79: duplicate key value violates unique constraint "tx_pkey"
+ERROR 1062 (23000) at line 79: duplicate key value violates unique constraint "tx_pkey"
 --------------
 COMMIT
 --------------

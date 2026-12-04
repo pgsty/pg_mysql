@@ -11,15 +11,80 @@
  */
 
 #include "postgres.h"
+
+#include <ctype.h>
 #include "mysm_compat.h"
 
+#include "access/xact.h"
 #include "common/int.h"
 #include "fmgr.h"
 #include "miscadmin.h"
 #include "utils/builtins.h"
 #include "utils/datetime.h"
+#include "utils/fmgrprotos.h"
 #include "utils/mysql/mys_date.h"
 #include "utils/timestamp.h"
+
+/* Fractional precision on a current-time function truncates the shared clock. */
+PG_FUNCTION_INFO_V1(mysStatementTimestamp);
+Datum
+mysStatementTimestamp(PG_FUNCTION_ARGS)
+{
+	static const int units[] = {1000000, 100000, 10000, 1000, 100, 10, 1};
+	int32		prec = PG_GETARG_INT32(0);
+	TimestampTz ts = GetCurrentStatementStartTimestamp();
+
+	if (prec < 0 || prec > 6)
+		ereport(ERROR,
+				(errcode(prec < 0 ? ERRCODE_SYNTAX_ERROR : MAKE_SQLSTATE('M','1','4','2','6')),
+				 errmsg("fractional seconds precision must be between 0 and 6")));
+	PG_RETURN_TIMESTAMPTZ(ts - ts % units[prec]);
+}
+
+PG_FUNCTION_INFO_V1(mysMicrosecondText);
+Datum
+mysMicrosecondText(PG_FUNCTION_ARGS)
+{
+	char	   *str = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	const char *p = str + strspn(str, " \t\n\r\f\v");
+	size_t		digits;
+	TimeADT		t;
+
+	if (*p == '-')
+		p++;
+	digits = strspn(p, "0123456789");
+	if (digits > 0 && (p[digits] == ':' || p[digits] == ' ') &&
+		p[strspn(p, "0123456789:. \t\n\r")] == '\0' && strchr(p, ':'))
+	{
+		struct pg_tm tm = {0};
+		fsec_t		fsec;
+		int			sign;
+
+		/* TIME is a signed duration. Its fractional component is unsigned. */
+		mys_pre_time_in_for_subtime(str, &tm, &fsec, &sign);
+		if (tm.tm_hour == MYS_MAX_TIME_HOUR && tm.tm_min == 59 && tm.tm_sec == 59)
+			fsec = 0;
+		PG_RETURN_INT32(fsec);
+	}
+	if (digits == 4 && p[digits] == '-' && !strchr(p, ':'))
+	{
+		/* A date alone denotes midnight. Validate the calendar date first. */
+		(void) DirectFunctionCall1(date_in, CStringGetDatum(str));
+		PG_RETURN_INT32(0);
+	}
+	/* PG time input accepts the moving token "now", including after a date.
+	 * An indexed MySQL expression must depend only on its input. */
+	for (const char *word = strpbrk(p, "Nn"); word; word = strpbrk(word + 1, "Nn"))
+		if (pg_strncasecmp(word, "now", 3) == 0 &&
+			(word == p || !isalpha((unsigned char) word[-1])) &&
+			!isalpha((unsigned char) word[3]))
+			ereport(ERROR, (errcode(ERRCODE_INVALID_DATETIME_FORMAT),
+							errmsg("expected a literal time or datetime")));
+	/* Other supported time-of-day spellings keep the original input rules. */
+	t = DatumGetTimeADT(DirectFunctionCall3(time_in, CStringGetDatum(str),
+											ObjectIdGetDatum(InvalidOid), Int32GetDatum(6)));
+	PG_RETURN_INT32(t % USECS_PER_SEC);
+}
 
 static void
 format_mysql_time_checked(int64 total_usec, char *buf, size_t bufsize)

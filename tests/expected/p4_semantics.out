@@ -47,7 +47,7 @@
 INSERT INTO ci VALUES (2, "ALICE", "x", "y")
 --------------
 
-ERROR 1062 (23505) at line 19: duplicate key value violates unique constraint "uk_name"
+ERROR 1062 (23000) at line 19: duplicate key value violates unique constraint "uk_name"
 +-------+----------+
 | name  | count(*) |
 +-------+----------+
@@ -94,7 +94,7 @@ ERROR 1062 (23505) at line 19: duplicate key value violates unique constraint "u
 INSERT INTO ns VALUES ("12abc", 300, -5, 12345.678, "1.5e2x", "toolongvalue", "abcdef")
 --------------
 
-ERROR 1366 (22P02) at line 60: invalid input syntax for type integer: "12abc"
+ERROR 1366 (HY000) at line 60: invalid input syntax for type integer: "12abc"
 +------+------+------+--------+------+-----------------+------+
 | i    | t    | u    | n      | f    | s               | c    |
 +------+------+------+--------+------+-----------------+------+

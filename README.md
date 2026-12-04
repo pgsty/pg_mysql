@@ -9,10 +9,11 @@ tree and its 63 path-specific upstream commits. Use
 
 ## Build and enable
 
-In the mimus workspace, apply the kernel patches listed in
-`patch/current/series.json` to a clean PostgreSQL `REL_19_0` in order.
-Apply the pg_mysql companion diff and the increments in
-`patch/current/increments/series.json`. Build and install the kernel with ICU.
+In the mimus workspace, apply `steps` from `patch/series.json` to a clean
+PostgreSQL `REL_19_0` in order. Before compiling, apply `test_inputs.driver.file`
+from the same directory to build the packaged PGXS test driver. Build and install
+the kernel with ICU. For the matching pg_mysql source, check out the commit
+in `extension_parents.pg_mysql`.
 Enable OpenSSL for TLS and RSA password exchange. The extension uses GNU make,
 Bison, Flex and Perl. Build against that installation's headers
 and PGXS so the node layouts and protocol callbacks match.

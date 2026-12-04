@@ -24,13 +24,16 @@
 #include "adapter/mysql/adapter.h"
 #include "catalog/pg_collation.h"
 #include "catalog/pg_type.h"
+#include "common/cryptohash.h"
 #include "common/int.h"
+#include "common/sha1.h"
 #include "lib/stringinfo.h"
 #include "mb/pg_wchar.h"
 #include "miscadmin.h"
 #include "port/pg_bitutils.h"
 #include "utils/builtins.h"
 #include "utils/bytea.h"
+#include "utils/fmgrprotos.h"
 #include "utils/lsyscache.h"
 #include "utils/memutils.h"
 #include "utils/pg_locale.h"
@@ -1538,4 +1541,41 @@ convertTextHexToTextVarbit(PG_FUNCTION_ARGS)
 	res = cstring_to_text(buf + start);
 	pfree(buf);
 	PG_RETURN_TEXT_P(res);
+}
+
+/* SHA1(str): lowercase hexadecimal digest, as MySQL returns it */
+PG_FUNCTION_INFO_V1(mysSha1);
+Datum
+mysSha1(PG_FUNCTION_ARGS)
+{
+	bytea	   *in = PG_GETARG_BYTEA_PP(0);
+	uint8		digest[SHA1_DIGEST_LENGTH];
+	char		hex[SHA1_DIGEST_LENGTH * 2];
+	pg_cryptohash_ctx *ctx = pg_cryptohash_create(PG_SHA1);
+
+	if (pg_cryptohash_init(ctx) < 0 ||
+		pg_cryptohash_update(ctx, (const uint8 *) VARDATA_ANY(in), VARSIZE_ANY_EXHDR(in)) < 0 ||
+		pg_cryptohash_final(ctx, digest, sizeof(digest)) < 0)
+		elog(ERROR, "could not compute SHA1 digest: %s", pg_cryptohash_error(ctx));
+	pg_cryptohash_free(ctx);
+	hex_encode((const char *) digest, sizeof(digest), hex);
+	PG_RETURN_TEXT_P(cstring_to_text_with_len(hex, sizeof(hex)));
+}
+
+PG_FUNCTION_INFO_V1(mysOctText);
+Datum
+mysOctText(PG_FUNCTION_ARGS)
+{
+	char	   *str = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	uint64		value;
+
+	if (*str == '\0')
+		PG_RETURN_NULL();
+	errno = 0;
+	value = strtou64(str, NULL, 10);
+	/* MySQL 8 saturates negative overflow at zero, 5.7 at UINT64_MAX. */
+	if (errno == ERANGE && pg_mysql_compat_version_id >= 80000 &&
+		str[strspn(str, " \t\r\n\f\v")] == '-')
+		value = 0;
+	return DirectFunctionCall1(to_oct64, UInt64GetDatum(value));
 }

@@ -190,7 +190,7 @@ static Node *makeUserVarRefCall(char *name, int location);
 static Node *makeUserVarAssignCall(char *name, Node *expr, int location);
 static Node *makeSysVarRefCall(char *name, int location);
 static ReturningClause *makeReturningClauseFromList(List *exprs);
-static void makeMysqlDeleteUsing(DeleteStmt *stmt, int location);
+static bool makeMysqlDeleteUsing(DeleteStmt *stmt, int location);
 static List *makePublicationTables(List *rels);
 static PartitionStrategy parsePartitionStrategy(char *strategy, int location,
 												core_yyscan_t yyscanner);
@@ -266,7 +266,13 @@ static bool isMysqlAlterDbOptions(List *options);
 static Node *makeMysqlAlterDbStmt(char *dbname, List *options, int location);
 static void checkJoinOn(JoinExpr *joinExpr, bool *hasNotOn, bool *pureInner);
 static void makeOnClause(Node **expr, JoinExpr *joinExpr);
-static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner);
+static Node *mysLimitCount(Node *count, int location, core_yyscan_t yyscanner);
+static Node *makeMysqlClock(const char *name, int precision, int location);
+static char *checkRowAlias(char *alias, List *columns, int location, core_yyscan_t yyscanner);
+static void applyRowAlias(InsertStmt *stmt, char *alias, core_yyscan_t yyscanner);
+static DeleteStmt *addDeleteOption(DeleteStmt *stmt, char *name, int loc, bool ignore, core_yyscan_t yyscanner);
+static Node *makeDeleteJoin(JoinType jointype, RangeVar *rel, Node *quals);
+static void makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail, int tail_loc, core_yyscan_t yyscanner);
 
 %}
 
@@ -319,6 +325,8 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 	AccessPriv			*accesspriv;
 	struct ImportQual	*importqual;
 	InsertStmt			*istmt;
+	DeleteStmt			*dstmt;
+	struct { InsertStmt *stmt; char *row_alias; } insert_source;
 	VariableSetStmt		*vsetstmt;
 	PartitionElem		*partelem;
 	PartitionSpec		*partspec;
@@ -371,6 +379,7 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 
 %type <node>    mysql_system_variable mysql_user_variable set_variable
 %type <list>    set_variables
+%type <list>    delete_join_tail opt_row_alias_columns
 %type <str>     mysql_set_variable_name
 
 %type <node>	select_no_parens select_with_parens select_clause
@@ -555,6 +564,8 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %type <list>	OptSeqOptList SeqOptList OptParenthesizedSeqOptList
 %type <defelt>	SeqOptElem
 
+%type <insert_source> mysql_insert_source aliased_insert_values
+%type <node> mysql_values_clause
 %type <istmt>	insert_rest
 %type <infer>	opt_conf_expr
 %type <onconflict> opt_on_conflict
@@ -703,7 +714,9 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
 %type <range> show_from_table_clause
 %type <range> show_from_db_clause
 %type <str> col_name_wild_for_desc
-%type <boolean> delete_options update_options
+%type <node> mysql_delete_stmt
+%type <dstmt> delete_options
+%type <boolean> update_options
 
 /*
  * Non-keyword token types.  These are hard-wired into the "flex" lexer.
@@ -843,7 +856,7 @@ static void checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
  * as NOT, at least with respect to their left-hand subexpression.
  * NULLS_LA and WITH_LA are needed to make the grammar LALR(1).
  */
-%token		NOT_LA NULLS_LA WITH_LA BINARY_LA VALUES_LA
+%token		NOT_LA NULLS_LA WITH_LA BINARY_LA VALUES_LA LOCK_LA
 
 /*
  * The grammar likewise thinks these tokens are keywords, but they are never
@@ -14128,13 +14141,14 @@ InsertStmt:
 
 
 MysInsertStmt:
-			INSERT insert_low_priority_delayed INTO insert_target insert_rest opt_on_conflict
+			INSERT insert_low_priority_delayed INTO insert_target mysql_insert_source opt_on_conflict
 				{
-					$5->relation = $4;
-					$5->onConflictClause = $6;
-					$5->returningClause = makeReturningClauseFromList(NIL);
-					$5->withClause = NULL;
-					$$ = (Node *) $5;
+					$5.stmt->relation = $4;
+					$5.stmt->onConflictClause = $6;
+					$5.stmt->returningClause = makeReturningClauseFromList(NIL);
+					$5.stmt->withClause = NULL;
+					applyRowAlias($5.stmt, $5.row_alias, yyscanner);
+					$$ = (Node *) $5.stmt;
 				}
 			| INSERT insert_low_priority_delayed INTO insert_target SET set_clause_list_for_mysql opt_on_conflict
 				{
@@ -14186,13 +14200,14 @@ MysInsertStmt:
 					insertRest->withClause = NULL;
 					$$ = (Node *) insertRest;
 				}
-        |   INSERT insert_low_priority_delayed insert_target insert_rest opt_on_conflict
+        |   INSERT insert_low_priority_delayed insert_target mysql_insert_source opt_on_conflict
 				{
-					$4->relation = $3;
-					$4->onConflictClause = $5;
-					$4->returningClause = makeReturningClauseFromList(NIL);
-					$4->withClause = NULL;
-					$$ = (Node *) $4;
+					$4.stmt->relation = $3;
+					$4.stmt->onConflictClause = $5;
+					$4.stmt->returningClause = makeReturningClauseFromList(NIL);
+					$4.stmt->withClause = NULL;
+					applyRowAlias($4.stmt, $4.row_alias, yyscanner);
+					$$ = (Node *) $4.stmt;
 				}
         |   INSERT insert_low_priority_delayed insert_target SET set_clause_list_for_mysql opt_on_conflict
 				{
@@ -14391,7 +14406,7 @@ MysInsertStmt:
 					insertRest->withClause = NULL;
 					$$ = (Node *) insertRest;
                 }
-	|   INSERT insert_low_priority_delayed IGNORE INTO insert_target insert_rest opt_on_conflict
+	|   INSERT insert_low_priority_delayed IGNORE INTO insert_target mysql_insert_source opt_on_conflict
                 {
                     OnConflictClause *onconflict = makeNode(OnConflictClause);
 					if ($7) *onconflict = *$7;
@@ -14405,13 +14420,14 @@ MysInsertStmt:
 					}
 					onconflict->ignoreFailure = true;
 
-                    $6->relation = $5;
-                    $6->onConflictClause = onconflict;
-					$6->returningClause = makeReturningClauseFromList(NIL);
-                    $6->withClause = NULL;
-                    $$ = (Node *) $6;
+                    $6.stmt->relation = $5;
+                    $6.stmt->onConflictClause = onconflict;
+					$6.stmt->returningClause = makeReturningClauseFromList(NIL);
+                    $6.stmt->withClause = NULL;
+                    applyRowAlias($6.stmt, $6.row_alias, yyscanner);
+					$$ = (Node *) $6.stmt;
                 }
-		|   INSERT insert_low_priority_delayed IGNORE insert_target insert_rest opt_on_conflict
+		|   INSERT insert_low_priority_delayed IGNORE insert_target mysql_insert_source opt_on_conflict
                 {
                     OnConflictClause *onconflict = makeNode(OnConflictClause);
 					if ($6) *onconflict = *$6;
@@ -14425,11 +14441,12 @@ MysInsertStmt:
 					}
 					onconflict->ignoreFailure = true;
 
-                    $5->relation = $4;
-                    $5->onConflictClause = onconflict;
-					$5->returningClause = makeReturningClauseFromList(NIL);
-                    $5->withClause = NULL;
-                    $$ = (Node *) $5;
+                    $5.stmt->relation = $4;
+                    $5.stmt->onConflictClause = onconflict;
+					$5.stmt->returningClause = makeReturningClauseFromList(NIL);
+                    $5.stmt->withClause = NULL;
+                    applyRowAlias($5.stmt, $5.row_alias, yyscanner);
+					$$ = (Node *) $5.stmt;
                 }
 		|   INSERT insert_low_priority_delayed IGNORE INTO insert_target SET set_clause_list_for_mysql opt_on_conflict
                 {
@@ -14668,6 +14685,34 @@ insert_rest:
 		;
 
             
+/* Keep the alias on its own INSERT, including when a query contains a CTE. */
+mysql_insert_source:
+			insert_rest
+				{ $$.stmt = $1; $$.row_alias = NULL; }
+			| aliased_insert_values
+			| '(' insert_column_list ')' aliased_insert_values
+				{ $$ = $4; $$.stmt->cols = $2; }
+		;
+
+aliased_insert_values:
+			mysql_values_clause AS ColId opt_row_alias_columns
+				{
+					$$.stmt = makeNode(InsertStmt);
+					$$.stmt->selectStmt = $1;
+					$$.row_alias = checkRowAlias($3, $4, @2, yyscanner);
+				}
+		;
+
+mysql_values_clause:
+			values_clause
+			| insert_value_clause
+		;
+
+opt_row_alias_columns:
+			'(' name_list ')'						{ $$ = $2; }
+			| /*EMPTY*/								{ $$ = NIL; }
+		;
+
 insert_value_clause:
 			VALUE_P '(' expr_list ')'
 				{
@@ -14805,14 +14850,18 @@ returning_clause:
  *
  *****************************************************************************/
 
-DeleteStmt: with_clause DELETE_P delete_options FROM relation_expr_opt_alias using_clause
+DeleteStmt: mysql_delete_stmt
+			| with_clause mysql_delete_stmt
+				{ ((DeleteStmt *) $2)->withClause = $1; $$ = $2; }
+		;
+
+mysql_delete_stmt: DELETE_P delete_options FROM relation_expr_opt_alias delete_join_tail using_clause
                 where_or_current_clause opt_sort_clause opt_select_limit returning_clause
 				{
-					DeleteStmt *n = makeNode(DeleteStmt);
-					n->relation = $5;
+					DeleteStmt *n = $2;
 					n->usingClause = $6;
 					n->whereClause = $7;
-					n->ignoreFailure = $3;
+					makeMysqlDeleteTarget(n, $4, $5, @5, yyscanner);
 					if ($8 != NIL || $9 != NULL)
 					{
 						if (n->usingClause != NIL)
@@ -14824,51 +14873,41 @@ DeleteStmt: with_clause DELETE_P delete_options FROM relation_expr_opt_alias usi
 						n->whereClause = makeLimitedModifyQual(n->relation, n->whereClause, $8, $9, @1);
 					}
 					n->returningClause = makeReturningClauseFromList($10);
-					n->withClause = $1;
-					makeMysqlDeleteUsing(n, @1);
-					$$ = (Node *)n;
-				}
-            | DELETE_P delete_options FROM relation_expr_opt_alias using_clause
-                where_or_current_clause opt_sort_clause opt_select_limit returning_clause
-				{
-					DeleteStmt *n = makeNode(DeleteStmt);
-					n->relation = $4;
-					n->usingClause = $5;
-					n->whereClause = $6;
-					n->ignoreFailure = $2;
-					if ($7 != NIL || $8 != NULL)
-					{
-						if (n->usingClause != NIL)
-							ereport(ERROR,
-									(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-									 errmsg("Incorrect usage of DELETE and %s",
-											$7 != NIL ? "ORDER BY" : "LIMIT"),
-									 parser_errposition(@1)));
-						n->whereClause = makeLimitedModifyQual(n->relation, n->whereClause, $7, $8, @1);
-					}
-					n->returningClause = makeReturningClauseFromList($9);
 					n->withClause = NULL;
-					makeMysqlDeleteUsing(n, @1);
 					$$ = (Node *)n;
 				}
 		;
 
+/*
+ * Single-target multi-table DELETE (DELETE a FROM t AS a JOIN ...): the
+ * tables after the first one.  Only plain tables joined ON a condition, by
+ * CROSS JOIN or by comma; the target name itself comes from delete_options.
+ */
+delete_join_tail:
+			/*EMPTY*/								{ $$ = NIL; }
+			| delete_join_tail JOIN relation_expr_opt_alias ON a_expr
+				{ $$ = lappend($1, makeDeleteJoin(JOIN_INNER, $3, $5)); }
+			| delete_join_tail join_type JOIN relation_expr_opt_alias ON a_expr
+				{
+					if ($2 == JOIN_FULL)
+						ereport(ERROR,
+								(errcode(ERRCODE_SYNTAX_ERROR),
+								 errmsg("FULL JOIN is not supported in DELETE"),
+								 parser_errposition(@2)));
+					$$ = lappend($1, makeDeleteJoin($2, $4, $6));
+				}
+			| delete_join_tail CROSS JOIN relation_expr_opt_alias
+				{ $$ = lappend($1, makeDeleteJoin(JOIN_INNER, $4, NULL)); }
+			| delete_join_tail ',' relation_expr_opt_alias
+				{ $$ = lappend($1, $3); }
+		;
+
 delete_options:
-            /* empty */                 { $$ = false; }
-            | ColId                     { checkDeleteOption($1, @1, yyscanner); $$ = false; }
-            | IGNORE                    { $$ = true; }
-            | LOW_PRIORITY              { $$ = false; }
-            | ColId IGNORE              { checkDeleteOption($1, @1, yyscanner); $$ = true; }
-            | LOW_PRIORITY IGNORE       { $$ = true; }
-            | IGNORE ColId              { checkDeleteOption($2, @2, yyscanner); $$ = true; }
-            | IGNORE LOW_PRIORITY       { $$ = true; }
-            | LOW_PRIORITY ColId        { checkDeleteOption($2, @2, yyscanner); $$ = false; }
-            | ColId ColId               { checkDeleteOption($1, @1, yyscanner); checkDeleteOption($2, @2, yyscanner); $$ = false; }
-            | LOW_PRIORITY IGNORE ColId { checkDeleteOption($3, @3, yyscanner); $$ = true; }
-            | IGNORE LOW_PRIORITY ColId { checkDeleteOption($3, @3, yyscanner); $$ = true; }
-            | IGNORE ColId ColId        { checkDeleteOption($2, @2, yyscanner); checkDeleteOption($3, @3, yyscanner); $$ = true; }
-            | ColId IGNORE ColId        { checkDeleteOption($1, @1, yyscanner); checkDeleteOption($3, @3, yyscanner); $$ = true; }
-        ;
+			/* EMPTY */                 { $$ = makeNode(DeleteStmt); }
+			| delete_options IGNORE     { $$ = addDeleteOption($1, NULL, @2, true, yyscanner); }
+			| delete_options LOW_PRIORITY { $$ = addDeleteOption($1, NULL, @2, false, yyscanner); }
+			| delete_options ColId      { $$ = addDeleteOption($1, $2, @2, false, yyscanner); }
+		;
 
 using_clause:
 				USING from_list						{ $$ = $2; }
@@ -16037,7 +16076,7 @@ offset_clause:
 		;
 
 select_limit_value:
-			a_expr									{ $$ = $1; }
+			a_expr									{ $$ = mysLimitCount($1, @1, yyscanner); }
 			| ALL
 				{
 					/* LIMIT ALL is represented as a NULL constant */
@@ -16159,6 +16198,15 @@ for_locking_item:
 					n->lockedRels = $2;
 					n->strength = $1;
 					n->waitPolicy = $3;
+					$$ = (Node *) n;
+				}
+			/* MySQL's older spelling of FOR SHARE (Laravel sharedLock()) */
+			| LOCK_LA IN_P SHARE MODE
+				{
+					LockingClause *n = makeNode(LockingClause);
+					n->lockedRels = NIL;
+					n->strength = LCS_FORSHARE;
+					n->waitPolicy = LockWaitBlock;
 					$$ = (Node *) n;
 				}
 		;
@@ -19313,69 +19361,59 @@ func_expr_common_subexpr:
                 }
 			| CURRENT_DATE
 				{
-					$$ = makeSQLValueFunction(SVFOP_CURRENT_DATE, -1, @1);
+					$$ = makeMysqlClock("curdate", -1, @1);
 				}
             | CURRENT_DATE '(' ')'
                 {
-                    $$ = makeSQLValueFunction(SVFOP_CURRENT_DATE, -1, @1);
+                    $$ = makeMysqlClock("curdate", -1, @1);
                 }
 			| CURRENT_TIME
 				{
-					//$$ = makeSQLValueFunction(SVFOP_CURRENT_TIME, -1, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIME_N, 0, @1);
+					$$ = makeMysqlClock("curtime", -1, @1);
 				}
             | CURRENT_TIME '(' ')'
 				{
-					//$$ = makeSQLValueFunction(SVFOP_CURRENT_TIME_N, 0, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIME_N, 0, @1);
+					$$ = makeMysqlClock("curtime", -1, @1);
 				}
 			| CURRENT_TIME '(' Iconst ')'
 				{
-					//$$ = makeSQLValueFunction(SVFOP_CURRENT_TIME_N, $3, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIME_N, $3, @1);
+					$$ = makeMysqlClock("curtime", $3, @1);
 				}
 			| CURRENT_TIMESTAMP
 				{
-					//$$ = makeSQLValueFunction(SVFOP_CURRENT_TIMESTAMP, -1, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
+					$$ = makeMysqlClock("now", -1, @1);
 				}
             | CURRENT_TIMESTAMP '(' ')'
                 {
-                    //$$ = makeSQLValueFunction(SVFOP_CURRENT_TIMESTAMP, 0, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
+					$$ = makeMysqlClock("now", -1, @1);
                 }
 			| CURRENT_TIMESTAMP '(' Iconst ')'
 				{
-					//$$ = makeSQLValueFunction(SVFOP_CURRENT_TIMESTAMP_N, $3, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, $3, @1);
+					$$ = makeMysqlClock("now", $3, @1);
 				}
 			| LOCALTIME
 				{
-					//$$ = makeSQLValueFunction(SVFOP_LOCALTIME, -1, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
+					$$ = makeMysqlClock("now", -1, @1);
 				}
 			| LOCALTIME '(' ')'
 				{
-					//$$ = makeSQLValueFunction(SVFOP_LOCALTIME, -1, @1);
-					//$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
+					$$ = makeMysqlClock("now", -1, @1);
 				}
 			| LOCALTIME '(' Iconst ')'
 				{
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, $3, @1);
+					$$ = makeMysqlClock("now", $3, @1);
 				}
 			| LOCALTIMESTAMP
 				{
-					//$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP, -1, @1);
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
+					$$ = makeMysqlClock("now", -1, @1);
 				}
 			| LOCALTIMESTAMP '(' ')'
 				{
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, 0, @1);
+					$$ = makeMysqlClock("now", -1, @1);
 				}
 			| LOCALTIMESTAMP '(' Iconst ')'
 				{
-					$$ = makeSQLValueFunction(SVFOP_LOCALTIMESTAMP_N, $3, @1);
+					$$ = makeMysqlClock("now", $3, @1);
 				}
 			| CURRENT_ROLE
 				{
@@ -19707,19 +19745,21 @@ func_expr_common_subexpr:
                 }
 			| VALUES_LA '(' columnref ')'
 				{
-					ColumnRef  *cr = (ColumnRef *) $3;
-					char	   *col = NULL;
+					mys_yy_extra_type *extra = mys_yyget_extra(yyscanner);
+					ColumnRef  *arg = (ColumnRef *) $3;
+					ColumnRef  *value = makeNode(ColumnRef);
 
-					if (list_length(cr->fields) == 1 && IsA(linitial(cr->fields), String))
-						col = strVal(linitial(cr->fields));
-					else if (list_length(cr->fields) == 2 && IsA(lsecond(cr->fields), String))
-						col = strVal(lsecond(cr->fields));
-					if (col == NULL)
+					if (!IsA(arg, ColumnRef) || list_length(arg->fields) > 2 ||
+						!IsA(llast(arg->fields), String))
 						ereport(ERROR,
 								(errcode(ERRCODE_SYNTAX_ERROR),
 								 errmsg("VALUES() requires a column name"),
 								 parser_errposition(@3)));
-					$$ = makeColumnRef("excluded", list_make1(makeString(col)), @1, yyscanner);
+					if (list_length(arg->fields) == 2)
+						extra->qualified_values = lappend(extra->qualified_values, arg);
+					value->fields = list_make2(extra->values_qualifier, llast(arg->fields));
+					value->location = @1;
+					$$ = (Node *) value;
 				}
 			| COALESCE '(' expr_list ')'
 				{
@@ -23190,6 +23230,8 @@ void
 mys_parser_init(mys_yy_extra_type *yyext)
 {
     yyext->parsetree = NIL;		/* in case grammar forgets to set it */
+	yyext->values_qualifier = makeString("excluded");
+	yyext->qualified_values = NIL;
     param_index = 1;
 }
 
@@ -23539,14 +23581,264 @@ createRangeVar(char *schemaName, char *tableName)
     return rangeVar;
 }
 
-static void
-checkDeleteOption(const char *opt, int loc, core_yyscan_t yyscanner)
+/* Current-time keywords share the statement clock with NOW(), CURTIME() and CURDATE(). */
+static Node *
+makeMysqlClock(const char *name, int precision, int location)
 {
-	if (pg_strcasecmp(opt, "quick") != 0)
+	List	   *args = precision < 0 ? NIL : list_make1(makeIntConst(precision, location));
+	Node	   *call = (Node *) makeFuncCall(list_make2(makeString("mysql"), makeString(pstrdup(name))),
+											 args, COERCE_EXPLICIT_CALL, location);
+
+	if (strcmp(name, "curdate") == 0)
+		return call;
+	/* An implicit precision cast preserves the CTAS typmod and a replayable DEFAULT. */
+	return (Node *) makeFuncCall(SystemFuncName(strcmp(name, "curtime") == 0 ? "time" : "timestamp"),
+								 list_make2(call, makeIntConst(Max(precision, 0), location)),
+								 COERCE_IMPLICIT_CAST, location);
+}
+
+/* An unsigned decimal count above INT64_MAX covers every possible PG result set. */
+static Node *
+mysLimitCount(Node *count, int location, core_yyscan_t yyscanner)
+{
+	A_Const    *c = (A_Const *) count;
+	const char *s;
+	char	   *end;
+	uint64		value;
+
+	if (count == NULL || !IsA(count, A_Const) || c->isnull || !IsA(&c->val, Float))
+		return count;
+	s = c->val.fval.fval;
+	if (*s < '0' || *s > '9')
+		return count;
+	errno = 0;
+	value = strtou64(s, &end, 10);
+	if (*end != '\0' || value <= PG_INT64_MAX)
+		return count;
+	/* Never turn an overflow or a parenthesized expression into an unlimited DELETE. */
+	if (errno == ERANGE || c->location != location)
 		ereport(ERROR,
 				(errcode(ERRCODE_SYNTAX_ERROR),
-				 errmsg("syntax error at or near \"%s\"", opt),
-				 parser_errposition(loc)));
+				 errmsg("expected an unsigned 64-bit integer literal for LIMIT"),
+				 parser_errposition(location)));
+	return makeNullAConst(location);
+}
+
+/*
+ * INSERT ... VALUES (...) AS alias (MySQL 8.0.19+).  The alias only names the
+ * new row for ON DUPLICATE KEY UPDATE, so alias.col is EXCLUDED.col, the same
+ * as VALUES(col).  Column aliases (AS alias(a, b)) are not supported.
+ */
+static char *
+checkRowAlias(char *alias, List *columns, int location, core_yyscan_t yyscanner)
+{
+	if (pg_mysql_compat_version_id < 80019)
+		ereport(ERROR,
+				(errcode(ERRCODE_SYNTAX_ERROR),
+				 errmsg("syntax error at or near \"AS\""),
+				 parser_errposition(location)));
+	if (columns != NIL)
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("column aliases of an INSERT row alias are not supported"),
+				 parser_errposition(location)));
+	return alias;
+}
+
+typedef struct RowAliasContext
+{
+	const char *alias;
+	const char *target;
+	List	   *columns;		/* explicit INSERT column list, if supplied */
+	List	   *assigned;		/* target columns already assigned in this ON DUPLICATE */
+	String	   *values_qualifier;
+} RowAliasContext;
+
+static bool
+rowAliasWalker(Node *node, void *context)
+{
+	RowAliasContext *ctx = context;
+
+	if (node == NULL)
+		return false;
+	/* Binding a correlated name requires the inner query's namespace. */
+	if (IsA(node, SubLink))
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("subqueries in an upsert with a VALUES row alias are not supported")));
+	if (IsA(node, ColumnRef))
+	{
+		ColumnRef  *ref = (ColumnRef *) node;
+		int			nfields = list_length(ref->fields);
+		const char *name;
+		bool		supplied = false;
+		bool		new_row = false;
+
+		/* VALUES(col) reads the full candidate row, including omitted defaults. */
+		if (linitial(ref->fields) == ctx->values_qualifier)
+			return false;
+		if (nfields > 2 || !IsA(llast(ref->fields), String))
+			ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+							errmsg("expected a column or table.column in upsert assignment")));
+		if (nfields == 2)
+		{
+			const char *qualifier = strVal(linitial(ref->fields));
+
+			new_row = strcmp(qualifier, ctx->alias) == 0;
+			if (!new_row && strcmp(qualifier, ctx->target) != 0)
+				ereport(ERROR, (errcode(ERRCODE_UNDEFINED_COLUMN),
+								errmsg("Unknown column '%s.%s'", qualifier, strVal(llast(ref->fields)))));
+		}
+		name = strVal(llast(ref->fields));
+		foreach_node(ResTarget, col, ctx->columns)
+			if (strcmp(col->name, name) == 0)
+			{
+				supplied = true;
+				break;
+			}
+		/* The VALUES alias exposes only supplied columns. Bare names see both rows. */
+		if (nfields == 1)
+		{
+			if (supplied)
+				ereport(ERROR, (errcode(ERRCODE_AMBIGUOUS_COLUMN),
+								errmsg("Column '%s' is ambiguous", name)));
+			if (ctx->columns == NIL)
+				ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+								errmsg("qualify upsert column '%s' when the INSERT column list is omitted", name)));
+		}
+		else if (new_row)
+		{
+			if (ctx->columns != NIL && !supplied)
+				ereport(ERROR, (errcode(ERRCODE_UNDEFINED_COLUMN),
+								errmsg("Unknown column '%s.%s'", ctx->alias, name)));
+			linitial(ref->fields) = ctx->values_qualifier;
+			return false;
+		}
+		/* PG reads the old row here; MySQL sees the earlier assignment. */
+		foreach_node(ResTarget, col, ctx->assigned)
+			if (strcmp(col->name, name) == 0)
+				ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+								errmsg("upsert reads an earlier assignment to '%s'", name)));
+		return false;
+	}
+	return raw_expression_tree_walker(node, rowAliasWalker, context);
+}
+
+static void
+applyRowAlias(InsertStmt *stmt, char *alias, core_yyscan_t yyscanner)
+{
+	RangeVar   *rel = stmt->relation;
+	mys_yy_extra_type *extra = mys_yyget_extra(yyscanner);
+	OnConflictClause *conflict = stmt->onConflictClause;
+	RowAliasContext ctx = {alias, rel->alias ? rel->alias->aliasname : rel->relname,
+						   stmt->cols, NIL, extra->values_qualifier};
+
+	if (alias == NULL)
+		return;
+	if (strcmp(ctx.target, alias) == 0)
+		ereport(ERROR, (errcode(MAKE_SQLSTATE('M','1','0','6','6')),
+						errmsg("Not unique table/alias: '%s'", alias)));
+	if (conflict == NULL || conflict->targetList == NIL)
+		return;
+	foreach_node(ResTarget, target, conflict->targetList)
+	{
+		(void) rowAliasWalker(target->val, &ctx);
+		ctx.assigned = lappend(ctx.assigned, target);
+	}
+	/* VALUES(t.col) names the INSERT target, even when the new row has an alias. */
+	for (int i = list_length(extra->qualified_values) - 1; i >= 0; i--)
+	{
+		ColumnRef  *arg = list_nth_node(ColumnRef, extra->qualified_values, i);
+
+		if (arg->location < conflict->location)
+			break;
+		if (strcmp(strVal(linitial(arg->fields)), ctx.target) != 0)
+			ereport(ERROR, (errcode(ERRCODE_UNDEFINED_COLUMN),
+							errmsg("Unknown column '%s.%s'", strVal(linitial(arg->fields)),
+								   strVal(lsecond(arg->fields)))));
+	}
+}
+
+static DeleteStmt *
+addDeleteOption(DeleteStmt *stmt, char *name, int loc, bool ignore, core_yyscan_t yyscanner)
+{
+	char first = mys_yyget_extra(yyscanner)->core_yy_extra.scanbuf[loc];
+
+	if (stmt->relation)
+		ereport(ERROR,
+				(errcode(ERRCODE_SYNTAX_ERROR),
+				 errmsg("expected FROM after DELETE target"), parser_errposition(loc)));
+	stmt->ignoreFailure |= ignore;
+	/* Bare QUICK is an option; the identically spelled quoted name is a target. */
+	if (name && !((first == 'q' || first == 'Q') && pg_strcasecmp(name, "quick") == 0))
+		stmt->relation = makeRangeVar(NULL, name, loc);
+	return stmt;
+}
+
+static Node *
+makeDeleteJoin(JoinType jointype, RangeVar *rel, Node *quals)
+{
+	JoinExpr *j = makeNode(JoinExpr);
+
+	j->jointype = jointype;
+	j->rarg = (Node *) rel;
+	j->quals = quals;
+	return (Node *) j;
+}
+
+/*
+ * DELETE t FROM a [JOIN b ON ...] ...: the FROM part becomes the USING list
+ * and t the target, which makeMysqlDeleteUsing() then resolves to its row
+ * source exactly as for DELETE FROM t USING a JOIN b ON ...
+ */
+static void
+makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail, int tail_loc, core_yyscan_t yyscanner)
+{
+	RangeVar   *target = stmt->relation;
+	List	   *from;
+	Node	   *last;
+
+	stmt->relation = first;
+	if (target == NULL)
+	{
+		if (tail != NIL)
+			ereport(ERROR,
+					(errcode(ERRCODE_SYNTAX_ERROR),
+					 errmsg("syntax error at or near \"JOIN\""),
+					 parser_errposition(tail_loc)));
+		(void) makeMysqlDeleteUsing(stmt, first->location);
+		return;
+	}
+	if (stmt->usingClause != NIL)
+		ereport(ERROR,
+				(errcode(ERRCODE_SYNTAX_ERROR),
+				 errmsg("syntax error at or near \"USING\""),
+				 parser_errposition(target->location)));
+
+	last = (Node *) first;
+	from = NIL;
+	foreach_ptr(Node, item, tail)
+	{
+		if (IsA(item, JoinExpr))
+		{
+			((JoinExpr *) item)->larg = last;
+			last = item;
+		}
+		else
+		{
+			from = lappend(from, last);
+			last = item;
+		}
+	}
+	from = lappend(from, last);
+
+	stmt->relation = target;
+	stmt->usingClause = from;
+	if (!makeMysqlDeleteUsing(stmt, target->location))
+		ereport(ERROR,
+				(errcode(MAKE_SQLSTATE('M','1','1','0','9')),
+				 errmsg("Unknown table '%s' in MULTI DELETE", target->relname),
+				 parser_errposition(target->location)));
 }
 
 static void
@@ -23863,7 +24155,7 @@ mysqlDeleteSource(Node *node, const char *name, const char *schema)
 	return NULL;
 }
 
-static void
+static bool
 makeMysqlDeleteUsing(DeleteStmt *stmt, int location)
 {
 	RangeVar *source = NULL;
@@ -23878,7 +24170,7 @@ makeMysqlDeleteUsing(DeleteStmt *stmt, int location)
 		source = mysqlDeleteSource(item, name, stmt->relation->schemaname);
 		if (source) break;
 	}
-	if (!source) return;
+	if (!source) return false;
 	do
 	{
 		target_alias = psprintf("__aux_delete_%d", suffix++);
@@ -23898,4 +24190,5 @@ makeMysqlDeleteUsing(DeleteStmt *stmt, int location)
 		quals = lappend(quals, makeSimpleA_Expr(AEXPR_OP, "=", (Node *) left, (Node *) right, location));
 	}
 	stmt->whereClause = (Node *) makeBoolExpr(AND_EXPR, quals, location);
+	return true;
 }

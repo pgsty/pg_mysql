@@ -1,7 +1,11 @@
--- MySQL executable comments: the text runs when no version is given or the | Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
--- version is not newer than the reported server version (5.7.32).
+-- Copyright (c) 2026, Ruohang Feng @ PGSTY PTE. LTD.
+-- Check the executable comment against the numeric version advertised to clients.
+SET @xe_ver = CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) * 10000
+            + CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(VERSION(), '.', 2), '.', -1) AS UNSIGNED) * 100
+            + CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(VERSION(), '-', 1), '.', -1) AS UNSIGNED);
 SELECT 1 /*! + 1 */ AS a, 1 /*!50000 + 1 */ AS b, 1 /*!50732 + 1 */ AS c,
-       1 /*!50733 + 1 */ AS d, 1 /*!80016 + 1 */ AS e, 1 /*!+1*/ AS f;
+       (1 /*!50733 + 1 */) = IF(@xe_ver >= 50733, 2, 1) AS d,
+       (1 /*!80016 + 1 */) = IF(@xe_ver >= 80016, 2, 1) AS e, 1 /*!+1*/ AS f;
 SELECT 2*/*c*/3 AS g, /*!40001 'a*/b' */ AS h, /*+ hint */ 5 AS j;
 
 -- statements mysqldump wraps in executable comments

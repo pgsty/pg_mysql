@@ -61,7 +61,19 @@ mys_yylex(YYSTYPE *lvalp, YYLTYPE *llocp, core_yyscan_t yyscanner)
 	YYLTYPE		cur_yylloc;
 
 	/* Get next token --- we might already have it */
-	if (yyextra->have_lookahead)
+	if (yyextra->pending_in_loc >= 0)
+	{
+		/* Replay IN before the token that distinguished LOCK IN SHARE from lock IN (...). */
+		*llocp = yyextra->pending_in_loc;
+		yyextra->pending_in_loc = -1;
+		*yyextra->lookahead_end = yyextra->lookahead_hold_char;
+		yyextra->lookahead_end = yyextra->core_yy_extra.scanbuf + *llocp + 2;
+		yyextra->lookahead_hold_char = *yyextra->lookahead_end;
+		*yyextra->lookahead_end = '\0';
+		lvalp->keyword = "in";
+		cur_token = IN_P;
+	}
+	else if (yyextra->have_lookahead)
 	{
 		cur_token = yyextra->lookahead_token;
 		lvalp->core_yystype = yyextra->lookahead_yylval;
@@ -99,6 +111,9 @@ mys_yylex(YYSTYPE *lvalp, YYLTYPE *llocp, core_yyscan_t yyscanner)
 			break;
 		case BINARY:
 			cur_token_length = 6;
+			break;
+		case LOCK_P:
+			cur_token_length = 4;
 			break;
 		case VALUES:
 			if (yyextra->on_dup_state != 4)
@@ -266,6 +281,21 @@ mys_yylex(YYSTYPE *lvalp, YYLTYPE *llocp, core_yyscan_t yyscanner)
 			if (next_token == '(')
 				cur_token = VALUES_LA;
 			break;
+
+		case LOCK_P:
+			/* Only SHARE starts the lock clause. The column lock can precede IN (...). */
+			if (next_token == IN_P && yyextra->prev_token != '.')
+			{
+				yyextra->pending_in_loc = yyextra->lookahead_yylloc;
+				*yyextra->lookahead_end = yyextra->lookahead_hold_char;
+				yyextra->lookahead_token = mys_core_yylex(&yyextra->lookahead_yylval, llocp, yyscanner);
+				yyextra->lookahead_yylloc = *llocp;
+				*llocp = cur_yylloc;
+				*yyextra->lookahead_end = '\0';
+				if (yyextra->lookahead_token == SHARE)
+					cur_token = LOCK_LA;
+			}
+			break;
 	}
 
 	if (cur_token != UNDERSCORE_BINARY &&
@@ -292,6 +322,7 @@ mys_raw_parser(const char *str)
 								 &MysScanKeywords, MysScanKeywordTokens);
 
 	yyextra.have_lookahead = false;
+	yyextra.pending_in_loc = -1;
 	yyextra.prev_token = 0;
 	yyextra.on_dup_state = 0;
 	yyextra.pending_use_db = NULL;

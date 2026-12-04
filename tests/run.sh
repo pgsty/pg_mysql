@@ -59,6 +59,8 @@ for f in p*_*.sql; do
  else record FAIL "$f"; head -40 "$LOG_DIR/$name.diff"; fi
 done
 run_case pymysql python3 app_pymysql.py
+# covers: SPEC-037/AC-20 (this whole suite, on the 5.7 and 8.0 settings)
+run_case app-compat-0037 python3 app_compat_0037.py
 if python3 -c 'import pymysql, psycopg2' > "$LOG_DIR/ab-dependencies.log" 2>&1; then
  run_case ab-regress env MYSQL_USER="${PGUSER:-postgres}" MYSQL_PASSWORD="${PGPASSWORD:-}" python3 ab_regress.py
 else record SKIP ab-python-dependencies; fi

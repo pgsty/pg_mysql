@@ -40,6 +40,7 @@ typedef struct mys_yy_extra_type
 	YYLTYPE		lookahead_yylloc;	/* yylloc for lookahead token */
 	char	   *lookahead_end;	/* end of current token */
 	char		lookahead_hold_char;	/* to be put back at *lookahead_end */
+	int			pending_in_loc; /* IN between LOCK and the saved lookahead token, or -1 */
 	int			prev_token;		/* previous token emitted by mys_yylex() */
 	int			on_dup_state;	/* 0..4: inside ON DUPLICATE KEY UPDATE */
 	char	   *pending_use_db; /* most recent USE db in current multi-stmt */
@@ -48,6 +49,8 @@ typedef struct mys_yy_extra_type
 	 * State variables that belong to the grammar.
 	 */
 	List	   *parsetree;		/* final parse result is delivered here */
+	String	   *values_qualifier;	/* EXCLUDED name synthesized by VALUES(), distinct from user input */
+	List	   *qualified_values;	/* original VALUES(table.col) arguments in parse order */
 
 	/*
 	 * The MySQL scanner reaches this state through MYS_YYEXTRA(),

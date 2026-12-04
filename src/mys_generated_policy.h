@@ -166,6 +166,8 @@ gen_plpgsql_body(const char *name, const char *src)
 		{"ifnull", "3c5d96cf05026b4922108f2ff28e8541e458edae585420a9d67315945502408f"},
 		{"ifnull", "282a3a7e1aa406b019ba8cc5864ae4413d369ab2ade5e8a5d91a6c44e4cfb094"},
 		{"date_format", "8f397e381a3cef44b3a4ab090cbe29efe8dd8bd1743e98088a4332272a16b6ad"},
+		/* The integer-division week calculation and the previous 1.0 body. */
+		{"_calc_week", "442c985d63e87a5368d7418576320ce9a662d30cc36c4a629d5acafed51d9f74"},
 		{"_calc_week", "2cc2c980eaf4391ba724cbbc2f3d3a706414c44406c29008c0b710de22ce9a2d"},
 		{"_week_mode", "931981c45eb3b87ae933c20cd7b0d87fb4fdf3681047b679761ae2cf529b6a66"},
 		{"_calc_weekday", "861905ad854edee6c5bdcde381f1660ed1abe64d2c1d4529d7948e9ce299c9b6"},

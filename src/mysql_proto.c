@@ -704,13 +704,79 @@ mys_errno(int sqlerrcode)
 	}
 }
 
-/*
- * SQLSTATE of the ERR packet: MySQL's own for the pg_mysql-only codes, 42000
- * for a MySQL error number (pg_mysql.h)
- */
+/* Both native Mxxxx errors and translated PG errors carry the wire errno. */
 static const char *
-mys_sqlstate(int sqlerrcode)
+mys_errno_sqlstate(uint16 code)
 {
+	switch (code)
+	{
+		case 1048:				/* ER_BAD_NULL_ERROR */
+		case 1052:				/* ER_NON_UNIQ_ERROR */
+		case 1062:				/* ER_DUP_ENTRY */
+		case 1451:				/* ER_ROW_IS_REFERENCED_2 */
+		case 1452:				/* ER_NO_REFERENCED_ROW_2 */
+			return "23000";
+		case 1049:				/* ER_BAD_DB_ERROR */
+		case 1064:				/* ER_PARSE_ERROR */
+		case 1091:				/* ER_CANT_DROP_FIELD_OR_KEY */
+		case 1142:				/* ER_TABLEACCESS_DENIED_ERROR */
+		case 1235:				/* ER_NOT_SUPPORTED_YET */
+		case 1305:				/* ER_SP_DOES_NOT_EXIST */
+			return "42000";
+		case 1146:				/* ER_NO_SUCH_TABLE */
+			return "42S02";
+		case 1054:				/* ER_BAD_FIELD_ERROR */
+			return "42S22";
+		case 1050:				/* ER_TABLE_EXISTS_ERROR */
+			return "42S01";
+		case 1060:				/* ER_DUP_FIELDNAME */
+			return "42S21";
+		case 1264:				/* ER_WARN_DATA_OUT_OF_RANGE */
+			return "22003";
+		case 1292:				/* ER_TRUNCATED_WRONG_VALUE */
+			return "22007";
+		case 1365:				/* ER_DIVISION_BY_ZERO */
+			return "22012";
+		case 1406:				/* ER_DATA_TOO_LONG */
+			return "22001";
+		case 1045:				/* ER_ACCESS_DENIED_ERROR */
+			return "28000";
+		case 1040:				/* ER_CON_COUNT_ERROR */
+			return "08004";
+		case 1317:				/* ER_QUERY_INTERRUPTED */
+			return "70100";
+		case 1792:				/* ER_CANT_EXECUTE_IN_READ_ONLY_TRANSACTION */
+			return "25006";
+		case 1213:				/* ER_LOCK_DEADLOCK */
+			return "40001";
+		case 1007:				/* ER_DB_CREATE_EXISTS */
+		case 1205:				/* ER_LOCK_WAIT_TIMEOUT */
+		case 1210:				/* ER_WRONG_ARGUMENTS */
+		case 1238:				/* ER_INCORRECT_GLOBAL_LOCAL_VAR */
+		case 1243:				/* ER_UNKNOWN_STMT_HANDLER */
+		case 1290:				/* ER_OPTION_PREVENTS_STATEMENT */
+		case 1295:				/* ER_UNSUPPORTED_PS */
+		case 1366:				/* ER_TRUNCATED_WRONG_VALUE_FOR_FIELD */
+		case 1421:				/* ER_STMT_HAS_NO_OPEN_CURSOR */
+		case 1835:				/* ER_MALFORMED_PACKET */
+		case 3105:				/* ER_NON_DEFAULT_VALUE_FOR_GENERATED_COLUMN */
+		case 3819:				/* ER_CHECK_CONSTRAINT_VIOLATED */
+			return "HY000";
+		default:
+			return NULL;
+	}
+}
+
+static const char *
+mys_sqlstate(int sqlerrcode, uint16 err_num)
+{
+	if (pg_mysql_parser == MYS_PARSER_MYSQL)
+	{
+		const char *state = mys_errno_sqlstate(err_num);
+
+		if (state)
+			return state;
+	}
 	switch (sqlerrcode)
 	{
 		case ERRCODE_T_R_DEADLOCK_DETECTED:
@@ -744,8 +810,10 @@ mys_sqlstate(int sqlerrcode)
 void
 mys_send_error(int sqlerrcode, const char *msg)
 {
+	uint16		err_num = mys_errno(sqlerrcode);
+
 	mys_txn_note_error(sqlerrcode);
-	mys_send_err(mys_errno(sqlerrcode), mys_sqlstate(sqlerrcode), msg);
+	mys_send_err(err_num, mys_sqlstate(sqlerrcode, err_num), msg);
 }
 
 /* ----------------------------------------------------------------
@@ -2186,6 +2254,9 @@ end_statement(const QueryCompletion *qc)
 	/* SET TRANSACTION's one-shot values; the next transaction's defaults */
 	mys_statement_done(info->txn_kind == MYS_TXN_END && !info->txn_control,
 					   following != NULL && following->txn_kind == MYS_TXN_IMPLICIT_COMMIT);
+	/* One COM_QUERY can contain several client statements and hidden helpers. */
+	if (following && following->group_start)
+		SetCurrentStatementStartTimestamp();
 	if (info->suppress_response || info->continued)
 	{
 		resultset_active = false;
@@ -2314,7 +2385,7 @@ mys_error_sqlstate(ErrorData *edata, uint16 err_num)
 {
 	if (err_num == 1193)
 		return "HY000";
-	return mys_sqlstate(edata->sqlerrcode);
+	return mys_sqlstate(edata->sqlerrcode, err_num);
 }
 
 static void
