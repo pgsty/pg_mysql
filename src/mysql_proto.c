@@ -723,6 +723,7 @@ mys_errno_sqlstate(uint16 code)
 		case 1235:				/* ER_NOT_SUPPORTED_YET */
 		case 1305:				/* ER_SP_DOES_NOT_EXIST */
 			return "42000";
+		case 1109:				/* ER_UNKNOWN_TABLE */
 		case 1146:				/* ER_NO_SUCH_TABLE */
 			return "42S02";
 		case 1054:				/* ER_BAD_FIELD_ERROR */
@@ -754,6 +755,7 @@ mys_errno_sqlstate(uint16 code)
 		case 1210:				/* ER_WRONG_ARGUMENTS */
 		case 1238:				/* ER_INCORRECT_GLOBAL_LOCAL_VAR */
 		case 1243:				/* ER_UNKNOWN_STMT_HANDLER */
+		case 1288:				/* ER_NON_UPDATABLE_TABLE */
 		case 1290:				/* ER_OPTION_PREVENTS_STATEMENT */
 		case 1295:				/* ER_UNSUPPORTED_PS */
 		case 1366:				/* ER_TRUNCATED_WRONG_VALUE_FOR_FIELD */

@@ -232,7 +232,7 @@ class Suite:
         env = dict(os.environ, PGPASSWORD=self.args.password)
         result = subprocess.run([psql, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1',
                                  '-h', self.args.host, '-p', str(self.args.pg_port),
-                                 '-U', self.args.user, '-d', 'postgres'],
+                                 '-U', self.args.user, '-d', self.args.pg_database],
                                 input=sql, text=True, capture_output=True, env=env, timeout=30)
         if result.returncode:
             raise RuntimeError(result.stderr)
@@ -343,6 +343,7 @@ def main():
     p.add_argument('--password', default=os.environ.get('MYSQL_PASSWORD', 'Mysql.123'))
     p.add_argument('--allow-global-read-only', action='store_true')
     p.add_argument('--pg-port', type=int)
+    p.add_argument('--pg-database', default='postgres')
     p.add_argument('--psql', default=os.environ.get('PSQL', 'psql'))
     args = p.parse_args()
     ports = [int(x) for x in args.ports.split(',')]

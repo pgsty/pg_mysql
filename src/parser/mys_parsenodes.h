@@ -54,6 +54,23 @@
 
 #define ONCONFLICT_REPLACE		((OnConflictAction) 1000)
 
+/*
+ * A multi-table DELETE with one target leaves the grammar as a DeleteStmt
+ * whose relation carries this catalog name, whose relation->alias stores the
+ * 0-based DFS RangeVar ordinal of the selected target in usingClause, and
+ * whose usingClause holds the whole FROM list.  mys_rewrite.c replaces it
+ * with the native statement.  The core analyzer rejects the marked form as a
+ * cross-database reference, so it can never run unrewritten.
+ */
+#define MYS_MULTI_DELETE_TARGET	"\x01pg_mysql multi-table delete"
+
+/*
+ * Correlated ON reference whose resolved outer qualifier is shadowed by an
+ * inner subquery alias.  mys_post_columnref_hook resolves it directly in the
+ * target outer ParseState level during the second parse.
+ */
+#define MYS_OUTER_COL_MARKER	"\x01pg_mysql outer col"
+
 typedef struct UserVarRef
 {
 	NodeTag		type;

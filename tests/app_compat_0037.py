@@ -201,7 +201,7 @@ def test_shared_lock():
 
 
 def test_delete_target():
-    # covers: SPEC-037/AC-5, SPEC-037/AC-6
+    # covers: SPEC-037/AC-5, SPEC-037/AC-6, SPEC-044/AC-2, SPEC-044/AC-3, SPEC-044/AC-4, SPEC-044/AC-6
     cur.execute('CREATE TABLE dt (id INT PRIMARY KEY, g INT)')
     cur.execute('CREATE TABLE dh (id INT)')
     cur.execute('INSERT INTO dt VALUES (1, 0), (2, 0), (3, 0), (4, 1), (5, 1)')
@@ -210,19 +210,43 @@ def test_delete_target():
     cur.execute('delete `d` from `dt` as `d` inner join `dh` as `h` on `h`.`id` = `d`.`id` where `d`.`id` < %s', (4,))
     check('AC-5 duplicate right match counted once', cur.rowcount, 2)
     check('AC-5 remaining', rows(cur, 'SELECT id FROM dt ORDER BY id'), [(2,), (4,), (5,)])
-    cur.execute('DELETE dt FROM dt LEFT JOIN dh ON dh.id = dt.id WHERE dh.id IS NULL AND dt.g = 1')
-    check('AC-5 left join by table name', cur.rowcount, 1)
+    # Preserved side of outer joins is rejected with 1235/42000 for both syntaxes.
+    check('AC-6 left join preserved side (DELETE t FROM)',
+          error(cur, 'DELETE dt FROM dt LEFT JOIN dh ON dh.id = dt.id WHERE dh.id IS NULL AND dt.g = 1'),
+          (1235, '42000'))
+    check('AC-6 right join preserved side (DELETE t FROM)',
+          error(cur, 'DELETE dt FROM dh RIGHT JOIN dt ON dh.id = dt.id WHERE dh.id IS NULL AND dt.g = 1'),
+          (1235, '42000'))
+    check('AC-6 left join preserved side (DELETE FROM t USING)',
+          error(cur, 'DELETE FROM dt USING dt LEFT JOIN dh ON dh.id = dt.id WHERE dh.id IS NULL AND dt.g = 1'),
+          (1235, '42000'))
+    check('AC-6 right join preserved side (DELETE FROM t USING)',
+          error(cur, 'DELETE FROM dt USING dh RIGHT JOIN dt ON dh.id = dt.id WHERE dh.id IS NULL AND dt.g = 1'),
+          (1235, '42000'))
+    check('AC-6 preserved outer-join rejections leave dt unchanged',
+          rows(cur, 'SELECT id FROM dt ORDER BY id'), [(2,), (4,), (5,)])
+    # Nullable side of LEFT / RIGHT JOIN deletes cleanly.
+    cur.execute('DELETE h FROM dt AS d LEFT JOIN dh AS h ON h.id = d.id WHERE d.id = 4')
+    check('AC-4 nullable side of LEFT JOIN', cur.rowcount, 1)
+    cur.execute('INSERT INTO dh VALUES (4)')
+    cur.execute('DELETE h FROM dh AS h RIGHT JOIN dt AS d ON h.id = d.id WHERE d.id = 4')
+    check('AC-4 nullable side of RIGHT JOIN', cur.rowcount, 1)
+    cur.execute('INSERT INTO dh VALUES (4)')
+    # Remove id=5 via single-table multi-syntax DELETE before self-join assertion.
+    cur.execute('DELETE d FROM dt AS d WHERE id = 5')
+    check('AC-3 single-table DELETE d FROM dt AS d with bare column', cur.rowcount, 1)
     cur.execute('DELETE a FROM dt AS a JOIN dt AS b ON b.id = a.id + 2')
     check('AC-5 self join deletes the alias side', rows(cur, 'SELECT id FROM dt ORDER BY id'), [(4,)])
     cur.execute('INSERT INTO dt VALUES (6, 2), (7, 2)')
     cur.execute('DELETE d FROM dt d, dh WHERE dh.id = 4 AND d.g = 2')
     check('AC-5 comma join', rows(cur, 'SELECT id FROM dt ORDER BY id'), [(4,)])
-    check('AC-6 unknown target', error(cur, 'DELETE x FROM dt AS d JOIN dh AS h ON h.id = d.id'), (1109, '42S02'))
+    check('AC-2 unknown target (1109/42S02)',
+          error(cur, 'DELETE x FROM dt AS d JOIN dh AS h ON h.id = d.id'), (1109, '42S02'))
     check('AC-6 two targets', error(cur, 'DELETE d, h FROM dt AS d JOIN dh AS h ON h.id = d.id')[0], 1064)
     check('AC-6 nothing deleted', rows(cur, 'SELECT id FROM dt ORDER BY id'), [(4,)])
     check('AC-5 QUICK still an option', error(cur, 'DELETE QUICK FROM dh WHERE id = 99'), None)
 
-    check('AC-6 quoted quick requires a visible target',
+    check('AC-2 quoted quick requires a visible target (1109/42S02)',
           error(cur, 'DELETE `quick` FROM dt WHERE id=4'), (1109, '42S02'))
     check('AC-6 FULL JOIN cannot delete rows',
           error(cur, 'DELETE d FROM dt AS d FULL JOIN dh ON d.id=dh.id'), (1064, '42000'))
@@ -233,6 +257,370 @@ def test_delete_target():
         check('AC-6 committed row survives', one(reader.cursor(), 'SELECT id FROM dt'), (4,))
     cur.execute('DELETE `quick` FROM dt AS `quick` JOIN dh ON `quick`.id=dh.id')
     check('AC-5 valid quoted target', cur.rowcount, 1)
+
+    # AC-3: native single-table DELETE, 1054 on undeclared qualifier, ORDER BY/LIMIT refusal,
+    # missing table 1146, user-declared __aux_delete_0 alias.
+    cur.execute('CREATE TABLE ds (id INT PRIMARY KEY, v INT)')
+    cur.execute('INSERT INTO ds VALUES (1, 10), (2, 20), (3, 30)')
+    cur.execute('DELETE d FROM ds AS d WHERE id = 1')
+    check('AC-3 native single-table delete by bare col',
+          (cur.rowcount, rows(cur, 'SELECT id FROM ds ORDER BY id')), (1, [(2,), (3,)]))
+    check('AC-3 undeclared qualifier __aux_delete_0.id returns 1054/42S22',
+          error(cur, 'DELETE d FROM ds AS d WHERE __aux_delete_0.id = 2'), (1054, '42S22'))
+    check('AC-3 ORDER BY rejected on single-table multi-syntax DELETE',
+          error(cur, 'DELETE d FROM ds AS d ORDER BY id'), (1235, '42000'))
+    check('AC-3 LIMIT rejected on single-table multi-syntax DELETE',
+          error(cur, 'DELETE d FROM ds AS d LIMIT 1'), (1235, '42000'))
+    check('AC-3 LIMIT rejected on single-table USING syntax',
+          error(cur, 'DELETE FROM d USING ds AS d LIMIT 1'), (1235, '42000'))
+    check('AC-3 truly missing table still returns 1146/42S02',
+          error(cur, 'DELETE d FROM ds_missing AS d WHERE d.id = 2'), (1146, '42S02'))
+    with connect() as reader:
+        check('AC-3 rejected single-table writes preserve rows',
+              rows(reader.cursor(), 'SELECT id FROM ds ORDER BY id'), [(2,), (3,)])
+    cur.execute('DELETE __aux_delete_0 FROM ds AS __aux_delete_0 WHERE __aux_delete_0.id = 2')
+    check('AC-3 user-declared __aux_delete_0 alias (DELETE t FROM)', cur.rowcount, 1)
+    cur.execute('DELETE FROM __aux_delete_0 USING ds AS __aux_delete_0 WHERE __aux_delete_0.id = 3')
+    check('AC-3 user-declared __aux_delete_0 alias (DELETE FROM t USING)', cur.rowcount, 1)
+
+    # AC-4: ON clauses bind within their join scope before moving to WHERE.
+    cur.execute('CREATE TABLE da (id INT PRIMARY KEY, k INT)')
+    cur.execute('CREATE TABLE db (hid INT, k INT)')
+    cur.execute('CREATE TABLE dc (id INT, hid INT)')
+    cur.execute('INSERT INTO da VALUES (1, 10), (2, 20)')
+    cur.execute('INSERT INTO db VALUES (100, 10), (200, 20)')
+    cur.execute('INSERT INTO dc VALUES (1, 100)')
+    check('AC-4 forward reference in earlier ON is rejected with zero writes',
+          error(cur, 'DELETE a FROM da AS a JOIN db AS b ON c.id = a.id JOIN dc AS c ON c.hid = b.hid'),
+          (1054, '42S22'))
+    with connect() as reader:
+        check('AC-4 forward reference preserves rows',
+              rows(reader.cursor(), 'SELECT id FROM da ORDER BY id'), [(1,), (2,)])
+    cur.execute('DELETE a FROM da AS a JOIN db AS b ON id = 1 AND b.k = a.k JOIN dc AS c ON c.hid = b.hid')
+    check('AC-4 later table same-name column does not make earlier ON bare column ambiguous',
+          (cur.rowcount, rows(cur, 'SELECT id FROM da ORDER BY id')), (1, [(2,)]))
+    check('AC-4 genuine ambiguity in ON still fails with 1052',
+          error(cur, 'DELETE a FROM da AS a JOIN db AS b ON k = 20 JOIN dc AS c ON c.hid = b.hid'),
+          (1052, '23000'))
+    cur.execute('DELETE FROM a USING da AS a INNER JOIN (db AS b LEFT JOIN dc AS c ON c.hid = b.hid) '
+                'ON a.k = b.k WHERE c.hid IS NULL')
+    check('AC-4 non-target sibling outer join preserved',
+          (cur.rowcount, rows(cur, 'SELECT id FROM da ORDER BY id')), (1, []))
+
+    # P1: ON correlated subquery with inner shadowing alias lacking the column,
+    # and non-target aliased JOIN subtree preserving join alias visibility.
+    cur.execute('CREATE TABLE dk (x INT)')
+    cur.execute('INSERT INTO dk VALUES (1), (2)')
+    cur.execute('DELETE FROM da')
+    cur.execute('INSERT INTO da VALUES (1, 10), (2, 20)')
+    cur.execute('DELETE d FROM da AS d JOIN db AS h ON EXISTS (SELECT 1 FROM dk AS d WHERE d.x = id) '
+                'JOIN dc AS c ON c.hid = h.hid AND c.id = d.id')
+    with connect() as reader:
+        rc = reader.cursor()
+        check('P1(a) ON subquery outer column shadowed by inner alias',
+              (cur.rowcount, rows(rc, 'SELECT id, k FROM da ORDER BY id'),
+               rows(rc, 'SELECT hid, k FROM db ORDER BY hid'),
+               rows(rc, 'SELECT id, hid FROM dc ORDER BY id'),
+               rows(rc, 'SELECT x FROM dk ORDER BY x')),
+              (1, [(2, 20)], [(100, 10), (200, 20)], [(1, 100)], [(1,), (2,)]))
+    cur.execute('INSERT INTO da VALUES (1, 10)')
+    cur.execute('DELETE da FROM da JOIN db AS h ON EXISTS (SELECT 1 FROM dk AS da WHERE da.x = id) '
+                'JOIN dc AS c ON c.hid = h.hid AND c.id = da.id')
+    with connect() as reader:
+        check('P1(a) ON subquery unaliased outer column with inner alias da',
+              (cur.rowcount, rows(reader.cursor(), 'SELECT id, k FROM da ORDER BY id')),
+              (1, [(2, 20)]))
+    cur.execute('INSERT INTO da VALUES (1, 10)')
+    cur.execute('DELETE d FROM da AS d JOIN db AS h ON EXISTS (SELECT 1 FROM dk AS d WHERE id BETWEEN d.x AND d.x) '
+                'JOIN dc AS c ON c.hid = h.hid AND c.id = d.id')
+    with connect() as reader:
+        rc = reader.cursor()
+        check('P1 (R3) ON subquery outer column copied by BETWEEN (aliased)',
+              (cur.rowcount, rows(rc, 'SELECT id, k FROM da ORDER BY id')),
+              (1, [(2, 20)]))
+    cur.execute('INSERT INTO da VALUES (1, 10)')
+    cur.execute('DELETE da FROM da JOIN db AS h ON EXISTS (SELECT 1 FROM dk AS da WHERE id BETWEEN da.x AND da.x) '
+                'JOIN dc AS c ON c.hid = h.hid AND c.id = da.id')
+    with connect() as reader:
+        rc = reader.cursor()
+        check('P1 (R3) ON subquery outer column copied by BETWEEN (unaliased)',
+              (cur.rowcount, rows(rc, 'SELECT id, k FROM da ORDER BY id')),
+              (1, [(2, 20)]))
+    cur.execute('DELETE FROM da WHERE id = 2')
+    cur.execute('INSERT INTO da VALUES (2, 20)')
+
+    cur.execute('CREATE TABLE dj (k INT, tag INT)')
+    cur.execute('INSERT INTO dj VALUES (20, 7)')
+    cur.execute('DELETE FROM a USING da AS a JOIN (db AS h JOIN dj AS x ON x.k = h.k) AS j '
+                'ON a.k = tag * 2 + 6')
+    with connect() as reader:
+        rc = reader.cursor()
+        check('P1(b) ON reference to non-target aliased JOIN subtree',
+              (cur.rowcount, rows(rc, 'SELECT id, k FROM da ORDER BY id'),
+               rows(rc, 'SELECT k, tag FROM dj ORDER BY k')),
+              (1, [], [(20, 7)]))
+    cur.execute('INSERT INTO da VALUES (1, 10), (2, 20)')
+    cur.execute('DELETE FROM a USING da AS a JOIN (db JOIN dj ON dj.k = db.k) AS j '
+                'ON a.k = tag + 13 JOIN dc AS c ON c.hid = j.hid')
+    with connect() as reader:
+        rc = reader.cursor()
+        check('P1(b) unaliased inner tables hidden behind JOIN alias with later table',
+              (cur.rowcount, rows(rc, 'SELECT id, k FROM da ORDER BY id')),
+              (0, [(1, 10), (2, 20)]))
+
+    # AC-6: nested preserved outer-join multi-table DELETE is rejected (1235/42000) with zero writes.
+    check('AC-6 nested preserved LEFT JOIN (DELETE t FROM)',
+          error(cur, 'DELETE a FROM da AS a JOIN db AS b ON a.k = b.k LEFT JOIN dc AS c ON c.id = a.id'),
+          (1235, '42000'))
+    check('AC-6 nested preserved LEFT JOIN (DELETE FROM t USING)',
+          error(cur, 'DELETE FROM a USING (da AS a INNER JOIN db AS b ON a.k = b.k) LEFT JOIN dc AS c ON c.id = a.id'),
+          (1235, '42000'))
+    check('AC-6 nested preserved RIGHT JOIN (DELETE FROM t USING)',
+          error(cur, 'DELETE FROM a USING dc AS c RIGHT JOIN (da AS a INNER JOIN db AS b ON a.k = b.k) ON c.id = a.id'),
+          (1235, '42000'))
+    check('AC-6 nested LEFT JOIN under INNER JOIN (DELETE t FROM)',
+          error(cur, 'DELETE a FROM da AS a LEFT JOIN db AS b ON a.k = b.k JOIN dc AS c ON c.id = a.id'),
+          (1235, '42000'))
+    with connect() as reader:
+        rc = reader.cursor()
+        check('AC-6 nested preserved outer-join rejections leave da/db/dc intact',
+              (rows(rc, 'SELECT id, k FROM da ORDER BY id'),
+               rows(rc, 'SELECT hid, k FROM db ORDER BY hid'),
+               rows(rc, 'SELECT id, hid FROM dc ORDER BY id')),
+              ([(1, 10), (2, 20)], [(100, 10), (200, 20)], [(1, 100)]))
+
+    # P0-1: CTE matching physical table name must be rejected without touching the base table.
+    cur.execute('CREATE TABLE cte_phys (id INT PRIMARY KEY, v INT)')
+    cur.execute('INSERT INTO cte_phys VALUES (1, 10), (2, 20)')
+    check('P0-1 single-source CTE matching physical table rejected',
+          error(cur, 'WITH cte_phys AS (SELECT 1 AS id WHERE false) DELETE cte_phys FROM cte_phys'),
+          (1288, 'HY000'))
+    check('P0-1 single-source USING CTE matching physical table rejected',
+          error(cur, 'WITH cte_phys AS (SELECT 1 AS id) DELETE FROM cte_phys USING cte_phys'),
+          (1288, 'HY000'))
+    check('P0-1 aliased CTE matching physical table rejected',
+          error(cur, 'WITH cte_phys AS (SELECT 1 AS id) DELETE x FROM cte_phys AS x'),
+          (1288, 'HY000'))
+    check('P0-1 multi-table CTE target matching physical table rejected',
+          error(cur, 'WITH cte_phys AS (SELECT 1 AS id) DELETE cte_phys FROM cte_phys JOIN da ON cte_phys.id = da.id'),
+          (1288, 'HY000'))
+    with connect() as reader:
+        rc = reader.cursor()
+        check('P0-1 CTE rejections preserve full cte_phys and da rowsets',
+              (rows(rc, 'SELECT id, v FROM cte_phys ORDER BY id'),
+               rows(rc, 'SELECT id, k FROM da ORDER BY id')),
+              ([(1, 10), (2, 20)], [(1, 10), (2, 20)]))
+    cur.execute('WITH helper AS (SELECT 1 AS id) DELETE cte_phys FROM cte_phys JOIN helper ON cte_phys.id = helper.id')
+    with connect() as reader:
+        check('P0-1 valid physical target joined to CTE succeeds',
+              (cur.rowcount, rows(reader.cursor(), 'SELECT id, v FROM cte_phys ORDER BY id')),
+              (1, [(2, 20)]))
+
+    # P0-3: illegal alias declaration at target slot of DELETE FROM ... USING must fail cleanly.
+    cur.execute('CREATE TABLE actual_tbl (id INT PRIMARY KEY, v INT)')
+    cur.execute('INSERT INTO actual_tbl VALUES (1, 100), (2, 200)')
+    check('P0-3 illegal alias declaration with AS at DELETE FROM target rejected',
+          error(cur, 'DELETE FROM old_name AS d USING actual_tbl AS d WHERE d.id = 1'),
+          (1064, '42000'))
+    check('P0-3 illegal bare alias declaration at DELETE FROM target rejected',
+          error(cur, 'DELETE FROM actual_tbl d USING actual_tbl AS d WHERE d.id = 1'),
+          (1064, '42000'))
+    with connect() as reader:
+        check('P0-3 rejected alias declarations preserve actual_tbl',
+              rows(reader.cursor(), 'SELECT id, v FROM actual_tbl ORDER BY id'),
+              [(1, 100), (2, 200)])
+    cur.execute('DELETE FROM d USING actual_tbl AS d WHERE d.id = 1')
+    with connect() as reader:
+        check('P0-3 valid DELETE FROM d USING actual_tbl AS d succeeds',
+              (cur.rowcount, rows(reader.cursor(), 'SELECT id, v FROM actual_tbl ORDER BY id')),
+              (1, [(2, 200)]))
+
+    # P0-2: effective schema matching prevents cross-schema deletion and false 1066.
+    other_db = f'{DB}_b'
+    try:
+        cur.execute(f'DROP DATABASE IF EXISTS {other_db}')
+        cur.execute(f'CREATE DATABASE {other_db}')
+        cur.execute(f'CREATE TABLE {DB}.xt (id INT PRIMARY KEY, v INT)')
+        cur.execute(f'CREATE TABLE {other_db}.xt (id INT PRIMARY KEY, v INT)')
+        cur.execute(f'INSERT INTO {DB}.xt VALUES (1, 10), (2, 20), (3, 30)')
+        cur.execute(f'INSERT INTO {other_db}.xt VALUES (1, 100), (2, 200), (3, 300)')
+        check('P0-2 unqualified target cannot delete another schema table (DELETE t FROM b.t)',
+              error(cur, f'DELETE xt FROM {other_db}.xt'),
+              (1109, '42S02'))
+        check('P0-2 unqualified target cannot delete another schema table (DELETE FROM t USING b.t)',
+              error(cur, f'DELETE FROM xt USING {other_db}.xt'),
+              (1109, '42S02'))
+        with connect() as reader:
+            rc = reader.cursor()
+            check('P0-2 rejected cross-schema deletes preserve both tables',
+                  (rows(rc, f'SELECT id, v FROM {DB}.xt ORDER BY id'),
+                   rows(rc, f'SELECT id, v FROM {other_db}.xt ORDER BY id')),
+                  ([(1, 10), (2, 20), (3, 30)], [(1, 100), (2, 200), (3, 300)]))
+        cur.execute(f'DELETE {DB}.xt FROM {DB}.xt JOIN {other_db}.xt ON {DB}.xt.id = {other_db}.xt.id '
+                    f'WHERE {DB}.xt.id = 1')
+        with connect() as reader:
+            rc = reader.cursor()
+            check('P0-2 explicit current schema target avoids false 1066 and deletes only a.xt',
+                  (cur.rowcount,
+                   rows(rc, f'SELECT id, v FROM {DB}.xt ORDER BY id'),
+                   rows(rc, f'SELECT id, v FROM {other_db}.xt ORDER BY id')),
+                  (1, [(2, 20), (3, 30)], [(1, 100), (2, 200), (3, 300)]))
+        cur.execute(f'DELETE {other_db}.xt FROM {DB}.xt JOIN {other_db}.xt ON {DB}.xt.id = {other_db}.xt.id '
+                    f'WHERE {other_db}.xt.id = 2')
+        with connect() as reader:
+            rc = reader.cursor()
+            check('P0-2 explicit other schema target deletes only b.xt',
+                  (cur.rowcount,
+                   rows(rc, f'SELECT id, v FROM {DB}.xt ORDER BY id'),
+                   rows(rc, f'SELECT id, v FROM {other_db}.xt ORDER BY id')),
+                  (1, [(2, 20), (3, 30)], [(1, 100), (3, 300)]))
+        cur.execute(f'DELETE {DB}.xt FROM {other_db}.xt JOIN {DB}.xt ON {DB}.xt.id = {other_db}.xt.id '
+                    f'WHERE {DB}.xt.id = 3')
+        with connect() as reader:
+            rc = reader.cursor()
+            check('P0-2 explicit target second in FROM deletes only a.xt',
+                  (cur.rowcount,
+                   rows(rc, f'SELECT id, v FROM {DB}.xt ORDER BY id'),
+                   rows(rc, f'SELECT id, v FROM {other_db}.xt ORDER BY id')),
+                  (1, [(2, 20)], [(1, 100), (3, 300)]))
+        cur.execute(f'INSERT INTO {DB}.xt VALUES (1, 10)')
+        cur.execute(f'DELETE xt FROM {DB}.xt JOIN {other_db}.xt ON {DB}.xt.id = {other_db}.xt.id '
+                    f'WHERE {DB}.xt.id = 1')
+        with connect() as reader:
+            rc = reader.cursor()
+            check('P0-2 unqualified target with current-db and other-db sources deletes only current-db',
+                  (cur.rowcount,
+                   rows(rc, f'SELECT id, v FROM {DB}.xt ORDER BY id'),
+                   rows(rc, f'SELECT id, v FROM {other_db}.xt ORDER BY id')),
+                  (1, [(2, 20)], [(1, 100), (3, 300)]))
+        check('P0-2 genuine duplicate same-schema table still raises 1066',
+              error(cur, f'DELETE xt FROM {DB}.xt JOIN xt ON {DB}.xt.id = xt.id')[0],
+              1066)
+
+        # P0-1 (R2): three-part catalog.schema.table must be rejected in multi-table DELETE
+        # without dropping catalogname and mutating local schema.table.
+        check('P0-1 three-part target rejected (DELETE FROM cat.db.t USING db.t)',
+              error(cur, f'DELETE FROM foreign_catalog.{DB}.xt USING {DB}.xt WHERE {DB}.xt.id = 2'),
+              (1064, '42000'))
+        check('P0-1 three-part source rejected (DELETE db.t FROM cat.db.t JOIN ...)',
+              error(cur, f'DELETE {DB}.xt FROM foreign_catalog.{DB}.xt JOIN {DB}.xt AS x2 ON {DB}.xt.id = x2.id'),
+              (1064, '42000'))
+        check('P0-1 three-part single source rejected (DELETE t FROM cat.db.t)',
+              error(cur, f'DELETE xt FROM foreign_catalog.{DB}.xt WHERE xt.id = 2'),
+              (1064, '42000'))
+        with connect() as reader:
+            check('P0-1 three-part rejections preserve local xt rowset',
+                  rows(reader.cursor(), f'SELECT id, v FROM {DB}.xt ORDER BY id'),
+                  [(2, 20)])
+
+        # P0-2 (R2): explicit target schema must survive even when matching source is
+        # unqualified, preventing fallback along search_path (e.g. mysql.t) when cur_db.t
+        # does not exist; unqualified temp-table deletes remain valid.
+        probe_tbl = 'codex044_probe_t'
+        cur.execute(f'DROP TABLE IF EXISTS mysql.{probe_tbl}')
+        cur.execute(f'CREATE TABLE mysql.{probe_tbl} (id INT PRIMARY KEY, v INT)')
+        try:
+            cur.execute(f'INSERT INTO mysql.{probe_tbl} VALUES (1, 100), (2, 200)')
+            check('P0-2 explicit target schema preserved on single-source missing table',
+                  error(cur, f'DELETE {DB}.{probe_tbl} FROM {probe_tbl} WHERE id = 2'),
+                  (1146, '42S02'))
+            check('P0-2 explicit target schema preserved on JOIN missing table',
+                  error(cur, f'DELETE {DB}.{probe_tbl} FROM {probe_tbl} JOIN {DB}.xt ON {probe_tbl}.id = {DB}.xt.id'),
+                  (1146, '42S02'))
+            check('P0-2 explicit target schema preserved on USING missing table',
+                  error(cur, f'DELETE FROM {DB}.{probe_tbl} USING {probe_tbl} JOIN {DB}.xt ON {probe_tbl}.id = {DB}.xt.id'),
+                  (1146, '42S02'))
+            with connect() as reader:
+                check('P0-2 missing current-db table never deletes search_path table',
+                      rows(reader.cursor(), f'SELECT id, v FROM mysql.{probe_tbl} ORDER BY id'),
+                      [(1, 100), (2, 200)])
+        finally:
+            cur.execute(f'DROP TABLE IF EXISTS mysql.{probe_tbl}')
+
+        cur.execute('CREATE TEMPORARY TABLE tmp_p02 (id INT PRIMARY KEY, v INT)')
+        try:
+            cur.execute('INSERT INTO tmp_p02 VALUES (2, 20), (3, 30)')
+            cur.execute(f'DELETE tmp_p02 FROM tmp_p02 JOIN {DB}.xt ON {DB}.xt.id = tmp_p02.id')
+            check('P0-2 unqualified temporary table target still deletes via search_path',
+                  (cur.rowcount, rows(cur, 'SELECT id, v FROM tmp_p02 ORDER BY id')),
+                  (1, [(3, 30)]))
+            cur.execute('DELETE t FROM tmp_p02 AS t WHERE t.id = 3')
+            check('P0-2 aliased temporary table single-source delete works',
+                  (cur.rowcount, rows(cur, 'SELECT id, v FROM tmp_p02 ORDER BY id')),
+                  (1, []))
+        finally:
+            cur.execute('DROP TEMPORARY TABLE IF EXISTS tmp_p02')
+
+        # P0 (R3): explicit cur_db.t matching unqualified source t when a session temporary
+        # table shadows persistent cur_db.t must route to pg_temp and never mutate cur_db.t.
+        cur.execute(f'CREATE TABLE {DB}.tmp_shadow (id INT PRIMARY KEY, v INT)')
+        cur.execute(f'INSERT INTO {DB}.tmp_shadow VALUES (1, 10), (2, 20)')
+        cur.execute('CREATE TEMPORARY TABLE tmp_shadow (id INT PRIMARY KEY, v INT)')
+        try:
+            cur.execute('INSERT INTO tmp_shadow VALUES (1, 100), (2, 200)')
+            cur.execute(f'DELETE {DB}.tmp_shadow FROM tmp_shadow WHERE id = 1')
+            with connect() as reader:
+                check('P0 (R3) explicit cur_db.t with shadowing temp deletes temp only (single-source)',
+                      (cur.rowcount,
+                       rows(cur, 'SELECT id, v FROM tmp_shadow ORDER BY id'),
+                       rows(reader.cursor(), f'SELECT id, v FROM {DB}.tmp_shadow ORDER BY id')),
+                      (1, [(2, 200)], [(1, 10), (2, 20)]))
+            cur.execute(f'DELETE {DB}.tmp_shadow FROM tmp_shadow JOIN {DB}.xt ON {DB}.xt.id = tmp_shadow.id')
+            with connect() as reader:
+                check('P0 (R3) explicit cur_db.t with shadowing temp deletes temp only (JOIN)',
+                      (cur.rowcount,
+                       rows(cur, 'SELECT id, v FROM tmp_shadow ORDER BY id'),
+                       rows(reader.cursor(), f'SELECT id, v FROM {DB}.tmp_shadow ORDER BY id')),
+                      (1, [], [(1, 10), (2, 20)]))
+        finally:
+            cur.execute('DROP TEMPORARY TABLE IF EXISTS tmp_shadow')
+            cur.execute(f'DROP TABLE IF EXISTS {DB}.tmp_shadow')
+    finally:
+        cur.execute(f'DROP DATABASE IF EXISTS {other_db}')
+
+    # P0-3 (R2): bare relation/alias in ON must fail with 1054 in ON scope instead of
+    # parsing as whole-row Var/RowExpr and rebinding to a later table column in WHERE.
+    cur.execute('CREATE TABLE dc_d (id INT, d INT, j INT)')
+    cur.execute('INSERT INTO dc_d VALUES (1, NULL, NULL), (2, NULL, NULL)')
+    cur.execute('DELETE FROM da')
+    cur.execute('INSERT INTO da VALUES (1, 10), (2, 20)')
+    check('P0-3 (R2) bare table alias d IS NULL in early ON rejected cleanly',
+          error(cur, 'DELETE d FROM da AS d JOIN db AS b ON d IS NULL JOIN dc_d AS c ON c.id = d.id'),
+          (1054, '42S22'))
+    check('P0-3 (R2) bare join alias j IS NULL in early ON rejected cleanly',
+          error(cur, 'DELETE FROM a USING da AS a JOIN (db AS h JOIN dj AS x ON x.k = h.k) AS j '
+                     'ON j IS NULL JOIN dc_d AS c ON c.id = a.id'),
+          (1054, '42S22'))
+    with connect() as reader:
+        check('P0-3 (R2) rejected ON whole-row refs preserve da rowset',
+              rows(reader.cursor(), 'SELECT id, k FROM da ORDER BY id'),
+              [(1, 10), (2, 20)])
+
+    # P1 (R2/R3): client-forged 5-field internal marker must not invoke outer column resolution
+    # in ordinary SELECT or outside the active DELETE ON rewrite nodes (both bare and nonce forms).
+    forged_outer = '`\x01pg_mysql outer col`.`1`.`' + DB + '`.`da`.`k`'
+    forged_nonce = '`\x01pg_mysql outer col:0000000000000000`.`1`.`' + DB + '`.`da`.`k`'
+    check('P1 (R2) forged 5-field marker in ordinary SELECT is rejected',
+          error(cur, f'SELECT {forged_outer} FROM da'),
+          (1064, '42000'))
+    check('P1 (R3) forged nonce 5-field marker in ordinary SELECT is rejected',
+          error(cur, f'SELECT {forged_nonce} FROM da'),
+          (1064, '42000'))
+    check('P1 (R2) forged 5-field marker in SELECT subquery is rejected (no outer lookup)',
+          error(cur, f'SELECT 1 FROM da WHERE EXISTS (SELECT {forged_outer} FROM dk AS da)'),
+          (1064, '42000'))
+    check('P1 (R2) forged 5-field marker in DELETE WHERE alongside active ON SubLink is rejected',
+          error(cur, 'DELETE d FROM da AS d JOIN db AS h ON EXISTS (SELECT 1 FROM dk AS d WHERE d.x = id) '
+                     f'JOIN dc AS c ON c.hid = h.hid WHERE EXISTS (SELECT 1 FROM dk AS x WHERE x.x = {forged_outer})'),
+          (1064, '42000'))
+    check('P1 (R3) forged nonce 5-field marker in DELETE WHERE alongside active ON SubLink is rejected',
+          error(cur, 'DELETE d FROM da AS d JOIN db AS h ON EXISTS (SELECT 1 FROM dk AS d WHERE d.x = id) '
+                     f'JOIN dc AS c ON c.hid = h.hid WHERE EXISTS (SELECT 1 FROM dk AS x WHERE x.x = {forged_nonce})'),
+          (1064, '42000'))
+    with connect() as reader:
+        check('P1 (R2) forged marker rejection leaves da rowset intact',
+              rows(reader.cursor(), 'SELECT id, k FROM da ORDER BY id'),
+              [(1, 10), (2, 20)])
 
 
 def test_group_levels():

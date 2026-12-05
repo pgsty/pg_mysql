@@ -39,12 +39,19 @@
 #include "commands/defrem.h"
 #include "commands/extension.h"
 #include "common/hashfn.h"
+#include "common/pg_prng.h"
 #include "mb/pg_wchar.h"
 #include "utils/formatting.h"
 #include "nodes/makefuncs.h"
 #include "nodes/nodeFuncs.h"
+#include "parser/analyze.h"
+#include "parser/parse_clause.h"
+#include "parser/parse_cte.h"
+#include "parser/parse_node.h"
+#include "parser/parse_relation.h"
 #include "parser/parse_type.h"
 #include "parser/parser.h"
+#include "parser/parsetree.h"
 #include "catalog/pg_type.h"
 #include "utils/builtins.h"
 #include "utils/fmgroids.h"
@@ -2395,6 +2402,9 @@ check_dml_rv_db_selected(RangeVar *rv, List *ctes)
 
 	if (rv == NULL || rv->schemaname != NULL)
 		return;
+	if (rv->catalogname != NULL &&
+		strcmp(rv->catalogname, MYS_MULTI_DELETE_TARGET) == 0)
+		return;
 	if (pg_strcasecmp(rv->relname, "dual") == 0 || cte_name_in_list(ctes, rv->relname))
 		return;
 	if (rv->relpersistence == RELPERSISTENCE_TEMP)
@@ -2535,6 +2545,818 @@ check_dml_db_selected(Node *stmt)
 			check_dml_db_walker(using_item, ctes);
 		check_dml_db_walker(del->whereClause, ctes);
 	}
+}
+
+/* ----------------------------------------------------------------
+ * Multi-table DELETE and column-reference diagnostics
+ * ----------------------------------------------------------------
+ */
+typedef struct DeleteJoinBindCtx
+{
+	ParseState *root_pstate;
+	ParseState *top_pstate;
+	List	   *orig_refs;
+	List	   *copy_refs;
+	char		outer_marker[48];
+	bool		outer_used;
+} DeleteJoinBindCtx;
+
+typedef struct DeleteOuterColState
+{
+	MemoryContextCallback cb;
+	ParseState *top_pstate;
+	char		marker[48];
+	bool		active;
+	struct DeleteOuterColState *prev;
+} DeleteOuterColState;
+
+static pre_parse_analyze_hook_type prev_pre_parse_analyze_hook = NULL;
+static post_parse_analyze_hook_type prev_post_parse_analyze_hook = NULL;
+static DeleteJoinBindCtx *active_delete_bind_ctx = NULL;
+static DeleteOuterColState *active_outer_col_state = NULL;
+
+static ParseState *
+root_parsestate(ParseState *pstate)
+{
+	while (pstate != NULL && pstate->parentParseState != NULL)
+		pstate = pstate->parentParseState;
+	return pstate;
+}
+
+static void
+unlink_delete_outer_col_state(DeleteOuterColState *st)
+{
+	DeleteOuterColState **pp;
+
+	for (pp = &active_outer_col_state; *pp != NULL; pp = &(*pp)->prev)
+	{
+		if (*pp == st)
+		{
+			*pp = st->prev;
+			break;
+		}
+	}
+	st->active = false;
+	memset(st->marker, 0, sizeof(st->marker));
+}
+
+static void
+reset_delete_outer_col_state(void *arg)
+{
+	unlink_delete_outer_col_state((DeleteOuterColState *) arg);
+}
+
+static void
+clear_delete_outer_col_state_for_pstate(ParseState *top_pstate)
+{
+	DeleteOuterColState *st = active_outer_col_state;
+
+	while (st != NULL)
+	{
+		DeleteOuterColState *prev = st->prev;
+
+		if (st->top_pstate == top_pstate)
+			unlink_delete_outer_col_state(st);
+		st = prev;
+	}
+}
+
+static const char *
+get_ctx_outer_marker(DeleteJoinBindCtx *ctx)
+{
+	if (!ctx->outer_used)
+	{
+		DeleteOuterColState *st;
+
+		for (st = active_outer_col_state; st != NULL; st = st->prev)
+		{
+			if (st->active && st->top_pstate == ctx->top_pstate)
+			{
+				strlcpy(ctx->outer_marker, st->marker, sizeof(ctx->outer_marker));
+				ctx->outer_used = true;
+				return ctx->outer_marker;
+			}
+		}
+		{
+			uint64		nonce = 0;
+
+			if (!pg_strong_random(&nonce, sizeof(nonce)))
+				nonce = pg_prng_uint64(&pg_global_prng_state);
+			snprintf(ctx->outer_marker, sizeof(ctx->outer_marker),
+					 MYS_OUTER_COL_MARKER ":%016llx",
+					 (unsigned long long) nonce);
+			ctx->outer_used = true;
+		}
+	}
+	return ctx->outer_marker;
+}
+
+static void
+register_delete_outer_marker(ParseState *top_pstate, const char *marker)
+{
+	MemoryContext mcxt;
+	MemoryContext oldcxt;
+	DeleteOuterColState *st;
+
+	if (top_pstate == NULL || marker == NULL || marker[0] == '\0')
+		return;
+
+	for (st = active_outer_col_state; st != NULL; st = st->prev)
+	{
+		if (st->active && st->top_pstate == top_pstate &&
+			strcmp(st->marker, marker) == 0)
+			return;
+	}
+
+	mcxt = GetMemoryChunkContext(top_pstate);
+	oldcxt = MemoryContextSwitchTo(mcxt);
+	st = palloc0(sizeof(DeleteOuterColState));
+	st->top_pstate = top_pstate;
+	strlcpy(st->marker, marker, sizeof(st->marker));
+	st->active = true;
+	st->prev = active_outer_col_state;
+	st->cb.func = reset_delete_outer_col_state;
+	st->cb.arg = st;
+	MemoryContextRegisterResetCallback(mcxt, &st->cb);
+	active_outer_col_state = st;
+	MemoryContextSwitchTo(oldcxt);
+}
+
+static bool
+is_registered_outer_on_colref(ParseState *pstate, const ColumnRef *cref)
+{
+	ParseState *top_pstate = root_parsestate(pstate);
+	DeleteOuterColState *st;
+	const char *head;
+
+	if (top_pstate == NULL || cref == NULL || list_length(cref->fields) != 5 ||
+		!IsA(linitial(cref->fields), String))
+		return false;
+	head = strVal(linitial(cref->fields));
+	for (st = active_outer_col_state; st != NULL; st = st->prev)
+	{
+		if (st->active && st->top_pstate == top_pstate &&
+			strcmp(head, st->marker) == 0)
+			return true;
+	}
+	return false;
+}
+
+/*
+ * Resolve a tagged correlated ON reference inside the target outer ParseState
+ * when an inner subquery alias shadowed its qualifier on second parse.
+ */
+static Node *
+resolve_outer_on_colref(ParseState *cur_pstate, ColumnRef *cref)
+{
+	int			levelsup;
+	const char *nspname;
+	const char *refname;
+	const char *colname;
+	ParseState *target_pstate = cur_pstate;
+	ParseNamespaceItem *nsitem;
+
+	if (list_length(cref->fields) != 5)
+		return NULL;
+	foreach_ptr(Node, f, cref->fields)
+	{
+		if (!IsA(f, String))
+			return NULL;
+	}
+	levelsup = atoi(strVal(lsecond(cref->fields)));
+	nspname = strVal(lthird(cref->fields));
+	refname = strVal(lfourth(cref->fields));
+	colname = strVal(llast(cref->fields));
+
+	if (levelsup <= 0)
+		return NULL;
+	for (int i = 0; i < levelsup && target_pstate != NULL; i++)
+		target_pstate = target_pstate->parentParseState;
+	if (target_pstate == NULL)
+		return NULL;
+
+	nsitem = refnameNamespaceItem(target_pstate,
+								  nspname[0] != '\0' ? nspname : NULL,
+								  refname,
+								  cref->location,
+								  NULL);
+	if (nsitem == NULL)
+		return NULL;
+
+	return scanNSItemForColumn(cur_pstate, nsitem, levelsup, colname,
+							   cref->location);
+}
+
+/*
+ * Map an unknown table/alias qualifier in a column reference (CRERR_NO_RTE)
+ * to 1054/42S22 instead of PostgreSQL's 1146/42S02, leaving FROM-table errors,
+ * relation.* references, and cross-database errors unchanged.
+ */
+static Node *
+mys_post_columnref_hook(ParseState *pstate, ColumnRef *cref, Node *var)
+{
+	int			nfields;
+
+	if (var != NULL || cref == NULL)
+		return NULL;
+
+	nfields = list_length(cref->fields);
+	if (nfields == 5 && is_registered_outer_on_colref(pstate, cref))
+		return resolve_outer_on_colref(pstate, cref);
+
+	if (nfields < 2 || nfields > 4 || IsA(llast(cref->fields), A_Star))
+		return NULL;
+
+	if (nfields == 4)
+	{
+		const char *catname = strVal(linitial(cref->fields));
+		const char *dbname = get_database_name(MyDatabaseId);
+
+		if (dbname == NULL || strcmp(catname, dbname) != 0)
+			return NULL;
+	}
+
+	ereport(ERROR,
+			(errcode(ERRCODE_UNDEFINED_COLUMN),
+			 errmsg("Unknown column '%s'", NameListToString(cref->fields)),
+			 parser_errposition(pstate, cref->location)));
+	return NULL;
+}
+
+static bool
+is_multi_delete_target(const DeleteStmt *del)
+{
+	return del != NULL && del->relation != NULL &&
+		del->relation->catalogname != NULL &&
+		strcmp(del->relation->catalogname, MYS_MULTI_DELETE_TARGET) == 0;
+}
+
+static bool
+cte_name_exact_in_list(List *ctes, const char *name)
+{
+	foreach_ptr(char, cte, ctes)
+	{
+		if (strcmp(cte, name) == 0)
+			return true;
+	}
+	return false;
+}
+
+static RangeVar *
+find_rangevar_by_index_in_node(Node *node, int *cur_idx, int target_idx)
+{
+	check_stack_depth();
+	if (node == NULL)
+		return NULL;
+	if (IsA(node, RangeVar))
+	{
+		if (*cur_idx == target_idx)
+			return (RangeVar *) node;
+		(*cur_idx)++;
+		return NULL;
+	}
+	if (IsA(node, JoinExpr))
+	{
+		JoinExpr   *j = (JoinExpr *) node;
+		RangeVar   *l = find_rangevar_by_index_in_node(j->larg, cur_idx, target_idx);
+
+		return l ? l : find_rangevar_by_index_in_node(j->rarg, cur_idx, target_idx);
+	}
+	return NULL;
+}
+
+static void
+find_multi_delete_source_by_index(List *from, int target_idx,
+								  RangeVar **source_out, Node **root_out)
+{
+	int			cur_idx = 0;
+
+	*source_out = NULL;
+	*root_out = NULL;
+	if (target_idx < 0)
+		return;
+	foreach_ptr(Node, item, from)
+	{
+		RangeVar   *found = find_rangevar_by_index_in_node(item, &cur_idx, target_idx);
+
+		if (found != NULL)
+		{
+			*source_out = found;
+			*root_out = item;
+			return;
+		}
+	}
+}
+
+static bool
+node_contains_target(const Node *node, const RangeVar *source)
+{
+	check_stack_depth();
+	if (node == NULL)
+		return false;
+	if (node == (const Node *) source)
+		return true;
+	if (IsA(node, JoinExpr))
+	{
+		const JoinExpr *j = (const JoinExpr *) node;
+
+		return node_contains_target(j->larg, source) ||
+			node_contains_target(j->rarg, source);
+	}
+	return false;
+}
+
+static bool
+collect_join_colrefs_walker(Node *node, void *context)
+{
+	List	  **refs = (List **) context;
+
+	if (node == NULL)
+		return false;
+	if (IsA(node, ColumnRef))
+	{
+		ColumnRef  *cr = (ColumnRef *) node;
+		int			nfields = list_length(cr->fields);
+
+		if ((nfields == 1 || nfields == 2) && IsA(llast(cr->fields), String))
+			*refs = lappend(*refs, cr);
+		return false;
+	}
+	return raw_expression_tree_walker(node, collect_join_colrefs_walker, context);
+}
+
+static void
+collect_spine_quals_colrefs(Node *node, const RangeVar *source, List **refs)
+{
+	const JoinExpr *j;
+
+	check_stack_depth();
+	if (node == NULL || node == (const Node *) source || !IsA(node, JoinExpr))
+		return;
+	j = (const JoinExpr *) node;
+	if (node_contains_target(j->larg, source))
+		collect_spine_quals_colrefs(j->larg, source, refs);
+	else if (node_contains_target(j->rarg, source))
+		collect_spine_quals_colrefs(j->rarg, source, refs);
+	else
+		return;
+
+	(void) collect_join_colrefs_walker(j->quals, refs);
+}
+
+static ParseNamespaceItem *
+find_visible_nsitem_for_var(ParseState *owner, const Var *v)
+{
+	foreach_ptr(ParseNamespaceItem, nsitem, owner->p_namespace)
+	{
+		int			nscols;
+
+		if (!nsitem->p_rel_visible)
+			continue;
+		if (v->varattno < InvalidAttrNumber)
+		{
+			if (nsitem->p_rtindex == v->varno)
+				return nsitem;
+			continue;
+		}
+		if (nsitem->p_nscolumns == NULL || nsitem->p_names == NULL)
+			continue;
+		nscols = list_length(nsitem->p_names->colnames);
+		for (int i = 0; i < nscols; i++)
+		{
+			ParseNamespaceColumn *col = &nsitem->p_nscolumns[i];
+
+			if (col->p_varno == v->varno && col->p_varattno == v->varattno)
+				return nsitem;
+		}
+	}
+	return NULL;
+}
+
+static bool
+is_refname_shadowed(ParseState *cur_pstate, ParseState *owner, const char *refname)
+{
+	for (ParseState *p = cur_pstate; p != NULL && p != owner; p = p->parentParseState)
+	{
+		foreach_ptr(ParseNamespaceItem, nsitem, p->p_namespace)
+		{
+			if (!nsitem->p_rel_visible)
+				continue;
+			if (nsitem->p_lateral_only && !p->p_lateral_active)
+				continue;
+			if (strcmp(nsitem->p_names->aliasname, refname) == 0)
+				return true;
+		}
+	}
+	return false;
+}
+
+static bool
+is_unaliased_rel_shadowed(ParseState *cur_pstate, ParseState *owner, Oid relid)
+{
+	for (ParseState *p = cur_pstate; p != NULL && p != owner; p = p->parentParseState)
+	{
+		foreach_ptr(ParseNamespaceItem, nsitem, p->p_namespace)
+		{
+			RangeTblEntry *rte = nsitem->p_rte;
+
+			if (!nsitem->p_rel_visible)
+				continue;
+			if (nsitem->p_lateral_only && !p->p_lateral_active)
+				continue;
+			if (rte->rtekind == RTE_RELATION && rte->relid == relid && rte->alias == NULL)
+				return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * Qualify bare (or unaliased table.col) references inside ON clauses along
+ * the target join spine with the visible ParseNamespaceItem they resolved to
+ * within that join's own namespace, so later tables moved alongside USING
+ * cannot shadow or collide with them when the ON conditions move to WHERE.
+ * Preserves aliased JOIN subtrees (via the join alias) and tags correlated
+ * references whose outer qualifier is shadowed by an inner subquery alias.
+ */
+static Node *
+mys_delete_bind_columnref(ParseState *cur_pstate, ColumnRef *cref, Node *var)
+{
+	DeleteJoinBindCtx *ctx = active_delete_bind_ctx;
+	Var		   *v;
+	ParseState *owner;
+	ParseNamespaceItem *nsitem;
+	RangeTblEntry *rte;
+	ColumnRef  *orig;
+	int			nfields;
+	int			idx = -1;
+
+	if (var == NULL)
+		return mys_post_columnref_hook(cur_pstate, cref, NULL);
+
+	if (ctx == NULL)
+		return NULL;
+
+	nfields = list_length(cref->fields);
+	if ((nfields != 1 && nfields != 2) || !IsA(llast(cref->fields), String))
+		return NULL;
+
+	for (int i = 0; i < list_length(ctx->copy_refs); i++)
+	{
+		if (list_nth(ctx->copy_refs, i) == cref)
+		{
+			idx = i;
+			break;
+		}
+	}
+	if (idx < 0)
+		return NULL;
+
+	/*
+	 * MySQL ON clauses do not accept PostQUEL bare table/alias references as
+	 * scalar expressions; reject whole-row Var / RowExpr now so moving ON into
+	 * WHERE cannot rebind them to a same-named column in a later table.
+	 */
+	if ((IsA(var, Var) && ((Var *) var)->varattno == InvalidAttrNumber) ||
+		IsA(var, RowExpr))
+		ereport(ERROR,
+				(errcode(ERRCODE_UNDEFINED_COLUMN),
+				 errmsg("Unknown column '%s' in 'on clause'",
+						NameListToString(cref->fields)),
+				 parser_errposition(cur_pstate, cref->location)));
+
+	if (!IsA(var, Var))
+		return NULL;
+
+	v = (Var *) var;
+
+	owner = cur_pstate;
+	for (int i = 0; i < v->varlevelsup && owner != NULL; i++)
+		owner = owner->parentParseState;
+	if (owner != ctx->root_pstate)
+		return NULL;
+
+	nsitem = find_visible_nsitem_for_var(owner, v);
+	if (nsitem == NULL)
+		return NULL;
+	rte = nsitem->p_rte;
+	orig = list_nth_node(ColumnRef, ctx->orig_refs, idx);
+
+	if (rte->rtekind == RTE_RELATION && rte->alias == NULL)
+	{
+		char	   *nspname = get_namespace_name(get_rel_namespace(rte->relid));
+		char	   *relname = get_rel_name(rte->relid);
+
+		if (nspname != NULL && relname != NULL)
+		{
+			if (v->varlevelsup > 0 && is_unaliased_rel_shadowed(cur_pstate, owner, rte->relid))
+			{
+				const char *marker = get_ctx_outer_marker(ctx);
+
+				orig->fields = list_make5(makeString(pstrdup(marker)),
+										  makeString(psprintf("%d", v->varlevelsup)),
+										  makeString(nspname),
+										  makeString(relname),
+										  copyObject(llast(orig->fields)));
+			}
+			else
+				orig->fields = list_make3(makeString(nspname),
+										  makeString(relname),
+										  copyObject(llast(orig->fields)));
+		}
+	}
+	else if (nfields == 1 && nsitem->p_names != NULL)
+	{
+		const char *qual = nsitem->p_names->aliasname;
+
+		if (qual != NULL)
+		{
+			if (v->varlevelsup > 0 && is_refname_shadowed(cur_pstate, owner, qual))
+			{
+				const char *marker = get_ctx_outer_marker(ctx);
+
+				orig->fields = list_make5(makeString(pstrdup(marker)),
+										  makeString(psprintf("%d", v->varlevelsup)),
+										  makeString(pstrdup("")),
+										  makeString(pstrdup(qual)),
+										  copyObject(llast(orig->fields)));
+			}
+			else
+				orig->fields = list_make2(makeString(pstrdup(qual)),
+										  copyObject(llast(orig->fields)));
+		}
+	}
+
+	return NULL;
+}
+
+static void
+strip_multi_delete_source(Node *node, const RangeVar *source,
+						  List **siblings, List **on_quals)
+{
+	JoinExpr   *j;
+
+	check_stack_depth();
+	if (node == NULL || node == (const Node *) source)
+		return;
+	Assert(IsA(node, JoinExpr));
+	j = (JoinExpr *) node;
+	if (node_contains_target(j->larg, source))
+	{
+		strip_multi_delete_source(j->larg, source, siblings, on_quals);
+		*siblings = lappend(*siblings, j->rarg);
+	}
+	else
+	{
+		Assert(node_contains_target(j->rarg, source));
+		*siblings = lappend(*siblings, j->larg);
+		strip_multi_delete_source(j->rarg, source, siblings, on_quals);
+	}
+	if (j->quals != NULL)
+		*on_quals = lappend(*on_quals, j->quals);
+}
+
+static void
+prepare_multi_delete_stmt(ParseState *pstate, DeleteStmt *del, List *visible_ctes)
+{
+	RangeVar   *source = NULL;
+	Node	   *root_item = NULL;
+	List	   *new_using = NIL;
+	List	   *on_quals = NIL;
+	const char *target_schema;
+	int			target_idx;
+
+	if (!is_multi_delete_target(del))
+		return;
+
+	target_schema = (del->relation->schemaname != NULL) ?
+		pstrdup(del->relation->schemaname) : NULL;
+	target_idx = (del->relation->alias != NULL) ? atoi(del->relation->alias->aliasname) : -1;
+	find_multi_delete_source_by_index(del->usingClause, target_idx, &source, &root_item);
+	if (source == NULL)
+		return;
+
+	/*
+	 * Reject CTE / ENR targets BEFORE normalizing or opening any physical
+	 * table of the same name.
+	 */
+	if (source->schemaname == NULL && cte_name_exact_in_list(visible_ctes, source->relname))
+		ereport(ERROR,
+				(errcode(MAKE_SQLSTATE('M','1','2','8','8')),
+				 errmsg("The target table %s of the DELETE is not updatable",
+						source->alias ? source->alias->aliasname : source->relname),
+				 parser_errposition(pstate, source->location)));
+
+	{
+		List	   *orig_refs = NIL;
+		List	   *copy_using;
+		RangeVar   *copy_source = NULL;
+		Node	   *copy_root = NULL;
+		List	   *copy_refs = NIL;
+		ParseState *subpstate;
+		DeleteJoinBindCtx ctx;
+		DeleteJoinBindCtx *saved_ctx;
+
+		if (IsA(root_item, JoinExpr))
+			collect_spine_quals_colrefs(root_item, source, &orig_refs);
+
+		copy_using = copyObject(del->usingClause);
+		find_multi_delete_source_by_index(copy_using, target_idx, &copy_source, &copy_root);
+		if (copy_source != NULL && IsA(copy_root, JoinExpr))
+			collect_spine_quals_colrefs(copy_root, copy_source, &copy_refs);
+		Assert(list_length(orig_refs) == list_length(copy_refs));
+
+		subpstate = make_parsestate(pstate->parentParseState);
+		subpstate->p_sourcetext = pstate->p_sourcetext;
+		subpstate->p_queryEnv = pstate->p_queryEnv;
+		subpstate->p_paramref_hook = pstate->p_paramref_hook;
+		subpstate->p_coerce_param_hook = pstate->p_coerce_param_hook;
+		subpstate->p_ref_hook_state = pstate->p_ref_hook_state;
+		subpstate->p_post_columnref_hook = mys_delete_bind_columnref;
+
+		ctx.root_pstate = subpstate;
+		ctx.top_pstate = root_parsestate(pstate);
+		ctx.orig_refs = orig_refs;
+		ctx.copy_refs = copy_refs;
+		ctx.outer_marker[0] = '\0';
+		ctx.outer_used = false;
+		saved_ctx = active_delete_bind_ctx;
+		active_delete_bind_ctx = &ctx;
+		PG_TRY();
+		{
+			if (del->withClause)
+			{
+				subpstate->p_hasModifyingCTE = pstate->p_hasModifyingCTE;
+				(void) transformWithClause(subpstate, copyObject(del->withClause));
+			}
+			if (source->schemaname == NULL)
+			{
+				Index		levelsup;
+
+				if (scanNameSpaceForCTE(subpstate, source->relname, &levelsup) != NULL ||
+					scanNameSpaceForENR(subpstate, source->relname))
+					ereport(ERROR,
+							(errcode(MAKE_SQLSTATE('M','1','2','8','8')),
+							 errmsg("The target table %s of the DELETE is not updatable",
+									source->alias ? source->alias->aliasname : source->relname),
+							 parser_errposition(subpstate, source->location)));
+			}
+			/*
+			 * Preserve explicit target schema when the matching source was
+			 * unqualified, routing through any shadowing session temp table
+			 * first so DELETE db.t FROM t hits db's temporary table rather
+			 * than bypassing it to the persistent table.
+			 */
+			if (target_schema != NULL && source->schemaname == NULL)
+			{
+				Oid			temp_nsp;
+				Oid			toast;
+
+				source->schemaname = pstrdup(target_schema);
+				GetTempNamespaceState(&temp_nsp, &toast);
+				if (OidIsValid(temp_nsp))
+					mys_route_qualified_temp(source);
+				if (copy_source != NULL && copy_source->schemaname == NULL)
+					copy_source->schemaname = pstrdup(source->schemaname);
+			}
+			if (IsA(root_item, JoinExpr))
+				transformFromClause(subpstate, copy_using);
+		}
+		PG_FINALLY();
+		{
+			active_delete_bind_ctx = saved_ctx;
+		}
+		PG_END_TRY();
+		free_parsestate(subpstate);
+		if (ctx.outer_used)
+			register_delete_outer_marker(ctx.top_pstate, ctx.outer_marker);
+	}
+
+	foreach_ptr(Node, item, del->usingClause)
+	{
+		if (item == root_item)
+			strip_multi_delete_source(item, source, &new_using, &on_quals);
+		else
+			new_using = lappend(new_using, item);
+	}
+
+	del->relation = copyObject(source);
+	del->usingClause = new_using;
+	if (on_quals != NIL)
+	{
+		if (del->whereClause != NULL)
+			on_quals = lappend(on_quals, del->whereClause);
+		if (list_length(on_quals) == 1)
+			del->whereClause = linitial(on_quals);
+		else
+			del->whereClause = (Node *) makeBoolExpr(AND_EXPR, on_quals, source->location);
+	}
+}
+
+static void
+prepare_multi_delete_walker(ParseState *pstate, Node *node, List *outer_ctes)
+{
+	WithClause *with_clause = NULL;
+	List	   *sub_ctes;
+
+	check_stack_depth();
+	if (node == NULL)
+		return;
+
+	switch (nodeTag(node))
+	{
+		case T_ExplainStmt:
+			prepare_multi_delete_walker(pstate, ((ExplainStmt *) node)->query, outer_ctes);
+			return;
+		case T_CreateTableAsStmt:
+			prepare_multi_delete_walker(pstate, ((CreateTableAsStmt *) node)->query, outer_ctes);
+			return;
+		case T_ViewStmt:
+			prepare_multi_delete_walker(pstate, ((ViewStmt *) node)->query, outer_ctes);
+			return;
+		case T_SelectStmt:
+			with_clause = ((SelectStmt *) node)->withClause;
+			break;
+		case T_InsertStmt:
+			with_clause = ((InsertStmt *) node)->withClause;
+			break;
+		case T_UpdateStmt:
+			with_clause = ((UpdateStmt *) node)->withClause;
+			break;
+		case T_MergeStmt:
+			with_clause = ((MergeStmt *) node)->withClause;
+			break;
+		case T_DeleteStmt:
+			with_clause = ((DeleteStmt *) node)->withClause;
+			break;
+		default:
+			return;
+	}
+
+	sub_ctes = list_copy(outer_ctes);
+	if (with_clause != NULL)
+	{
+		foreach_node(CommonTableExpr, cte, with_clause->ctes)
+		{
+			if (with_clause->recursive)
+				sub_ctes = lappend(sub_ctes, cte->ctename);
+			prepare_multi_delete_walker(pstate, cte->ctequery, sub_ctes);
+			if (!with_clause->recursive)
+				sub_ctes = lappend(sub_ctes, cte->ctename);
+		}
+	}
+	if (IsA(node, DeleteStmt))
+		prepare_multi_delete_stmt(pstate, (DeleteStmt *) node, sub_ctes);
+}
+
+static void
+mys_pre_parse_analyze(ParseState *pstate, RawStmt *parseTree)
+{
+	if (prev_pre_parse_analyze_hook)
+		prev_pre_parse_analyze_hook(pstate, parseTree);
+
+	if (!mys_is_mysql_session() || pg_mysql_parser != MYS_PARSER_MYSQL)
+		return;
+
+	if (pstate->p_post_columnref_hook == NULL)
+		pstate->p_post_columnref_hook = mys_post_columnref_hook;
+
+	clear_delete_outer_col_state_for_pstate(root_parsestate(pstate));
+
+	if (parseTree != NULL)
+	{
+		volatile bool ok = false;
+
+		PG_TRY();
+		{
+			prepare_multi_delete_walker(pstate, parseTree->stmt, NIL);
+			ok = true;
+		}
+		PG_FINALLY();
+		{
+			if (!ok)
+				clear_delete_outer_col_state_for_pstate(root_parsestate(pstate));
+		}
+		PG_END_TRY();
+	}
+}
+
+static void
+mys_post_parse_analyze(ParseState *pstate, Query *query, const JumbleState *jstate)
+{
+	if (prev_post_parse_analyze_hook)
+		prev_post_parse_analyze_hook(pstate, query, jstate);
+
+	clear_delete_outer_col_state_for_pstate(root_parsestate(pstate));
+}
+
+void
+mys_rewrite_init(void)
+{
+	prev_pre_parse_analyze_hook = pre_parse_analyze_hook;
+	pre_parse_analyze_hook = mys_pre_parse_analyze;
+	prev_post_parse_analyze_hook = post_parse_analyze_hook;
+	post_parse_analyze_hook = mys_post_parse_analyze;
 }
 
 /* ----------------------------------------------------------------
@@ -2780,9 +3602,13 @@ mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string, List **infos)
 					info->update_cols = lappend(info->update_cols, rt->name);
 				break;
 			case T_DeleteStmt:
-				info->ignore = ((DeleteStmt *) rs->stmt)->ignoreFailure;
-				info->is_write = true;
-				break;
+				{
+					DeleteStmt *del = (DeleteStmt *) rs->stmt;
+
+					info->ignore = del->ignoreFailure;
+					info->is_write = true;
+					break;
+				}
 			case T_IndexStmt:
 				{
 					IndexStmt  *idx = (IndexStmt *) rs->stmt;

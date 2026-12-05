@@ -398,6 +398,7 @@ _PG_init(void)
 
 	mysql_utility_init();
 	mys_prefix_init();
+	mys_rewrite_init();
 	mysql_fk_owner_warning_hook = mys_fk_owner_warning;
 
 	pg_mysql_protocol_id = RegisterProtocolExtension(&mysql_protocol_config);

@@ -222,11 +222,17 @@ class Checks:
         self.both('SELECT id,v FROM hint_a ORDER BY id')
         for target,tables in (
             ('x','hint_a AS x USE INDEX () JOIN hint_b y FORCE INDEX (iv,iw) ON x.id=y.id'),
-            ('__aux_delete_0','hint_a __aux_delete_0 IGNORE KEY (iw) LEFT JOIN hint_b y USE INDEX (iv) ON __aux_delete_0.id=y.id'),
+            ('__aux_delete_0','hint_a __aux_delete_0 IGNORE KEY (iw) JOIN hint_b y USE INDEX (iv) ON __aux_delete_0.id=y.id'),
+            ('x','hint_b y USE KEY (iv) LEFT JOIN hint_a x FORCE INDEX (PRIMARY) ON x.id=y.id'),
             ('x','hint_b y USE KEY (iv) JOIN hint_a x FORCE INDEX (PRIMARY) ON x.id=y.id')):
             self.both('DELETE FROM '+target+' USING '+tables+' WHERE '+target+'.id=2')
             self.both('SELECT id,v FROM hint_a ORDER BY id')
             self.both('INSERT INTO hint_a VALUES(2,22,21)')
+        # Preserved-side outer-join multi-table DELETE is deferred (1235/42000).
+        preserved = 'DELETE FROM x USING hint_a x IGNORE KEY (iw) LEFT JOIN hint_b y USE INDEX (iv) ON x.id=y.id WHERE x.id=2'
+        assert self.target.result(preserved) == ('error', 1235), self.target.result(preserved)
+        assert self.target.q('SELECT id,v FROM hint_a ORDER BY id') == ((2, 22),), self.target.q('SELECT id,v FROM hint_a ORDER BY id')
+        self.count += 1
         self.both('INSERT IGNORE INTO hint_a VALUES(2,99,99)')
         self.both('USE '+self.schema)
         self.both('SELECT id,v FROM hint_a ORDER BY id')

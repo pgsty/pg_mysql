@@ -190,7 +190,6 @@ static Node *makeUserVarRefCall(char *name, int location);
 static Node *makeUserVarAssignCall(char *name, Node *expr, int location);
 static Node *makeSysVarRefCall(char *name, int location);
 static ReturningClause *makeReturningClauseFromList(List *exprs);
-static bool makeMysqlDeleteUsing(DeleteStmt *stmt, int location);
 static List *makePublicationTables(List *rels);
 static PartitionStrategy parsePartitionStrategy(char *strategy, int location,
 												core_yyscan_t yyscanner);
@@ -271,8 +270,14 @@ static Node *makeMysqlClock(const char *name, int precision, int location);
 static char *checkRowAlias(char *alias, List *columns, int location, core_yyscan_t yyscanner);
 static void applyRowAlias(InsertStmt *stmt, char *alias, core_yyscan_t yyscanner);
 static DeleteStmt *addDeleteOption(DeleteStmt *stmt, char *name, int loc, bool ignore, core_yyscan_t yyscanner);
+static DeleteStmt *addDeleteTarget(DeleteStmt *stmt, char *schema, char *name, int loc, core_yyscan_t yyscanner);
 static Node *makeDeleteJoin(JoinType jointype, RangeVar *rel, Node *quals);
-static void makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail, int tail_loc, core_yyscan_t yyscanner);
+static const char *currentMysqlSchemaForDelete(core_yyscan_t yyscanner);
+static RangeVar *mysqlDeleteSource(Node *node, const char *name, const char *target_schema,
+								   const char *cur_schema, int *matches);
+static int findRangeVarOrdinal(List *from, const RangeVar *target);
+static bool checkMysqlDeleteSide(Node *node, RangeVar *source);
+static bool makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail, int tail_loc, core_yyscan_t yyscanner);
 
 %}
 
@@ -14859,12 +14864,20 @@ mysql_delete_stmt: DELETE_P delete_options FROM relation_expr_opt_alias delete_j
                 where_or_current_clause opt_sort_clause opt_select_limit returning_clause
 				{
 					DeleteStmt *n = $2;
+					bool		multi;
+
 					n->usingClause = $6;
 					n->whereClause = $7;
-					makeMysqlDeleteTarget(n, $4, $5, @5, yyscanner);
+					multi = makeMysqlDeleteTarget(n, $4, $5, @5, yyscanner);
+					if (multi && $7 != NULL && IsA($7, CurrentOfExpr))
+						ereport(ERROR,
+								(errcode(ERRCODE_SYNTAX_ERROR),
+								 errmsg("syntax error at or near \"CURRENT\""),
+								 parser_errposition(@7)));
 					if ($8 != NIL || $9 != NULL)
 					{
-						if (n->usingClause != NIL)
+						/* By the written form: the rewrite may leave one table. */
+						if (multi)
 							ereport(ERROR,
 									(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
 									 errmsg("Incorrect usage of DELETE and %s",
@@ -14907,6 +14920,12 @@ delete_options:
 			| delete_options IGNORE     { $$ = addDeleteOption($1, NULL, @2, true, yyscanner); }
 			| delete_options LOW_PRIORITY { $$ = addDeleteOption($1, NULL, @2, false, yyscanner); }
 			| delete_options ColId      { $$ = addDeleteOption($1, $2, @2, false, yyscanner); }
+			| delete_options ColId '.' ColId
+				{ $$ = addDeleteTarget($1, $2, $4, @2, yyscanner); }
+			| delete_options ColId '.' '*'
+				{ $$ = addDeleteTarget($1, NULL, $2, @2, yyscanner); }
+			| delete_options ColId '.' ColId '.' '*'
+				{ $$ = addDeleteTarget($1, $2, $4, @2, yyscanner); }
 		;
 
 using_clause:
@@ -23760,6 +23779,24 @@ applyRowAlias(InsertStmt *stmt, char *alias, core_yyscan_t yyscanner)
 }
 
 static DeleteStmt *
+addDeleteTarget(DeleteStmt *stmt, char *schema, char *name, int loc, core_yyscan_t yyscanner)
+{
+	if (stmt->relation)
+		ereport(ERROR,
+				(errcode(ERRCODE_SYNTAX_ERROR),
+				 errmsg("expected FROM after DELETE target"), parser_errposition(loc)));
+	if (schema != NULL)
+	{
+		if (pg_strcasecmp(schema, "information_schema") == 0)
+			schema = pstrdup("mys_informa_schema");
+		else if (pg_strcasecmp(schema, "sys") == 0)
+			schema = pstrdup("mys_sys");
+	}
+	stmt->relation = makeRangeVar(schema, name, loc);
+	return stmt;
+}
+
+static DeleteStmt *
 addDeleteOption(DeleteStmt *stmt, char *name, int loc, bool ignore, core_yyscan_t yyscanner)
 {
 	char first = mys_yyget_extra(yyscanner)->core_yy_extra.scanbuf[loc];
@@ -23787,18 +23824,54 @@ makeDeleteJoin(JoinType jointype, RangeVar *rel, Node *quals)
 }
 
 /*
- * DELETE t FROM a [JOIN b ON ...] ...: the FROM part becomes the USING list
- * and t the target, which makeMysqlDeleteUsing() then resolves to its row
- * source exactly as for DELETE FROM t USING a JOIN b ON ...
+ * Single-target multi-table DELETE: DELETE t FROM a [JOIN b ON ...] ... or
+ * DELETE FROM t USING a [JOIN b ON ...] ...  The grammar checks what the
+ * syntax shows: t names exactly one table or alias in FROM (1109, 1066),
+ * and no outer join keeps t's rows without a match (1235).  It leaves the
+ * whole FROM list in usingClause and a marked target name in relation (with
+ * the selected RangeVar's DFS ordinal in relation->alias); mys_rewrite.c
+ * verifies the target is not a CTE and binds every ON inside its own join
+ * before moving the target out of the joins (MYS_MULTI_DELETE_TARGET).
+ * Returns true for the multi-table forms, false for DELETE FROM t.
  */
 static void
+rejectMysqlDeleteCatalogNames(Node *node, core_yyscan_t yyscanner)
+{
+	check_stack_depth();
+	if (node == NULL)
+		return;
+	if (IsA(node, RangeVar))
+	{
+		const RangeVar *r = (const RangeVar *) node;
+
+		if (r->catalogname != NULL)
+			ereport(ERROR,
+					(errcode(ERRCODE_SYNTAX_ERROR),
+					 errmsg("syntax error at or near \"%s\"", r->catalogname),
+					 parser_errposition(r->location)));
+		return;
+	}
+	if (IsA(node, JoinExpr))
+	{
+		const JoinExpr *j = (const JoinExpr *) node;
+
+		rejectMysqlDeleteCatalogNames(j->larg, yyscanner);
+		rejectMysqlDeleteCatalogNames(j->rarg, yyscanner);
+	}
+}
+
+static bool
 makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail, int tail_loc, core_yyscan_t yyscanner)
 {
 	RangeVar   *target = stmt->relation;
+	RangeVar   *source = NULL;
+	const char *name;
+	const char *cur_schema;
 	List	   *from;
 	Node	   *last;
+	int			matches = 0;
+	int			source_idx;
 
-	stmt->relation = first;
 	if (target == NULL)
 	{
 		if (tail != NIL)
@@ -23806,39 +23879,90 @@ makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail, int tail_lo
 					(errcode(ERRCODE_SYNTAX_ERROR),
 					 errmsg("syntax error at or near \"JOIN\""),
 					 parser_errposition(tail_loc)));
-		(void) makeMysqlDeleteUsing(stmt, first->location);
-		return;
+		if (stmt->usingClause == NIL)
+		{
+			stmt->relation = first;
+			return false;
+		}
+		if (first->catalogname != NULL)
+			ereport(ERROR,
+					(errcode(ERRCODE_SYNTAX_ERROR),
+					 errmsg("syntax error at or near \"%s\"", first->catalogname),
+					 parser_errposition(first->location)));
+		/*
+		 * DELETE FROM <target> USING ... references a table or alias from
+		 * USING; an alias declaration at the target slot is invalid.
+		 */
+		if (first->alias != NULL)
+			ereport(ERROR,
+					(errcode(ERRCODE_SYNTAX_ERROR),
+					 errmsg("syntax error at or near \"%s\"", first->alias->aliasname),
+					 parser_errposition(first->location)));
+		stmt->relation = first;
+		target = first;
+		from = stmt->usingClause;
 	}
-	if (stmt->usingClause != NIL)
-		ereport(ERROR,
-				(errcode(ERRCODE_SYNTAX_ERROR),
-				 errmsg("syntax error at or near \"USING\""),
-				 parser_errposition(target->location)));
-
-	last = (Node *) first;
-	from = NIL;
-	foreach_ptr(Node, item, tail)
+	else
 	{
-		if (IsA(item, JoinExpr))
+		if (stmt->usingClause != NIL)
+			ereport(ERROR,
+					(errcode(ERRCODE_SYNTAX_ERROR),
+					 errmsg("syntax error at or near \"USING\""),
+					 parser_errposition(target->location)));
+		last = (Node *) first;
+		from = NIL;
+		foreach_ptr(Node, item, tail)
 		{
-			((JoinExpr *) item)->larg = last;
-			last = item;
+			if (IsA(item, JoinExpr))
+			{
+				((JoinExpr *) item)->larg = last;
+				last = item;
+			}
+			else
+			{
+				from = lappend(from, last);
+				last = item;
+			}
 		}
-		else
-		{
-			from = lappend(from, last);
-			last = item;
-		}
+		from = lappend(from, last);
 	}
-	from = lappend(from, last);
 
-	stmt->relation = target;
-	stmt->usingClause = from;
-	if (!makeMysqlDeleteUsing(stmt, target->location))
+	foreach_ptr(Node, item, from)
+		rejectMysqlDeleteCatalogNames(item, yyscanner);
+
+	name = target->relname;
+	cur_schema = currentMysqlSchemaForDelete(yyscanner);
+	foreach_ptr(Node, item, from)
+	{
+		RangeVar   *r = mysqlDeleteSource(item, name, target->schemaname, cur_schema, &matches);
+
+		if (source == NULL)
+			source = r;
+	}
+	if (source == NULL)
 		ereport(ERROR,
 				(errcode(MAKE_SQLSTATE('M','1','1','0','9')),
-				 errmsg("Unknown table '%s' in MULTI DELETE", target->relname),
+				 errmsg("Unknown table '%s' in MULTI DELETE",
+						target->schemaname ? psprintf("%s.%s", target->schemaname, name) : name),
 				 parser_errposition(target->location)));
+	if (matches > 1)
+		ereport(ERROR,
+				(errcode(MAKE_SQLSTATE('M','1','0','6','6')),
+				 errmsg("Not unique table/alias: '%s'", name),
+				 parser_errposition(target->location)));
+	foreach_ptr(Node, item, from)
+		(void) checkMysqlDeleteSide(item, source);
+
+	source_idx = findRangeVarOrdinal(from, source);
+	Assert(source_idx >= 0);
+
+	stmt->relation = makeRangeVar(source->schemaname ? pstrdup(source->schemaname) :
+								  (target->schemaname ? pstrdup(target->schemaname) : NULL),
+								  pstrdup(name), target->location);
+	stmt->relation->catalogname = MYS_MULTI_DELETE_TARGET;
+	stmt->relation->alias = makeAlias(psprintf("%d", source_idx), NIL);
+	stmt->usingClause = from;
+	return true;
 }
 
 static void
@@ -24135,60 +24259,145 @@ makeMysqlDropIndex(ObjectType type, List *names, RangeVar *table, int location,
 }
 
 
+static const char *
+currentMysqlSchemaForDelete(core_yyscan_t yyscanner)
+{
+	mys_yy_extra_type *yyextra = mys_yyget_extra(yyscanner);
+	char	   *nspname;
+
+	if (yyextra->pending_use_db != NULL)
+		return pstrdup(mys_catalog_schema_name(yyextra->pending_use_db));
+	if (mys_is_mysql_session())
+	{
+		const char *sel = mys_selected_database();
+
+		return sel != NULL ? pstrdup(mys_catalog_schema_name(sel)) : NULL;
+	}
+	if (IsAbortedTransactionBlockState())
+		return NULL;
+	nspname = get_namespace_name(getCurrentNamespaceOid());
+	return nspname;
+}
+
+/*
+ * The FROM table that a multi-table DELETE target names: by alias (schema-less)
+ * or by unaliased table name + effective schema (explicit or current MySQL
+ * database).  *matches only increments on full matches so cross-schema tables
+ * of the same name do not cause false 1066 ambiguity errors.
+ */
 static RangeVar *
-mysqlDeleteSource(Node *node, const char *name, const char *schema)
+mysqlDeleteSource(Node *node, const char *name, const char *target_schema,
+				  const char *cur_schema, int *matches)
 {
 	check_stack_depth();
 	if (IsA(node, RangeVar))
 	{
-		RangeVar *r = (RangeVar *) node;
-		if (strcmp(r->alias ? r->alias->aliasname : r->relname, name) == 0 &&
-			(schema == NULL || (r->schemaname && strcmp(schema, r->schemaname) == 0)))
-			return r;
+		RangeVar   *r = (RangeVar *) node;
+
+		if (r->alias != NULL)
+		{
+			if (target_schema == NULL && strcmp(r->alias->aliasname, name) == 0)
+			{
+				(*matches)++;
+				return r;
+			}
+			return NULL;
+		}
+		else
+		{
+			const char *eff_target = target_schema ? target_schema : cur_schema;
+			const char *eff_src = r->schemaname ? r->schemaname : cur_schema;
+
+			if (strcmp(r->relname, name) != 0)
+				return NULL;
+			if ((eff_target == NULL && eff_src == NULL) ||
+				(eff_target != NULL && eff_src != NULL && strcmp(eff_target, eff_src) == 0))
+			{
+				(*matches)++;
+				return r;
+			}
+			return NULL;
+		}
 	}
 	else if (IsA(node, JoinExpr))
 	{
-		JoinExpr *j = (JoinExpr *) node;
-		RangeVar *r = mysqlDeleteSource(j->larg, name, schema);
-		return r ? r : mysqlDeleteSource(j->rarg, name, schema);
+		JoinExpr   *j = (JoinExpr *) node;
+		RangeVar   *l = mysqlDeleteSource(j->larg, name, target_schema, cur_schema, matches);
+		RangeVar   *r = mysqlDeleteSource(j->rarg, name, target_schema, cur_schema, matches);
+
+		return l ? l : r;
 	}
 	return NULL;
 }
 
 static bool
-makeMysqlDeleteUsing(DeleteStmt *stmt, int location)
+rangeVarOrdinalInNode(const Node *node, const RangeVar *target, int *idx)
 {
-	RangeVar *source = NULL;
-	const char *name = stmt->relation->alias ? stmt->relation->alias->aliasname : stmt->relation->relname;
-	char *target_alias;
-	int suffix = 0;
-	bool occupied;
-	List *quals = stmt->whereClause ? list_make1(stmt->whereClause) : NIL;
+	check_stack_depth();
+	if (node == NULL)
+		return false;
+	if (IsA(node, RangeVar))
+	{
+		if (node == (const Node *) target)
+			return true;
+		(*idx)++;
+		return false;
+	}
+	if (IsA(node, JoinExpr))
+	{
+		const JoinExpr *j = (const JoinExpr *) node;
 
-	foreach_ptr(Node, item, stmt->usingClause)
-	{
-		source = mysqlDeleteSource(item, name, stmt->relation->schemaname);
-		if (source) break;
+		return rangeVarOrdinalInNode(j->larg, target, idx) ||
+			rangeVarOrdinalInNode(j->rarg, target, idx);
 	}
-	if (!source) return false;
-	do
+	return false;
+}
+
+static int
+findRangeVarOrdinal(List *from, const RangeVar *target)
+{
+	int			idx = 0;
+
+	foreach_ptr(Node, item, from)
 	{
-		target_alias = psprintf("__aux_delete_%d", suffix++);
-		occupied = false;
-		foreach_ptr(Node, item, stmt->usingClause)
-			occupied |= mysqlDeleteSource(item, target_alias, NULL) != NULL;
-	} while (occupied);
-	stmt->relation = copyObject(source);
-	stmt->relation->alias = makeAlias(target_alias, NIL);
-	for (int i = 0; i < 2; i++)
-	{
-		const char *column = i == 0 ? "ctid" : "tableoid";
-		ColumnRef *left = makeNode(ColumnRef), *right = makeNode(ColumnRef);
-		left->fields = list_make2(makeString(target_alias), makeString(pstrdup(column)));
-		right->fields = list_make2(makeString(pstrdup(name)), makeString(pstrdup(column)));
-		left->location = right->location = location;
-		quals = lappend(quals, makeSimpleA_Expr(AEXPR_OP, "=", (Node *) left, (Node *) right, location));
+		if (rangeVarOrdinalInNode(item, target, &idx))
+			return idx;
 	}
-	stmt->whereClause = (Node *) makeBoolExpr(AND_EXPR, quals, location);
+	return -1;
+}
+
+/*
+ * Reject a target that an outer join keeps when it has no match.  Under READ
+ * COMMITTED, PostgreSQL rechecks a concurrently updated target row against
+ * the row versions it joined first; a NULL-extended side cannot be fetched
+ * again, so a row that gained a match could still be deleted.  A target on
+ * the NULL-extended side joins like an inner join.  NATURAL and USING joins
+ * merge columns across the target and cannot be split, as do aliased joins.
+ */
+static bool
+checkMysqlDeleteSide(Node *node, RangeVar *source)
+{
+	JoinExpr   *j;
+	bool		in_left;
+
+	check_stack_depth();
+	if (node == (Node *) source)
+		return true;
+	if (!IsA(node, JoinExpr))
+		return false;
+	j = (JoinExpr *) node;
+	in_left = checkMysqlDeleteSide(j->larg, source);
+	if (!in_left && !checkMysqlDeleteSide(j->rarg, source))
+		return false;
+	if (j->jointype == JOIN_FULL ||
+		(j->jointype == JOIN_LEFT && in_left) ||
+		(j->jointype == JOIN_RIGHT && !in_left))
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("This version of MySQL doesn't yet support 'multi-table DELETE of the table an outer join preserves'")));
+	if (j->isNatural || j->usingClause != NIL || j->alias != NULL)
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("This version of MySQL doesn't yet support 'multi-table DELETE through a NATURAL, USING or aliased join'")));
 	return true;
 }

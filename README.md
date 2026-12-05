@@ -317,9 +317,11 @@ explicit product choice.
   Broader mixed types, such as integer/VARCHAR or VARBINARY/CHAR conditional results, remain
   incomplete. Multi-argument GROUP_CONCAT is also incomplete; `GROUP_CONCAT(CONCAT(...))`
   supports explicit per-row concatenation.
-- Deferred DML forms: `DELETE target FROM ... JOIN ...` (including comma joins and orphan
-  cleanup with LEFT JOIN) and true multi-target UPDATE/DELETE. The supported single-target
-  `DELETE FROM target USING ...` form does not imply support for those spellings.
+- Multi-table `DELETE` supports single-target `DELETE target FROM ...` and `DELETE FROM target USING ...`
+  across inner joins, cross joins, comma joins, self-joins, and targets on the nullable side of an outer join.
+  Deferred DML forms: true multi-target `UPDATE`/`DELETE`, subqueries or `NATURAL`/`USING`/aliased joins
+  on the target join path, and multi-table `DELETE` where the target is on the preserved side of a
+  `LEFT`/`RIGHT` outer join (or `FULL JOIN`), which is rejected with error 1235.
 - For a MySQL logical backup of standalone tables, `LOCK TABLES ... READ [LOCAL]` holds a
   shared PostgreSQL relation lock across statements. `WRITE` takes an exclusive lock.
   `UNLOCK TABLES`, an explicit `START TRANSACTION`, and disconnect release the locks.

@@ -332,6 +332,7 @@ extern void mys_enter_prepared_database(const char *database);
 extern Node *mys_rewrite_show_create(Node *stmt);
 
 /* mys_rewrite.c */
+extern void mys_rewrite_init(void);
 extern List *mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string,
 								   List **infos);
 
