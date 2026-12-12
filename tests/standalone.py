@@ -170,7 +170,10 @@ def check(root, bindir):
         # covers: SPEC-002/AC-2
         subprocess.run([*ctl, "start"], check=True, stdout=subprocess.DEVNULL)
         assert psql("SHOW shared_preload_libraries") == ""
+        # covers: SPEC-053/AC-2
         assert psql("SELECT default_version FROM pg_available_extensions WHERE name='pg_mysql'") == "1.0"
+        assert psql("SELECT version FROM pg_available_extension_versions WHERE name='pg_mysql'") == "1.0"
+        assert psql("SELECT count(*) FROM pg_extension_update_paths('pg_mysql')") == "0"
         assert psql("SELECT count(*) FROM pg_extension WHERE extname='pg_mysql'") == "0"
         psql("CREATE DATABASE manual_install")
         psql(f"CREATE ROLE wire_reader LOGIN PASSWORD '{password}'")

@@ -634,7 +634,7 @@ static bool makeMysqlDeleteTarget(DeleteStmt *stmt, RangeVar *first, List *tail,
 %type <str>		mysql_set_charset mysql_set_collation
 %type <list>    opt_charset_with_opt_binary
 %type <str>		extract_arg
-%type <boolean> opt_varying opt_timezone opt_no_inherit
+%type <boolean> opt_varying opt_timezone opt_timestamp_zone opt_no_inherit
 
 %type <ival>	Iconst SignedIconst now
 %type <str>     opt_field_length field_length
@@ -18006,7 +18006,7 @@ opt_bin_mod:
  * SQL date/time types
  */
 ConstDatetime:
-			TIMESTAMP '(' Iconst ')' opt_timezone
+			TIMESTAMP '(' Iconst ')' opt_timestamp_zone
 				{
 					if ($5)
 						$$ = SystemTypeName("timestamptz");
@@ -18015,7 +18015,7 @@ ConstDatetime:
 					$$->typmods = list_make1(makeIntConst($3, @3));
 					$$->location = @1;
 				}
-			| TIMESTAMP opt_timezone
+			| TIMESTAMP opt_timestamp_zone
 				{
 					if ($2)
 						$$ = SystemTypeName("timestamptz");
@@ -18067,6 +18067,13 @@ ConstInterval:
 					$$ = SystemTypeName("interval");
 					$$->location = @1;
 				}
+		;
+
+/* MySQL TIMESTAMP stores an instant. DATETIME and TIME retain wall values. */
+opt_timestamp_zone:
+			WITH_LA TIME ZONE						{ $$ = true; }
+			| WITHOUT TIME ZONE						{ $$ = false; }
+			| /*EMPTY*/								{ $$ = true; }
 		;
 
 opt_timezone:

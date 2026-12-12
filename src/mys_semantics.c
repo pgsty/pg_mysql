@@ -1727,11 +1727,20 @@ mys_column_default(PG_FUNCTION_ARGS)
 				result = "NULL";
 				if (!c->constisnull)
 				{
-					Oid output;
-					bool varlena;
+					Oid			output;
+					bool		varlena;
+					Oid			type = c->consttype;
+					Datum		value = c->constvalue;
 
-					getTypeOutputInfo(c->consttype, &output, &varlena);
-					result = mysql_literal(OidOutputFunctionCall(output, c->constvalue));
+					/* SHOW CREATE must use the same session-local form as rows.
+					 * A PostgreSQL zone suffix is not a MySQL 5.7 literal. */
+					if (type == TIMESTAMPTZOID)
+					{
+						value = DirectFunctionCall1(timestamptz_timestamp, value);
+						type = TIMESTAMPOID;
+					}
+					getTypeOutputInfo(type, &output, &varlena);
+					result = mysql_literal(OidOutputFunctionCall(output, value));
 				}
 				relation_close(rel, AccessShareLock);
 				PG_RETURN_TEXT_P(cstring_to_text(result));

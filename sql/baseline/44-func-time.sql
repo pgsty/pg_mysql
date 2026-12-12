@@ -33,7 +33,7 @@ CREATE OR REPLACE FUNCTION mysql.timestampdiff(unit text, ts1 timestamp, ts2 tim
     LANGUAGE C IMMUTABLE STRICT PARALLEL SAFE AS '$libdir/pg_mysql', 'timestampdiff';
 
 CREATE OR REPLACE FUNCTION mysql.date_format(timestamptz, text)
-    RETURNS text LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+    RETURNS text LANGUAGE plpgsql STABLE STRICT AS $$
 DECLARE
     len int := pg_catalog.length($2);
     i int := 1;
@@ -280,35 +280,25 @@ $$;
 
 -- MySQL measures Unix time from 1970-01-01 00:00:00 UTC and also accepts
 -- numeric dates in YYMMDD, YYMMDDhhmmss, YYYYMMDD and YYYYMMDDhhmmss forms.
--- CREATE OR REPLACE FUNCTION mysql.unix_timestamp(text) RETURNS decimal
---     LANGUAGE plpgsql VOLATILE AS $$
--- DECLARE
---     fin_str text;
---     rt decimal;
--- BEGIN
---     fin_str := mysql._normalize_datetime_text($1);
---     rt := EXTRACT(EPOCH FROM fin_str::timestamp(6))-28800;
---
---     RETURN rt;
--- END
--- $$;
-
 CREATE OR REPLACE FUNCTION mysql.unix_timestamp() RETURNS bigint LANGUAGE sql STABLE AS $$
     SELECT (pg_catalog.floor(EXTRACT(EPOCH FROM pg_catalog.statement_timestamp())))::bigint
 $$;
 
-CREATE OR REPLACE FUNCTION mysql.unix_timestamp(timestamp)
-    RETURNS decimal LANGUAGE sql VOLATILE AS $$
-  SELECT EXTRACT(EPOCH FROM $1)-28800
-$$;
+CREATE OR REPLACE FUNCTION mysql.unix_timestamp(pg_catalog.timestamp)
+    RETURNS numeric LANGUAGE sql STABLE STRICT
+    RETURN EXTRACT(EPOCH FROM $1::pg_catalog.timestamptz);
+
+CREATE FUNCTION mysql.unix_timestamp(pg_catalog.timestamptz)
+    RETURNS numeric LANGUAGE sql STABLE STRICT
+    RETURN EXTRACT(EPOCH FROM $1);
 
 CREATE OR REPLACE FUNCTION mysql.from_unixtime(float)
-    RETURNS timestamp LANGUAGE sql IMMUTABLE STRICT AS $$
+    RETURNS timestamp LANGUAGE sql STABLE STRICT AS $$
   SELECT pg_catalog.to_timestamp($1)::timestamp(6)
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.from_unixtime(float, text)
-    RETURNS text LANGUAGE sql IMMUTABLE STRICT AS $$
+    RETURNS text LANGUAGE sql STABLE STRICT AS $$
   SELECT date_format(from_unixtime($1), $2)
 $$;
 
@@ -1524,32 +1514,15 @@ BEGIN
 END
 $$;
 
+-- PostgreSQL needs a separator in a packed YYYYMMDDhhmmss[.fraction].
 CREATE OR REPLACE FUNCTION mysql.unix_timestamp(text)
-    RETURNS decimal LANGUAGE plpgsql IMMUTABLE AS $$
-DECLARE
-    fin_str text := $1;
-    rt decimal;
-BEGIN
-    -- rt := extract(epoch from fin_str::timestamp(6))-28800;
-    rt := EXTRACT(epoch FROM fin_str::timestamp(6)::timestamptz(6));
-
-    RETURN rt;
-END
-$$;
+    RETURNS numeric LANGUAGE sql STABLE STRICT
+    RETURN mysql.unix_timestamp(pg_catalog.regexp_replace(
+        $1, '^([0-9]{8})([0-9]{6}(?:[.][0-9]+)?)$', E'\\1 \\2')::pg_catalog.timestamp);
 
 CREATE OR REPLACE FUNCTION mysql.unix_timestamp(numeric)
-    RETURNS decimal LANGUAGE plpgsql IMMUTABLE AS $$
-DECLARE
-    fin_str text;
-    rt decimal;
-BEGIN
-    fin_str := mysql._normalize_numeric_datetime($1::text);
-    -- rt := extract(epoch from fin_str::timestamp(6))-28800;
-    rt := EXTRACT(epoch FROM fin_str::timestamp(6)::timestamptz(6));
-
-    RETURN rt;
-END
-$$;
+    RETURNS numeric LANGUAGE sql STABLE STRICT
+    RETURN mysql.unix_timestamp(mysql._normalize_numeric_datetime($1::text));
 
 CREATE OR REPLACE FUNCTION mysql.date(numeric) RETURNS date LANGUAGE plpgsql IMMUTABLE AS $$
 DECLARE
@@ -1672,6 +1645,111 @@ CREATE OR REPLACE FUNCTION mysql.datediff(text, timestamp without time zone)
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.date_format(text, text)
-    RETURNS text LANGUAGE sql IMMUTABLE STRICT AS $$
+    RETURNS text LANGUAGE sql STABLE STRICT AS $$
     SELECT mysql.date_format($1::timestamp without time zone, $2)
 $$;
+
+SET LOCAL search_path = pg_catalog;
+
+-- Calendar operations consume a local wall clock. Keep the conversion local
+-- to MySQL functions so other PostgreSQL calls retain their normal coercions.
+CREATE FUNCTION mysql.day(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.day($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.dayname(pg_catalog.timestamptz) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.dayname($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.dayofmonth(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.dayofmonth($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.dayofweek(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.dayofweek($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.dayofyear(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.dayofyear($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.hour(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.hour($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.microsecond(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.microsecond($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.minute(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.minute($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.month(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.month($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.monthname(pg_catalog.timestamptz) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.monthname($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.quarter(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.quarter($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.second(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.second($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.time_to_sec(pg_catalog.timestamptz) RETURNS pg_catalog.int8
+    LANGUAGE sql STABLE STRICT RETURN mysql.time_to_sec($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.to_days(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.to_days($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.week(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.week($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.weekday(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.weekday($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.weekofyear(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.weekofyear($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.year(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.year($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.yearweek(pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.yearweek($1::pg_catalog.timestamp);
+CREATE FUNCTION mysql.week(pg_catalog.timestamptz, pg_catalog.int4) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.week($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.yearweek(pg_catalog.timestamptz, pg_catalog.int4) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.yearweek($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.date_add(pg_catalog.timestamptz, pg_catalog.interval) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.date_add($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.date_sub(pg_catalog.timestamptz, pg_catalog.interval) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.date_sub($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.adddate(pg_catalog.timestamptz, pg_catalog.interval) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.adddate($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.adddate(pg_catalog.timestamptz, pg_catalog.int4) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.adddate($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.subdate(pg_catalog.timestamptz, pg_catalog.interval) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.subdate($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.subdate(pg_catalog.timestamptz, pg_catalog.int4) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.subdate($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.addtime(pg_catalog.timestamptz, pg_catalog.time) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.addtime($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.addtime(pg_catalog.timestamptz, pg_catalog.text) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.addtime($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.addtime(pg_catalog.timestamptz, pg_catalog.float8) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.addtime($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.subtime(pg_catalog.timestamptz, pg_catalog.time) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.subtime($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.subtime(pg_catalog.timestamptz, pg_catalog.text) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.subtime($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.subtime(pg_catalog.timestamptz, pg_catalog.float8) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.subtime($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.timestampadd(pg_catalog.text, pg_catalog.int4, pg_catalog.timestamptz) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.timestampadd($1, $2, $3::pg_catalog.timestamp);
+CREATE FUNCTION mysql.convert_tz(pg_catalog.timestamptz, pg_catalog.text, pg_catalog.text) RETURNS pg_catalog.timestamp
+    LANGUAGE sql STABLE STRICT RETURN mysql.convert_tz($1::pg_catalog.timestamp, $2, $3);
+CREATE FUNCTION mysql.datediff(pg_catalog.timestamptz, pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.datediff($1::pg_catalog.timestamp, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.datediff(pg_catalog.timestamp, pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.datediff($1, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.datediff(pg_catalog.timestamptz, pg_catalog.timestamp) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.datediff($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.datediff(pg_catalog.timestamptz, pg_catalog.text) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.datediff($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.datediff(pg_catalog.text, pg_catalog.timestamptz) RETURNS pg_catalog.int4
+    LANGUAGE sql STABLE STRICT RETURN mysql.datediff($1, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timediff(pg_catalog.timestamptz, pg_catalog.timestamptz) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.timediff($1::pg_catalog.timestamp, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timediff(pg_catalog.timestamp, pg_catalog.timestamptz) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.timediff($1, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timediff(pg_catalog.timestamptz, pg_catalog.timestamp) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.timediff($1::pg_catalog.timestamp, $2);
+CREATE FUNCTION mysql.timediff(pg_catalog.timestamptz, pg_catalog.text) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.timediff($1::pg_catalog.timestamp, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timediff(pg_catalog.text, pg_catalog.timestamptz) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT RETURN mysql.timediff($1::pg_catalog.timestamp, $2::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timestampdiff(pg_catalog.text, pg_catalog.timestamptz, pg_catalog.timestamptz) RETURNS pg_catalog.int8
+    LANGUAGE sql STABLE STRICT RETURN mysql.timestampdiff($1, $2::pg_catalog.timestamp, $3::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timestampdiff(pg_catalog.text, pg_catalog.timestamp, pg_catalog.timestamptz) RETURNS pg_catalog.int8
+    LANGUAGE sql STABLE STRICT RETURN mysql.timestampdiff($1, $2, $3::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timestampdiff(pg_catalog.text, pg_catalog.timestamptz, pg_catalog.timestamp) RETURNS pg_catalog.int8
+    LANGUAGE sql STABLE STRICT RETURN mysql.timestampdiff($1, $2::pg_catalog.timestamp, $3);
+CREATE FUNCTION mysql.timestampdiff(pg_catalog.text, pg_catalog.timestamptz, pg_catalog.text) RETURNS pg_catalog.int8
+    LANGUAGE sql STABLE STRICT RETURN mysql.timestampdiff($1, $2::pg_catalog.timestamp, $3::pg_catalog.timestamp);
+CREATE FUNCTION mysql.timestampdiff(pg_catalog.text, pg_catalog.text, pg_catalog.timestamptz) RETURNS pg_catalog.int8
+    LANGUAGE sql STABLE STRICT RETURN mysql.timestampdiff($1, $2::pg_catalog.timestamp, $3::pg_catalog.timestamp);

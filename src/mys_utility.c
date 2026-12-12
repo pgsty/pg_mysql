@@ -707,7 +707,13 @@ mysql_alter_table(AlterTableStmt *stmt, PlannedStmt *pstmt, const char *queryStr
 		}
 	}
 	if (access_method)
+	{
+		if (get_rel_relkind(relid) == RELKIND_PARTITIONED_TABLE)
+			ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+							errmsg("cannot change encryption on a partitioned table through its parent"),
+							errhint("Change each partition explicitly.")));
 		cmds = lappend(cmds, make_cmd(AT_SetAccessMethod, access_method, NULL));
+	}
 	flush_cmds(stmt, &cmds, pstmt, queryString, params, queryEnv);
 	refresh_generated(stmt, relid, &gen, pstmt, queryString, params, queryEnv);
 	prune_on_update_trigger(relid, pstmt, queryString, params, queryEnv);

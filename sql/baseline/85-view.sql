@@ -7,6 +7,8 @@ CREATE OR REPLACE VIEW mysql.dual AS SELECT 'X'::varchar AS dummy;
 REVOKE ALL ON mysql.dual FROM PUBLIC;
 GRANT SELECT, REFERENCES ON mysql.dual TO PUBLIC;
 
+SET LOCAL search_path = pg_catalog, mysql, pg_temp;
+
 -- the key parts of the tables' indexes, as SHOW INDEX shows them
 CREATE VIEW mys_informa_schema.statistics AS
 SELECT
@@ -33,7 +35,7 @@ FROM pg_catalog.pg_index ind
     JOIN pg_catalog.pg_am am ON am.oid = ic.relam
     CROSS JOIN LATERAL mysql.index_key_parts(ind.indexrelid) k
     JOIN pg_catalog.pg_attribute att ON att.attrelid = ind.indrelid AND att.attname = k.column_name
-WHERE tc.oid >= 16384 AND tc.relkind IN ('r', 'p');
+WHERE mysql.metadata_table_visible(tc.oid) AND pg_catalog.has_column_privilege(tc.oid, att.attnum, 'SELECT, INSERT, UPDATE, REFERENCES') AND tc.oid >= 16384 AND tc.relkind IN ('r', 'p');
 
 CREATE VIEW mys_informa_schema.schemata AS
 SELECT
@@ -43,7 +45,7 @@ SELECT
     'utf8mb4_general_ci'::varchar(256) AS DEFAULT_COLLATION_NAME,
     'NULL'::varchar(256) AS SQL_PATH
 FROM pg_catalog.pg_namespace sch
-WHERE sch.nspname !~ '^pg_'
+WHERE sch.nspname !~ '^pg_' AND pg_catalog.has_schema_privilege(sch.oid, 'USAGE')
 ORDER BY 1;
 
 CREATE VIEW mys_informa_schema.views AS
@@ -62,7 +64,7 @@ SELECT
     'utf8mb4'::varchar(256) AS CHARACTER_SET_CLIENT,
     'utf8mb4_general_ci'::varchar(256) AS COLLATION_CONNECTION
 FROM pg_catalog.pg_namespace ns, pg_catalog.pg_class cl
-WHERE cl.relnamespace = ns.oid AND cl.relname !~ '^pg_' AND cl.relname !~ '^sys_' AND cl.relkind = 'v'
+WHERE mysql.metadata_table_visible(cl.oid) AND cl.relnamespace = ns.oid AND cl.relname !~ '^pg_' AND cl.relname !~ '^sys_' AND cl.relkind = 'v'
 ORDER BY 1;
 
 CREATE VIEW mys_informa_schema.indexs AS
@@ -96,7 +98,8 @@ SELECT
         WHERE ds.objoid = cl.oid AND ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass AND ds.objsubid = 0
         )::varchar(512) AS Index_comment
 FROM pg_attribute att, pg_index ind, pg_class cl
-WHERE (att.attnum = ANY(ind.indkey)) AND (att.attrelid = cl.oid) AND (ind.indrelid = cl.oid)
+WHERE mysql.metadata_table_visible(cl.oid) AND pg_catalog.has_column_privilege(att.attrelid, att.attnum, 'SELECT, INSERT, UPDATE, REFERENCES')
+  AND (att.attnum = ANY(ind.indkey)) AND (att.attrelid = cl.oid) AND (ind.indrelid = cl.oid)
 UNION
 SELECT
     (SELECT ns.nspname
@@ -123,7 +126,8 @@ SELECT
     ''::varchar(256) AS _comment,
     ''::varchar(256) AS Index_comment
 FROM pg_constraint cons
-WHERE (cons.contype = 'f');
+WHERE cons.contype = 'f' AND mysql.metadata_table_visible(cons.conrelid)
+  AND pg_catalog.has_column_privilege(cons.conrelid, cons.conkey[1], 'SELECT, INSERT, UPDATE, REFERENCES');
 
 CREATE OR REPLACE VIEW mys_informa_schema.partitions AS
 SELECT
@@ -177,7 +181,7 @@ LEFT JOIN (SELECT schemaname, tablename, sum(avg_width) AS stawidth
     FROM pg_catalog.pg_stats
     GROUP BY schemaname, tablename) avg_row
     ON n.nspname = avg_row.schemaname AND c.relname = avg_row.tablename
-WHERE p.relispartition = FALSE AND p.relkind NOT IN ('i', 'I') ORDER BY 1, 2, 3;
+WHERE mysql.metadata_table_visible(p.oid) AND p.relispartition = FALSE AND p.relkind NOT IN ('i', 'I') ORDER BY 1, 2, 3;
 
 -- The historical names are kept because the raw grammar references them.
 CREATE OR REPLACE VIEW mys_informa_schema.empty_session_variables AS
@@ -214,7 +218,7 @@ SELECT
     (CASE WHEN cl.relkind<>'v' THEN '' END)::varchar(256) AS Create_options,
     (CASE WHEN cl.relkind='v' THEN 'VIEW' ELSE (SELECT ds.description FROM pg_catalog.pg_description ds WHERE ds.objoid = cl.oid AND ds.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass AND ds.objsubid = 0) END)::varchar(512) AS Table_Comment
 FROM pg_catalog.pg_class cl
-WHERE cl.oid >= 16384 AND cl.relkind IN ('r', 'p', 'v')
+WHERE mysql.metadata_table_visible(cl.oid) AND cl.oid >= 16384 AND cl.relkind IN ('r', 'p', 'v')
 ORDER BY 1;
 
 CREATE VIEW mys_informa_schema.functions AS
@@ -222,7 +226,8 @@ SELECT
     (SELECT ns.nspname FROM pg_namespace ns WHERE ns.oid = pc.pronamespace)::varchar(256) AS Db,
     pc.proname::varchar(256) AS name,
     'FUNCTION'::varchar(256) AS Type,
-    (mysql.get_func_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.prorettype, pc.proargtypes, pc.proargnames, pc.prosrc))::text AS Define,
+    CASE WHEN pg_catalog.pg_has_role(pc.proowner, 'USAGE') THEN
+        (mysql.get_func_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.prorettype, pc.proargtypes, pc.proargnames, pc.prosrc))::text END AS Define,
     pg_catalog.pg_get_userbyid(pc.proowner)::varchar(256) AS DEFINER,
     NULL::varchar(256) AS Modified,
     NULL::varchar(256) AS Created,
@@ -232,14 +237,15 @@ SELECT
     'utf8mb4_general_ci'::varchar(128) AS Collation_connection,
     'utf8mb4_general_ci'::varchar(128) AS Database_Collation
 FROM pg_proc pc
-WHERE pc.prokind = 'f' AND SUBSTRING(pc.proname FROM 1 FOR 21) != 'func_reset_serial_for';
+WHERE mysql.metadata_routine_visible(pc.oid, pc.proowner, pc.pronamespace) AND pc.prokind = 'f' AND SUBSTRING(pc.proname FROM 1 FOR 21) != 'func_reset_serial_for';
 
 CREATE VIEW mys_informa_schema.procedures AS
 SELECT
     (SELECT ns.nspname FROM pg_namespace ns WHERE ns.oid = pc.pronamespace)::varchar(256) AS Db,
     pc.proname::varchar(256) AS name,
     'PROCEDURE'::varchar(256) AS Type,
-    (mysql.get_proc_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.proargtypes, pc.proallargtypes, pc.proargmodes, pc.proargnames, pc.prosrc))::text AS Define,
+    CASE WHEN pg_catalog.pg_has_role(pc.proowner, 'USAGE') THEN
+        (mysql.get_proc_def(pc.proname, pc.proowner::regrole::pg_catalog.text, pc.proargtypes, pc.proallargtypes, pc.proargmodes, pc.proargnames, pc.prosrc))::text END AS Define,
     pg_catalog.pg_get_userbyid(pc.proowner)::varchar(256) AS DEFINER,
     '2022-10-21 10:20:30'::varchar(256) AS Modified,
     '2022-10-20 10:20:30'::varchar(256) AS Created,
@@ -249,7 +255,7 @@ SELECT
     'utf8mb4_general_ci'::varchar(128) AS Collation_connection,
     'utf8mb4_general_ci'::varchar(128) AS Database_Collation
 FROM pg_proc pc
-WHERE pc.prokind = 'p' AND SUBSTRING(pc.proname FROM 1 FOR 21) != 'func_reset_serial_for';
+WHERE mysql.metadata_routine_visible(pc.oid, pc.proowner, pc.pronamespace) AND pc.prokind = 'p' AND SUBSTRING(pc.proname FROM 1 FOR 21) != 'func_reset_serial_for';
 
 CREATE OR REPLACE VIEW mys_informa_schema.columns AS
 SELECT
@@ -265,7 +271,7 @@ SELECT
     (SELECT CASE WHEN ty.typname IN ('binary_n','varbinary_n') THEN att.atttypmod WHEN ty.typname IN ('varchar','bpchar') AND att.atttypmod>=4 THEN (att.atttypmod-4) * 4 WHEN ty.typname IN ('text','blob') THEN 65535 END FROM pg_catalog.pg_type ty WHERE ty.oid=att.atttypid)::bigint AS CHARACTER_OCTET_LENGTH,
     (CASE WHEN att.atttypid='pg_catalog.numeric'::pg_catalog.regtype THEN (mysql.decimal_ps(att.atttypmod))[1] END)::bigint AS NUMERIC_PRECISION,
     (CASE WHEN att.atttypid='pg_catalog.numeric'::pg_catalog.regtype THEN (mysql.decimal_ps(att.atttypmod))[2] END)::bigint AS NUMERIC_SCALE,
-    (CASE WHEN att.atttypid IN ('pg_catalog.time'::regtype,'pg_catalog.timestamp'::regtype,'mysql.datetime'::regtype) THEN CASE WHEN att.atttypmod < 0 THEN 6 ELSE att.atttypmod END END)::bigint AS DATETIME_PRECISION,
+    (CASE WHEN att.atttypid IN ('pg_catalog.time'::regtype,'pg_catalog.timestamp'::regtype,'pg_catalog.timestamptz'::regtype,'mysql.datetime'::regtype) THEN CASE WHEN att.atttypmod < 0 THEN 6 ELSE att.atttypmod END END)::bigint AS DATETIME_PRECISION,
     (CASE WHEN att.attcollation<>0 THEN 'utf8mb4' END)::varchar(256) AS CHARACTER_SET_NAME,
     (SELECT
         CASE
@@ -287,7 +293,7 @@ SELECT
             WHEN ty.typname='date' THEN NULL
             WHEN ty.typname='time' THEN NULL
             WHEN ty.typname='datetime' THEN NULL
-            WHEN ty.typname='timestamp' THEN NULL
+            WHEN ty.typname IN ('timestamp','timestamptz') THEN NULL
             WHEN ty.typname='bit' THEN NULL
             WHEN ty.typname='varbit' THEN NULL
             WHEN ty.typname IN ('binary','binary_n','varbinary_n') THEN NULL
@@ -309,7 +315,7 @@ SELECT
     ct.type_name::text AS COLUMN_TYPE,
     (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) AS COLUMN_KEY,
     mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text AS EXTRA,
-    'select,insert,update,references'::varchar(256) AS PRIVILEGES,
+    mysql.metadata_column_privileges(att.attrelid, att.attnum)::varchar(256) AS PRIVILEGES,
     col_description(att.attrelid, att.attnum)::varchar(512) AS COLUMN_COMMENT,
     (CASE WHEN att.attgenerated <> '' THEN mysql.column_generation(att.attrelid, att.attnum)
           ELSE '' END)::text AS GENERATION_EXPRESSION,
@@ -324,7 +330,9 @@ CROSS JOIN LATERAL (
              ELSE att.atttypid END, att.atttypmod)) AS type_name
     OFFSET 0
 ) ct
-WHERE 16384 <= att.attrelid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
+WHERE mysql.metadata_table_visible(cl.oid) AND att.attnum > 0 AND NOT att.attisdropped
+  AND pg_catalog.has_column_privilege(att.attrelid, att.attnum, 'SELECT, INSERT, UPDATE, REFERENCES')
+  AND 16384 <= att.attrelid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
       att.attname != 'xmax' AND att.attname != 'cmin' AND att.attname != 'xmin' AND
       att.attname != 'ctid' AND att.attname NOT LIKE '%pg.dropped.%'
 ORDER BY att.attnum;
@@ -438,7 +446,7 @@ CREATE VIEW mys_informa_schema.routines AS
             ELSE ''
         END)::text AS DTD_IDENTIFIER,
         'SQL'::varchar(8) AS ROUTINE_BODY,
-        prosrc::text AS ROUTINE_DEFINITION,
+        (CASE WHEN pg_catalog.pg_has_role(proowner, 'USAGE') THEN prosrc END)::text AS ROUTINE_DEFINITION,
         NULL::varchar(64) AS EXTERNAL_NAME,
         NULL::varchar(64) AS EXTERNAL_LANGUAGE,
         'SQL'::varchar(8) AS PARAMETER_STYLE,
@@ -458,7 +466,8 @@ CREATE VIEW mys_informa_schema.routines AS
         'utf8mb4_general_ci'::varchar(32) AS COLLATION_CONNECTION,
         'utf8_general_ci'::varchar(32) AS DATABASE_COLLATION
     FROM pg_proc
-    WHERE pronamespace NOT IN('pg_catalog'::regnamespace, 'mysql'::regnamespace) AND
+    WHERE mysql.metadata_routine_visible(pg_proc.oid, pg_proc.proowner, pg_proc.pronamespace) AND
+          pronamespace NOT IN('pg_catalog'::regnamespace, 'mysql'::regnamespace) AND
           SUBSTRING(proname FROM 1 FOR 21) != 'func_reset_serial_for' AND
           prorettype != 2279;
 -- 2279: trigger
@@ -478,7 +487,7 @@ CREATE VIEW mysql.proc AS
         'DEFINER'::varchar(7) AS security_type,
         pg_get_function_arguments(oid)::mysql.blob AS param_list,
         pg_get_function_result(oid)::mysql.blob AS RETURNS,
-        prosrc::mysql.blob AS body,
+        (CASE WHEN pg_catalog.pg_has_role(proowner, 'USAGE') THEN prosrc END)::mysql.blob AS body,
         pg_catalog.concat(pg_get_userbyid(proowner), '@%')::char(93) AS DEFINER,
         '2024-1-1'::timestamptz AS created,
         '2024-1-1'::timestamptz AS modified,
@@ -487,9 +496,10 @@ CREATE VIEW mysql.proc AS
         'utf8mb4'::char(32) AS character_set_client,
         'utf8mb4_general_ci'::char(32) AS collation_connection,
         'utf8_general_ci'::char(32) AS db_collation,
-        prosrc::mysql.blob AS body_utf8
+        (CASE WHEN pg_catalog.pg_has_role(proowner, 'USAGE') THEN prosrc END)::mysql.blob AS body_utf8
     FROM pg_proc
-    WHERE pronamespace NOT IN('pg_catalog'::regnamespace, 'mysql'::regnamespace) AND
+    WHERE mysql.metadata_routine_visible(pg_proc.oid, pg_proc.proowner, pg_proc.pronamespace) AND
+          pronamespace NOT IN('pg_catalog'::regnamespace, 'mysql'::regnamespace) AND
           SUBSTRING(proname FROM 1 FOR 21) != 'func_reset_serial_for' AND
           prorettype != 2279;
 -- 2279: trigger
@@ -526,7 +536,7 @@ SELECT 'def'::varchar AS trigger_catalog,
         c.relname::varchar AS event_object_table,
         rank() OVER (PARTITION BY (n.nspname::information_schema.sql_identifier), (c.relname::information_schema.sql_identifier), em.num, (t.tgtype::integer & 1), (t.tgtype::integer & 66) ORDER BY t.tgname)::pg_catalog.int4 AS action_order,
         NULL::varchar AS action_condition,
-        (SELECT prosrc FROM pg_proc WHERE oid=t.tgfoid)::text AS action_statement,
+        (SELECT prosrc FROM pg_proc WHERE oid=t.tgfoid AND pg_catalog.pg_has_role(proowner, 'USAGE'))::text AS action_statement,
         CASE t.tgtype::integer & 1
             WHEN 1 THEN 'ROW'::text
             ELSE 'STATEMENT'::text
@@ -550,7 +560,7 @@ SELECT 'def'::varchar AS trigger_catalog,
          pg_class c,
          pg_trigger t,
          ( VALUES (4,'INSERT'::text), (8,'DELETE'::text), (16,'UPDATE'::text)) em(num, text)
-    WHERE n.oid = c.relnamespace
+    WHERE pg_catalog.has_schema_privilege(n.oid, 'USAGE') AND n.oid = c.relnamespace
           AND c.oid = t.tgrelid
           AND (t.tgtype::integer & em.num) <> 0
           AND NOT t.tgisinternal
@@ -562,6 +572,8 @@ SELECT 'def'::varchar AS trigger_catalog,
           AND (pg_has_role(c.relowner, 'USAGE'::text)
                OR has_table_privilege(c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'::text)
                OR has_any_column_privilege(c.oid, 'INSERT, UPDATE, REFERENCES'::text));
+
+SET LOCAL search_path = mysql, pg_catalog, public;
 
 -- The guard's argument belongs to the child table and is dumped POST_DATA.
 -- This preserves historical unchecked rows during normal pg_dump/restore.

@@ -51,7 +51,9 @@ BEGIN ATOMIC
         WHEN ty.typname='bpchar' THEN pg_catalog.concat('char', pg_catalog.replace(format_type($1, $2), 'character', ''))
         WHEN ty.typname='text' THEN 'text'
         WHEN ty.typname='date' THEN 'date'
-        WHEN ty.typname IN ('time','datetime','timestamp') THEN pg_catalog.concat(ty.typname,
+        WHEN ty.typname IN ('time','datetime','timestamp','timestamptz') THEN pg_catalog.concat(
+            CASE ty.typname WHEN 'timestamp' THEN 'datetime' WHEN 'timestamptz' THEN 'timestamp'
+                 ELSE ty.typname END,
             CASE WHEN $2 <> 0 THEN pg_catalog.concat('(', CASE WHEN $2 < 0 THEN 6 ELSE $2 END, ')') END)
         WHEN ty.typname IN ('tinyint1','tinyint1 signed','tinyint1 unsigned') THEN replace(ty.typname,'tinyint1','tinyint(1)')
         WHEN ty.typname='int2' THEN 'smallint'
@@ -230,19 +232,9 @@ END
 $$;
 
 CREATE OR REPLACE FUNCTION mysql.get_column_extra(pg_catalog.text)
-    RETURNS pg_catalog.text LANGUAGE plpgsql IMMUTABLE AS $$
-DECLARE
-    ret pg_catalog.text;
-BEGIN
-    ret := '';
-
-    IF (($1 IS NOT NULL) AND (0 < POSITION('nextval(' IN $1))) THEN
-        ret := "auto_increment";
-    END IF;
-
-    RETURN ret;
-END;
-$$;
+RETURNS pg_catalog.text
+LANGUAGE sql IMMUTABLE
+RETURN CASE WHEN pg_catalog.strpos($1, 'nextval(') > 0 THEN 'auto_increment' ELSE '' END;
 
 CREATE OR REPLACE FUNCTION mysql.get_seq_in_index(pg_catalog.text, pg_catalog.int2vector)
     RETURNS pg_catalog.int2 LANGUAGE plpgsql STRICT AS $$
@@ -520,31 +512,50 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION mysql.amend_def_val(pg_catalog.text)
-    RETURNS pg_catalog.text LANGUAGE plpgsql STRICT AS $$
-DECLARE
-    ret pg_catalog.text;
-    tmp pg_catalog.int4;
-BEGIN
-    tmp := 0;
-    tmp := POSITION('nextval' IN $1);
-    IF 1 = tmp THEN
-        ret = NULL;
-    ELSE
-        tmp := 0;
-        tmp := POSITION('::' IN $1);
-        IF 0 < tmp THEN
-            ret = SUBSTRING($1 FROM 1 FOR (tmp - 1));
-            IF lower(ret) = 'null' THEN
-                ret = NULL;
-            END IF;
-        ELSE
-            ret = $1;
-        END IF;
-    END IF;
-    RETURN ret;
-END
-$$;
+SET LOCAL search_path = pg_catalog;
+
+-- pg_get_expr prints a typed constant in the session zone. Expose just the
+-- calendar value in SHOW COLUMNS and INFORMATION_SCHEMA, as in SHOW CREATE.
+CREATE OR REPLACE FUNCTION mysql.amend_def_val(pg_catalog.text) RETURNS pg_catalog.text
+    LANGUAGE sql STABLE STRICT
+RETURN CASE
+    WHEN pg_catalog.strpos($1, 'nextval') = 1 THEN NULL
+    WHEN pg_catalog.strpos($1, '::') = 0 THEN $1
+    WHEN pg_catalog.lower(pg_catalog.split_part($1, '::', 1)) = 'null' THEN NULL
+    ELSE COALESCE(
+        pg_catalog.substring($1, $rx$^'([0-9-]+ [0-9:.]+)(?:[+-][0-9:]+)?'::timestamp(?:[(][0-6][)])? (?:with|without) time zone$$rx$),
+        pg_catalog.split_part($1, '::', 1))
+END;
+
+-- Metadata visibility follows the effective PostgreSQL role. Membership with
+-- inheritance can expose an owner's definition; EXECUTE alone exposes its name.
+SET LOCAL search_path = pg_catalog, mysql, pg_temp;
+
+CREATE FUNCTION mysql.metadata_table_visible(relation_oid pg_catalog.oid)
+RETURNS boolean LANGUAGE sql STABLE STRICT PARALLEL SAFE
+RETURN EXISTS (
+    SELECT FROM pg_catalog.pg_class c
+    WHERE c.oid = relation_oid
+      AND NOT pg_catalog.pg_is_other_temp_schema(c.relnamespace)
+      AND pg_catalog.has_schema_privilege(c.relnamespace, 'USAGE')
+      AND (pg_catalog.pg_has_role(c.relowner, 'USAGE')
+           OR pg_catalog.has_table_privilege(c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN')
+           OR pg_catalog.has_any_column_privilege(c.oid, 'SELECT, INSERT, UPDATE, REFERENCES'))
+);
+
+CREATE FUNCTION mysql.metadata_routine_visible(routine_oid pg_catalog.oid, owner_oid pg_catalog.oid, namespace_oid pg_catalog.oid)
+RETURNS boolean LANGUAGE sql STABLE STRICT PARALLEL SAFE
+RETURN NOT pg_catalog.pg_is_other_temp_schema(namespace_oid)
+       AND pg_catalog.has_schema_privilege(namespace_oid, 'USAGE')
+       AND (pg_catalog.pg_has_role(owner_oid, 'USAGE') OR pg_catalog.has_function_privilege(routine_oid, 'EXECUTE'));
+
+CREATE FUNCTION mysql.metadata_column_privileges(relation_oid pg_catalog.oid, column_num smallint)
+RETURNS pg_catalog.text LANGUAGE sql STABLE STRICT PARALLEL SAFE
+RETURN pg_catalog.concat_ws(',',
+    CASE WHEN pg_catalog.has_column_privilege(relation_oid, column_num, 'SELECT') THEN 'select' END,
+    CASE WHEN pg_catalog.has_column_privilege(relation_oid, column_num, 'INSERT') THEN 'insert' END,
+    CASE WHEN pg_catalog.has_column_privilege(relation_oid, column_num, 'UPDATE') THEN 'update' END,
+    CASE WHEN pg_catalog.has_column_privilege(relation_oid, column_num, 'REFERENCES') THEN 'references' END);
 
 -- SHOW uses the session temporary table only for an unqualified name.
 CREATE FUNCTION mysql.show_relation_oid(schema_name text, table_name text, use_temp boolean)
@@ -556,7 +567,7 @@ BEGIN
     SELECT c.oid, c.relpersistence INTO target, persistence
       FROM pg_catalog.pg_class c
       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-     WHERE c.relname = table_name
+     WHERE c.relname = table_name AND mysql.metadata_table_visible(c.oid)
        AND (n.nspname = schema_name OR (use_temp AND n.oid = pg_catalog.pg_my_temp_schema()))
      ORDER BY (n.oid = pg_catalog.pg_my_temp_schema()) DESC
      LIMIT 1;
@@ -614,7 +625,8 @@ BEGIN
             (mysql.amend_def_val(pg_get_expr((SELECT ad.adbin FROM pg_catalog.pg_attrdef ad WHERE ad.adnum = att.attnum AND ad.adrelid = att.attrelid AND att.attgenerated = ''), tabOid)))::text AS DEFAULT,
             mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text AS Extra
         FROM pg_catalog.pg_attribute att
-        WHERE att.attrelid = tabOid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
+        WHERE att.attnum > 0 AND NOT att.attisdropped AND pg_catalog.has_column_privilege(att.attrelid, att.attnum, 'SELECT, INSERT, UPDATE, REFERENCES')
+          AND att.attrelid = tabOid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
                 att.attname != 'xmax' AND att.attname != 'cmin' AND att.attname != 'xmin' AND
                 att.attname != 'ctid' AND att.attname NOT LIKE '%pg.dropped.%'
                 ORDER BY att.attnum
@@ -670,10 +682,11 @@ BEGIN
             (mysql.get_column_key(att.attrelid, att.attname))::varchar(256) AS Key,
             (mysql.amend_def_val(pg_get_expr((SELECT ad.adbin FROM pg_catalog.pg_attrdef ad WHERE ad.adnum = att.attnum AND ad.adrelid = att.attrelid AND att.attgenerated = ''), tabOid)))::text AS DEFAULT,
             mysql.column_extra(att.attrelid, att.attnum) COLLATE pg_catalog."C"::text AS Extra,
-            'select,insert,update,references'::varchar(256) AS Privileges,
+            mysql.metadata_column_privileges(att.attrelid, att.attnum)::varchar(256) AS Privileges,
             (CASE WHEN col_description(att.attrelid, att.attnum) IS NOT NULL THEN col_description(att.attrelid, att.attnum) ELSE '' END)::varchar(512) AS Comment
         FROM pg_catalog.pg_attribute att
-        WHERE att.attrelid = tabOid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
+        WHERE att.attnum > 0 AND NOT att.attisdropped AND pg_catalog.has_column_privilege(att.attrelid, att.attnum, 'SELECT, INSERT, UPDATE, REFERENCES')
+          AND att.attrelid = tabOid AND att.attname != 'tableoid' AND att.attname != 'cmax' AND
                 att.attname != 'xmax' AND att.attname != 'cmin' AND att.attname != 'xmin' AND
                 att.attname != 'ctid' AND att.attname NOT LIKE '%pg.dropped.%'
                 ORDER BY att.attnum
@@ -684,6 +697,8 @@ BEGIN
     RETURN;
 END;
 $$;
+
+SET LOCAL search_path = mysql, pg_catalog, public;
 
 CREATE OR REPLACE FUNCTION mysql.show_create_table(pg_catalog.text, pg_catalog.text)
     RETURNS pg_catalog.text LANGUAGE plpgsql STABLE AS $$
@@ -1338,7 +1353,8 @@ BEGIN
         mysql.get_mysql_type_name(p.prorettype)::text,
         'FUNCTION'::varchar(256)
     FROM pg_catalog.pg_proc p
-    WHERE 16384 <= p.oid AND p.prokind = 'f'
+    WHERE mysql.metadata_routine_visible(p.oid, p.proowner, p.pronamespace)
+      AND 16384 <= p.oid AND p.prokind = 'f'
       AND p.pronamespace NOT IN ('pg_catalog'::regnamespace, 'mysql'::regnamespace)
     UNION ALL
     SELECT
@@ -1360,7 +1376,8 @@ BEGIN
         'FUNCTION'::varchar(256)
     FROM pg_catalog.pg_proc p
     CROSS JOIN LATERAL pg_catalog.unnest(p.proargtypes) WITH ORDINALITY AS a(typid, ord)
-    WHERE 16384 <= p.oid AND p.prokind = 'f'
+    WHERE mysql.metadata_routine_visible(p.oid, p.proowner, p.pronamespace)
+      AND 16384 <= p.oid AND p.prokind = 'f'
       AND p.pronamespace NOT IN ('pg_catalog'::regnamespace, 'mysql'::regnamespace)
     UNION ALL
     SELECT
@@ -1382,7 +1399,8 @@ BEGIN
         'PROCEDURE'::varchar(256)
     FROM pg_catalog.pg_proc p
     CROSS JOIN LATERAL pg_catalog.unnest(COALESCE(p.proallargtypes, p.proargtypes::oid[])) WITH ORDINALITY AS a(typid, ord)
-    WHERE 16384 <= p.oid AND p.prokind = 'p'
+    WHERE mysql.metadata_routine_visible(p.oid, p.proowner, p.pronamespace)
+      AND 16384 <= p.oid AND p.prokind = 'p'
       AND p.pronamespace NOT IN ('pg_catalog'::regnamespace, 'mysql'::regnamespace);
 END;
 $$;

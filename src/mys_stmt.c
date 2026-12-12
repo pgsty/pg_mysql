@@ -2115,6 +2115,13 @@ mys_stmt_try_execute(StringInfo inBuf)
 		return true;
 	}
 
+	wrap_savepoint = mys_transaction_active() && pg_mysql_statement_rollback &&
+		!IsAbortedTransactionBlockState();
+	if (wrap_savepoint)
+	{
+		mys_txn_enter_stmt_savepoint();
+		MemoryContextSwitchTo(msg_cxt);
+	}
 	mys_enter_prepared_database(stmt->database);
 	sig_oids = palloc0(sizeof(Oid) * Max(stmt->nparams, 1));
 	if (pg_mysql_parser != MYS_PARSER_MYSQL ||
@@ -2130,16 +2137,17 @@ mys_stmt_try_execute(StringInfo inBuf)
 		!compute_fastpath_sig(stmt, dparams, sig_oids))
 	{
 		render_decoded_execute_query(inBuf, stmt, dparams);
+		if (wrap_savepoint)
+		{
+			mys_txn_leave_stmt_savepoint();
+			MemoryContextSwitchTo(msg_cxt);
+		}
 		return false;
 	}
 
 	SetCurrentStatementStartTimestamp();
 	if (save_log_statement_stats)
 		ResetUsage();
-
-	wrap_savepoint = mys_transaction_active() && pg_mysql_statement_rollback;
-	if (wrap_savepoint)
-		mys_txn_enter_stmt_savepoint();
 
 	debug_query_string = stmt->query;
 	pgstat_report_activity(STATE_RUNNING, stmt->query);
@@ -2187,12 +2195,15 @@ mys_stmt_try_execute(StringInfo inBuf)
 		{
 			MemoryContextSwitchTo(oldcxt);
 			CommitTransactionCommand();
-			if (wrap_savepoint)
-				mys_txn_leave_stmt_savepoint();
-			mys_txn_arm_fallback_stmt_timeout();
 			debug_query_string = NULL;
 			MemoryContextSwitchTo(msg_cxt);
 			render_decoded_execute_query(inBuf, stmt, dparams);
+			if (wrap_savepoint)
+			{
+				mys_txn_leave_stmt_savepoint();
+				MemoryContextSwitchTo(msg_cxt);
+			}
+			mys_txn_arm_fallback_stmt_timeout();
 			return false;
 		}
 	}
@@ -2237,14 +2248,17 @@ mys_stmt_try_execute(StringInfo inBuf)
 			PortalDrop(portal, false);
 			MemoryContextSwitchTo(oldcxt);
 			CommitTransactionCommand();
-			if (wrap_savepoint)
-				mys_txn_leave_stmt_savepoint();
-			mys_txn_arm_fallback_stmt_timeout();
 			debug_query_string = NULL;
 			mys_proto_abort_fast_exec();
 			mys_stmt_query_done();
 			MemoryContextSwitchTo(msg_cxt);
 			render_decoded_execute_query(inBuf, stmt, dparams);
+			if (wrap_savepoint)
+			{
+				mys_txn_leave_stmt_savepoint();
+				MemoryContextSwitchTo(msg_cxt);
+			}
+			mys_txn_arm_fallback_stmt_timeout();
 			return false;
 		}
 		mys_proto_prepare_fast_exec(&stmt->cached_info);

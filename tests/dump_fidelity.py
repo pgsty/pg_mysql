@@ -59,11 +59,11 @@ DEFAULT_COLUMNS = {'df_bin': ['b'], 'df_null': ['v']}   # others: ['v', 'c']; pg
 TIME_VALUE = '12:34:56.123456'  # rounds to a different value at every precision 0..6
 TEMPORAL = dict([('id', 'int(11)'), ('t_bare', 'time')]
                 + [('t%d' % p, 'time(%d)' % p if p else 'time') for p in range(7)]
-                + [(k + '_bare', 'timestamp') for k in ('dt', 'ts')]   # DATETIME shows as timestamp
-                + [('%s%d' % (k, p), 'timestamp(%d)' % p if p else 'timestamp')
-                   for k in ('dt', 'ts') for p in range(7)])
+                + [('dt_bare', 'datetime'), ('ts_bare', 'timestamp')]
+                + [('%s%d' % (k, p), name + ('(%d)' % p if p else ''))
+                   for k, name in [('dt', 'datetime'), ('ts', 'timestamp')] for p in range(7)])
 TIME_DEFAULTS = ['ts6', 'ts3', 't6', 'd']   # tdf031 constants; cur is CURRENT_TIMESTAMP(3)
-NATIVE = {'id': 'int(11)', 't': 'time(6)', 'ts': 'timestamp(6)', 'dtd': 'datetime(6)'}   # PG DDL, typmod -1
+NATIVE = {'id': 'int(11)', 't': 'time(6)', 'ts': 'datetime(6)', 'dtd': 'datetime(6)'}   # PG DDL, typmod -1
 TYPES = {'types031': {'id': 'int(11)', 'tu': 'tinyint unsigned', 'tb': 'tinyint(1)',
                       'tbu': 'tinyint(1) unsigned', 'iu': 'int unsigned', 'bi': 'bigint',
                       'v': 'varchar(10)'},
@@ -265,7 +265,7 @@ def replayed(mods):
     """A restored column keeps its effective precision: PG typmod -1 becomes 6, and the
     mysql.datetime domain comes back as its base type."""
     base = {'mysql.datetime': 'timestamp without time zone', 'datetime': 'timestamp without time zone'}
-    native = ('time without time zone', 'timestamp without time zone')
+    native = ('time without time zone', 'timestamp without time zone', 'timestamp with time zone')
     return {k: [base.get(t, t), 6 if m < 0 and base.get(t, t) in native else m] for k, (t, m) in mods.items()}
 
 

@@ -1953,6 +1953,15 @@ validateSystemVarValue(const char *varName, const char *varValue,
 	if (varValue == NULL)
 		return;
 
+	/* The identity allocator implements single-step sequences only. Validate
+	 * here so neither a SESSION nor a GLOBAL batch publishes a partial SET. */
+	if ((strcmp(varName, "auto_increment_increment") == 0 ||
+		 strcmp(varName, "auto_increment_offset") == 0) &&
+		strcmp(varValue, "1") != 0)
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("pg_mysql supports only 1 for '%s'", varName)));
+
 	if (strcmp(varName, "time_zone") == 0)
 	{
 		char	   *pgTz = resolveMysqlTimeZoneForPG(varValue);
@@ -2135,6 +2144,18 @@ getSystemVariableValueImpl(const char *rawVarName,
 	{
 		*varValue = NULL;
 		return 1;
+	}
+
+	/* Both flags are global. Do not cache the recovery overlay in session
+	 * mirrors: existing connections must see promotion and manual settings. */
+	if (strcmp(varName, "read_only") == 0 || strcmp(varName, "super_read_only") == 0)
+	{
+		if (RecoveryInProgress())
+		{
+			*varValue = pstrdup(selectShowType == 1 ? "1" : "ON");
+			return 0;
+		}
+		isSessionSystemVar = false;
 	}
 
 	if (isSessionSystemVar)

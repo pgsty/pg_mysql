@@ -1802,20 +1802,12 @@ mys_read_command(StringInfo inBuf)
 	{
 		/* the next part of the current command (see mys_queue_query) */
 		MysQueuedQuery *q = linitial(queued_queries);
-		int			qlen = strlen(q->query);
-		char	   *wire = q->query;
-		int			wire_len = qlen;
 
-		if (pg_get_client_encoding() != GetDatabaseEncoding())
-		{
-			wire = pg_server_to_client(q->query, qlen);
-			if (wire != q->query)
-				wire_len = strlen(wire);
-		}
+		/* process_command converts this server-encoded string inside the
+		 * statement boundary, where errors can preserve the transaction. */
 		resetStringInfo(inBuf);
-		appendBinaryStringInfo(inBuf, wire, wire_len + 1);	/* with the NUL */
-		if (wire != q->query)
-			pfree(wire);
+		appendBinaryStringInfo(inBuf, q->query, strlen(q->query) + 1);
+
 		if (q->map)
 		{
 			mys_text_map = copy_text_map(q->map);
@@ -1931,8 +1923,37 @@ mys_process_command(int firstchar, StringInfo inBuf)
 {
 	int			cmd;
 
-	if (firstchar == PqMsg_Query && queued_prepared)
-		mys_enter_prepared_database(queued_database);
+	if (firstchar == PqMsg_Query && running_queued_query &&
+		(queued_prepared || pg_get_client_encoding() != GetDatabaseEncoding()))
+	{
+		MemoryContext msg_cxt = CurrentMemoryContext;
+		bool protect = mys_transaction_active() && pg_mysql_statement_rollback &&
+			!IsAbortedTransactionBlockState();
+
+		if (protect)
+		{
+			mys_txn_enter_stmt_savepoint();
+			MemoryContextSwitchTo(msg_cxt);
+		}
+		if (queued_prepared)
+			mys_enter_prepared_database(queued_database);
+		if (pg_get_client_encoding() != GetDatabaseEncoding())
+		{
+			char *wire = pg_server_to_client(inBuf->data, inBuf->len - 1);
+
+			if (wire != inBuf->data)
+			{
+				resetStringInfo(inBuf);
+				appendBinaryStringInfo(inBuf, wire, strlen(wire) + 1);
+				pfree(wire);
+			}
+		}
+		if (protect)
+		{
+			mys_txn_leave_stmt_savepoint();
+			MemoryContextSwitchTo(msg_cxt);
+		}
+	}
 	if (firstchar == PqMsg_Query && pending_stmt_execute)
 	{
 		pending_stmt_execute = false;

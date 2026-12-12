@@ -227,3 +227,8 @@ INSERT INTO mys_informa_schema.base_variables
 VALUES ('version', current_setting('mysql.compat_version'),
         current_setting('mysql.compat_version'), 0, TRUE, FALSE)
 ON CONFLICT (variable_name) DO NOTHING;
+
+-- Catalog views have no independent MySQL statistics cache. Only the
+-- uncached mode requested by mysqldump is supported.
+INSERT INTO mys_informa_schema.base_variables VALUES
+    ('information_schema_stats_expiry', '0', '0', 0, true, true, '0', NULL, '0');

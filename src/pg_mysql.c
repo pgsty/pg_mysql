@@ -19,11 +19,15 @@
 
 #include "access/xact.h"
 #include "access/xlog.h"
+#include "catalog/dependency.h"
 #include "catalog/pg_extension.h"
+#include "catalog/pg_proc.h"
 #include "commands/extension.h"
 #include "executor/spi.h"
 #include "fmgr.h"
 #include "miscadmin.h"
+#include "nodes/makefuncs.h"
+#include "parser/parse_func.h"
 #include "pgstat.h"
 #include "storage/ipc.h"
 #include "storage/lwlock.h"
@@ -31,8 +35,10 @@
 #include "storage/proc.h"
 #include "storage/shmem.h"
 #include "tcop/tcopprot.h"
+#include "utils/builtins.h"
 #include "utils/guc.h"
 #include "utils/snapmgr.h"
+#include "utils/syscache.h"
 #include "utils/timestamp.h"
 
 #include "pg_mysql.h"
@@ -40,7 +46,8 @@
 #include "adapter/mysql/systemVar.h"
 #include "adapter/mysql/uuidShort.h"
 
-PG_MODULE_MAGIC_EXT(.name = "pg_mysql", .version = "1.0");
+#define PG_MYSQL_SQL_VERSION "1.0"
+PG_MODULE_MAGIC_EXT(.name = "pg_mysql", .version = PG_MYSQL_SQL_VERSION);
 
 bool		pg_mysql_listener_on = true;
 int			mys_server_id = 1;
@@ -152,6 +159,46 @@ pg_mysql_lock_setup(void)
 }
 
 /*
+ * Earlier development catalogs also used 1.0, but lacked the exact overload
+ * needed for MySQL TIMESTAMP. Never accept a mixed parser and SQL catalog.
+ */
+static bool
+mysql_extension_ready(void)
+{
+	HeapTuple	tuple;
+	Oid			extid;
+	Oid			argtype = TIMESTAMPTZOID;
+	Oid			funcid;
+	char	   *version;
+
+	tuple = SearchSysCache1(EXTENSIONNAME, CStringGetDatum("pg_mysql"));
+	if (!HeapTupleIsValid(tuple))
+		return false;
+
+	extid = ((Form_pg_extension) GETSTRUCT(tuple))->oid;
+	version = TextDatumGetCString(SysCacheGetAttrNotNull(EXTENSIONNAME, tuple,
+														Anum_pg_extension_extversion));
+	ReleaseSysCache(tuple);
+	if (strcmp(version, PG_MYSQL_SQL_VERSION) != 0)
+		ereport(FATAL,
+				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+				 errmsg("pg_mysql requires SQL version %s in database \"%s\", found %s",
+						PG_MYSQL_SQL_VERSION, pg_mysql_database, version),
+				 errhint("Use a fresh database with matching pg_mysql files.")));
+	pfree(version);
+
+	funcid = LookupFuncName(list_make2(makeString("mysql"), makeString("unix_timestamp")),
+							1, &argtype, true);
+	if (!OidIsValid(funcid) || getExtensionOfObject(ProcedureRelationId, funcid) != extid)
+		ereport(FATAL,
+				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+				 errmsg("incompatible pg_mysql catalog in database \"%s\": missing mysql.unix_timestamp(timestamptz)",
+						pg_mysql_database),
+				 errhint("Use a fresh database with matching pg_mysql files.")));
+	return true;
+}
+
+/*
  * Only a MySQL connection requests installation. PG restore/upgrade sessions
  * never create objects as a side effect of starting the server. Run as the
  * authenticated role, and finish before acknowledging the MySQL handshake.
@@ -161,7 +208,7 @@ pg_mysql_ensure_extension(void)
 {
 	SetCurrentStatementStartTimestamp();
 	StartTransactionCommand();
-	if (OidIsValid(get_extension_oid("pg_mysql", true)))
+	if (mysql_extension_ready())
 	{
 		CommitTransactionCommand();
 		return;
@@ -204,6 +251,8 @@ pg_mysql_ensure_extension(void)
 				(errmsg("pg_mysql: created extension pg_mysql in database \"%s\"",
 						pg_mysql_database)));
 	}
+	if (!mysql_extension_ready())
+		elog(ERROR, "pg_mysql installation not visible after setup");
 	PopActiveSnapshot();
 	CommitTransactionCommand();
 	pgstat_report_activity(STATE_IDLE, NULL);

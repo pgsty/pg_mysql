@@ -64,6 +64,22 @@ bind the parameters for the new version.
 
 ## SQL sources
 
+The only installation script is `pg_mysql--1.0.sql`. Install the module and SQL files
+in a clean prefix and use `CREATE EXTENSION pg_mysql` in a fresh database. Earlier
+development catalogs may carry the same version number with different definitions.
+Keep any data you need and validate it separately in a new database. No in-place
+upgrade is provided.
+
+MySQL TIMESTAMP stores an instant (PostgreSQL timestamptz) and displays it in the
+session time zone. DATETIME retains local calendar fields (timestamp without time zone).
+For a TIMESTAMP constant default, SHOW COLUMNS and information_schema display the
+session-local value as SHOW CREATE does. The original declaration's literal is not retained.
+
+For the MySQL 8.0.46 table dump path tested here, use `--single-transaction --tz-utc
+--no-tablespaces --set-gtid-purged=OFF --column-statistics=0 --skip-network-timeout`.
+The catalog has no MySQL statistics cache and accepts only information_schema_stats_expiry=0.
+Keep native PostgreSQL backups for cluster recovery.
+
 The files in [sql/baseline](sql/baseline/) are the authoritative source for pg_mysql 1.0.
 Each object is defined once, in the file of its domain. The tens digit of a file name is
 its layer: types and casts, operators, functions, the binary string and prefix index
@@ -96,9 +112,6 @@ make sql && PG_CONFIG=<prefix>/bin/pg_config tests/sql_equivalence.py rev:HEAD b
 The MySQL parser accepts integer conditions and boolean assignments to integer
 columns through the matching mimus kernel. The installation script sets both
 native PostgreSQL casts to explicit (cast context `e`).
-
-After 1.0 ships, put incremental updates under `sql/migration/` and install
-each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
 
 ## Parameters
 
@@ -149,7 +162,11 @@ each under its PostgreSQL update filename, for example `pg_mysql--1.0--1.1.sql`.
   Deadlocks and serialization failures roll back the entire transaction; ordinary statement
   failures, cancellation and lock timeouts retain the statement-level rollback behavior.
   `SET GLOBAL read_only` / `super_read_only` stop writes per statement (1290) for ordinary users / for
-  everyone, including persistent sequence writes; temporary tables stay writable.
+  everyone, including persistent sequence writes. Temporary tables stay writable.
+  During physical recovery both global read-only flags report ON. After promotion
+  connections see the configured values again. Use the HA manager for leader selection.
+- Identity sequences allocate in single steps. SESSION and GLOBAL settings for
+  `auto_increment_increment` and `auto_increment_offset` accept 1 or DEFAULT only.
 - **Concurrent point writes**: single-table UPDATE/DELETE by a complete, immediate B-tree unique key
   on ordinary heap tables (including `SeqScan`, `IndexScan`, `BitmapHeapScan` and constant `LIMIT N`
   wrappers with `N >= 1`) resolve concurrent `DELETE` + `INSERT` replacements of the same key by
