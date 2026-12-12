@@ -2842,6 +2842,8 @@ mys_planner(Query *query, const char *queryString, int cursorOptions,
 	bool		has_row_security = query->hasRowSecurity;
 
 	mys_assign_bool_as_int(query);
+	if (mysql && (query->commandType == CMD_UPDATE || query->onConflict))
+		mys_plan_update(query, queryString);
 	if (mysql)
 		mys_current_read_rewrite_limit(query);
 	if (prev_planner)
@@ -2891,6 +2893,9 @@ mys_ExecutorStart(QueryDesc *queryDesc, int eflags)
 		prev_ExecutorStart(queryDesc, eflags);
 	else
 		standard_ExecutorStart(queryDesc, eflags);
+	if (mysql && !(eflags & EXEC_FLAG_EXPLAIN_ONLY) &&
+		queryDesc->operation == CMD_UPDATE && queryDesc->plannedstmt->hasReturning)
+		mys_start_update(queryDesc);
 	if (mysql && !(eflags & EXEC_FLAG_EXPLAIN_ONLY) &&
 		uses_application_table(queryDesc->plannedstmt->rtable))
 		mys_statement_touched_tables();

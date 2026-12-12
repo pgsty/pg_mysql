@@ -190,6 +190,9 @@ typedef struct MysStmtInfo
 	bool		ignore;				/* INSERT/UPDATE/DELETE IGNORE */
 	bool		diagnostic;			/* SHOW WARNINGS / ERRORS preserves diagnostics */
 	List	   *update_cols;		/* columns assigned by UPDATE / ON DUPLICATE KEY */
+	const char *update_source;	/* identity of the top-level query string */
+	bool		count_update;	/* private UPDATE receiver ran this execution */
+	uint64		changed_rows;
 	List	   *rewrite_warnings;	/* diagnostics belonging to this statement */
 	MysSetBatch *set_batch;
 	struct MysStmtInfo *finish_set; /* user SET completed by this control statement */
@@ -205,6 +208,10 @@ extern void mys_route_qualified_temp(RangeVar *rv);
 extern void mys_add_warning(uint16 code, const char *message);
 extern uint64 mys_upsert_row(struct TupleTableSlot *oldslot,
 							 struct TupleTableSlot *newslot, uint64 deleted);
+struct Query;
+struct QueryDesc;
+extern void mys_plan_update(struct Query *query, const char *source);
+extern void mys_start_update(struct QueryDesc *desc);
 
 /*
  * MySQL errors that have no PostgreSQL SQLSTATE: mys_errno() maps these
@@ -231,7 +238,6 @@ extern void mys_set_auto_increment(Oid relid, int64 next);
 extern void mys_sync_auto_increment(Oid relid);
 extern void mys_sequence_write(struct RelationData *sequence);
 extern void mys_check_read_only(const char *cmdname);
-struct Query;
 extern void mys_assign_bool_as_int(struct Query *query);
 extern uint64 mys_temp_table_gen(void);
 

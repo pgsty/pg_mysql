@@ -14,6 +14,7 @@ OBJS = \
 	src/mys_compat.o \
 	src/mys_lock.o \
 	src/mys_dml.o \
+	src/mys_update.o \
 	src/mys_prefix.o \
 	src/mys_fk.o \
 	src/mys_rewrite.o \

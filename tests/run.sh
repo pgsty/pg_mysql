@@ -62,6 +62,7 @@ run_case pymysql python3 app_pymysql.py
 # covers: SPEC-037/AC-20 (this whole suite, on the 5.7 and 8.0 settings)
 run_case app-compat-0037 python3 app_compat_0037.py
 if python3 -c 'import pymysql, psycopg2' > "$LOG_DIR/ab-dependencies.log" 2>&1; then
+ run_case update-semantics env MYSQL_USER="${PGUSER:-postgres}" MYSQL_PASSWORD="${PGPASSWORD:-}" python3 update_semantics.py
  run_case ab-regress env MYSQL_USER="${PGUSER:-postgres}" MYSQL_PASSWORD="${PGPASSWORD:-}" python3 ab_regress.py
 else record SKIP ab-python-dependencies; fi
 if [[ " $SECTIONS " == *" stmt "* ]]; then run_case raw-stmt python3 stmt_raw.py; fi

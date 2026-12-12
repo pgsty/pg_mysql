@@ -358,8 +358,19 @@ explicit product choice.
 - Run `SECTIONS=dump-fidelity tests/run.sh` on a disposable release fixture with both Oracle
   client pairs, a MySQL 5.7.44 reference, and the `MYSQL_*` and `PG*` settings described in
   `tests/dump_fidelity.py`. The runner returns 2 when the full comparison is unavailable.
-- Plain `UPDATE` reports matched-row counts (`CLIENT_FOUND_ROWS` style) rather than changed-row
-  counts to avoid the extra full-row comparison overhead on OLTP updates.
+- In MySQL mode, a single-table `UPDATE` such as `SET a=a+1,b=a` assigns the new
+  value of `a` to `b`. This also applies to supported `ON DUPLICATE KEY UPDATE`
+  assignments. `VALUES(a)` still reads the proposed insert. Later assignments can
+  reuse columns, constants, bound parameters, simple arithmetic and supported
+  casts. Dependencies on volatile expressions, user functions, subqueries or
+  excessively large expansions fail with 1235 before any row is written.
+- Plain `UPDATE` reports changed rows in both the OK packet and `ROW_COUNT()`.
+  Clients negotiating `CLIENT_FOUND_ROWS` get matched rows. A same-value update
+  still takes locks, writes the row and runs triggers. Comparisons include changes
+  made by BEFORE triggers and stored generated columns.
+  Both UPDATE behaviors target ordinary tables. Joins, inheritance and partition
+  parents, views, rewrite rules, row security, explicit RETURNING and native
+  PostgreSQL statements retain their existing behavior.
 - Install `pg_mysql 1.0` in a fresh cluster. For an application using `aux_mysql` or an earlier
   development build of `pg_mysql 1.0`, export its schema and data, update any direct calls to
   private helper functions, and restore into the new installation. Set `mysql.compat_version`
@@ -388,7 +399,6 @@ explicit product choice.
 - ODKU checks every unique key; REPLACE deletes each conflicting row and inserts the proposed row,
   applying defaults, FK actions and triggers. Repeated keys in one statement are processed in order.
   Their affected counts include actual replaced rows and distinguish changed/unchanged updates.
-  A plain UPDATE still counts matching rows rather than only changed rows.
 - Generated VIRTUAL columns are physically stored and use the writer's expression and conversion
   settings. A later reader's sql_mode does not recompute existing values. Row-only deterministic
   expressions retain their values; expressions affected by session settings need migration review.

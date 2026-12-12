@@ -1871,6 +1871,8 @@ build_fastpath_plansource(MysPrepStmt *stmt, const Oid *sig_oids)
 										stmt->cached_db = cur_db ? pstrdup(cur_db) : NULL;
 										stmt->cached_version = pstrdup(pg_mysql_compat_version);
 										stmt->cached_info = *info;
+										if (info->update_source)
+											stmt->cached_info.update_source = psrc->query_string;
 										stmt->cached_info.rewrite_warnings = NIL;
 										stmt->cached_info.update_cols = NIL;
 										foreach_ptr(char, col, info->update_cols)

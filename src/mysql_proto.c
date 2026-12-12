@@ -2319,6 +2319,8 @@ end_statement(const QueryCompletion *qc)
 					: upsert_affected(info->upsert, qc->nprocessed);
 				break;
 			case CMDTAG_UPDATE:
+				affected = info->count_update ? info->changed_rows : qc->nprocessed;
+				break;
 			case CMDTAG_DELETE:
 			case CMDTAG_MERGE:
 			case CMDTAG_SELECT:
@@ -2776,7 +2778,7 @@ mys_dr_startup(DestReceiver *self, int operation, TupleDesc typeinfo)
 	{
 		MysStmtInfo *info = current_stmt_info();
 
-		dr->discard = info->silent || info->capture_insert_id ||
+		dr->discard = info->silent || info->capture_insert_id || info->count_update ||
 			info->upsert != MYS_UPSERT_NONE || info->suppress_response;
 		dr->capture = info->capture_insert_id;
 		dr->set_batch = info->set_batch;

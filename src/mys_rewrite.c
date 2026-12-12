@@ -3586,6 +3586,8 @@ mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string, List **infos)
 
 					info->ignore = ins->onConflictClause && ins->onConflictClause->ignoreFailure;
 					rewrite_insert_stmt(ins, info);
+					if (info->upsert == MYS_UPSERT_UPDATE && !ins->withClause)
+						info->update_source = query_string;
 					info->is_write = true;
 					if (ins->onConflictClause)
 					{
@@ -3595,12 +3597,18 @@ mys_rewrite_raw_stmts(List *raw_stmts, const char *query_string, List **infos)
 					break;
 				}
 			case T_UpdateStmt:
-				info->ignore = ((UpdateStmt *) rs->stmt)->ignoreFailure;
-				rewrite_update_stmt((UpdateStmt *) rs->stmt);
-				info->is_write = true;
-				foreach_node(ResTarget, rt, ((UpdateStmt *) rs->stmt)->targetList)
-					info->update_cols = lappend(info->update_cols, rt->name);
-				break;
+				{
+					UpdateStmt *upd = (UpdateStmt *) rs->stmt;
+
+					info->ignore = upd->ignoreFailure;
+					rewrite_update_stmt(upd);
+					if (!upd->fromClause && !upd->withClause && !upd->returningClause)
+						info->update_source = query_string;
+					info->is_write = true;
+					foreach_node(ResTarget, rt, upd->targetList)
+						info->update_cols = lappend(info->update_cols, rt->name);
+					break;
+				}
 			case T_DeleteStmt:
 				{
 					DeleteStmt *del = (DeleteStmt *) rs->stmt;

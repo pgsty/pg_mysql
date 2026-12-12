@@ -741,12 +741,16 @@ def test_assignment_order():
     cur.execute('INSERT INTO inv VALUES(1,3,4)')
     cur.execute('UPDATE inv SET a=DEFAULT,b=a WHERE id=1')
     with connect() as reader:
-        check('AC-14 DEFAULT stays on its original column, b sees the old row',
-              one(reader.cursor(), 'SELECT a,b FROM inv'), (7, 3))
+        check('AC-14 DEFAULT stays on its original column, b sees the new value',
+              one(reader.cursor(), 'SELECT a,b FROM inv'), (7, 7))
+    cur.execute('UPDATE inv SET a=3,b=4')
     cur.execute('INSERT INTO inv(id) VALUES(1) ON DUPLICATE KEY UPDATE a=DEFAULT,b=a')
-    check('AC-14 upsert reads old row', one(cur, 'SELECT a,b FROM inv'), (7, 7))
-    cur.execute('UPDATE inv SET a=FLOOR(RAND()*0)+5,b=a')
-    check('AC-15 volatile assignment retains baseline behavior', one(cur, 'SELECT a,b FROM inv'), (5, 7))
+    check('AC-14 upsert reads assigned value', one(cur, 'SELECT a,b FROM inv'), (7, 7))
+    check('AC-15 reject dependent volatile expression',
+          error(cur, 'UPDATE inv SET a=FLOOR(RAND()*0)+5,b=a'), (1235, '42000'))
+    check('AC-15 rejected before writing', one(cur, 'SELECT a,b FROM inv'), (7, 7))
+    cur.execute('UPDATE inv SET a=FLOOR(RAND()*0)+5,b=8')
+    check('AC-15 independent volatile expression', one(cur, 'SELECT a,b FROM inv'), (5, 8))
 
 
 def test_sqlstate():
